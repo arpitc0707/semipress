@@ -46,6 +46,19 @@ get lost.
   name differs from the slug, in both plain and `--json` output. There is no
   warnings channel in the CLI yet, so this needs one.
 
+## Extension points
+
+Small seams that let a downstream project (a hosted service, team features)
+add behaviour without editing core files. Cheaper to add now than after the
+code grows.
+
+- **Pluggable sync target.** `semi publish` writes straight to Postgres and
+  Storage through one connection. Put the "write a post/page/series/site row"
+  and "upload an image" steps behind a small interface, with the current
+  direct-to-Supabase path as the default, so a different transport (for
+  example an authenticated API) can replace it without forking the CLI.
+- **Per-post `author`.** See Content model. Multi-author setups depend on it.
+
 ## Launch blockers (before DNS cutover, Phase 7)
 
 - **`/subscribe`, `/archive`, `/s/<section>` redirects.** CLAUDE.md promises

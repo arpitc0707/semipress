@@ -3,3 +3,4 @@ dist/
 .env
 .worktrees/
 .claude/settings.local.json
+.claude/worktrees/
