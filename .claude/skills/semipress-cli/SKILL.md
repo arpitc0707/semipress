@@ -1,0 +1,131 @@
+---
+name: semipress-cli
+description: Use when publishing a Semipress publication's content with the `semi` CLI, checking what a publish would change before running it for real, or looking up which frontmatter fields/directives the CLI actually understands.
+---
+
+# The `semi` CLI
+
+`semi` is the one-way sync that publishes Markdown/YAML content from a local
+folder (your content repo, e.g. `~/my-publication` — see the root `CLAUDE.md`) into
+Supabase. It is the **only** writer to the database; the public site only
+reads. Never try to write to Supabase directly to "publish" something —
+always go through `semi`.
+
+## Running it
+
+From the `cli/` directory of this repo, run the TypeScript source directly
+(no build step needed, and always up to date with the code):
+
+```
+node --import tsx src/index.ts <command> [options]
+```
+
+If a human has already run `npm run build` and linked/installed the `semi`
+bin, `semi <command> [options]` or `node dist/index.js <command> [options]`
+work the same way. Prefer the `tsx` form above when in doubt — it can't be
+stale.
+
+Every command accepts `--help` and exits `0`. Run `semi --help` first if
+anything below is unclear or might be out of date.
+
+## Commands
+
+### `semi publish --content-dir <path> [--dry-run] [--json]`
+
+Syncs every post, page, and series under `<path>`, plus the site-wide
+`site.yml` (site title, hero copy, nav, bio, footer, branding fields and the
+logo/icon/favicon images it points at), into Supabase. Only changed files are
+written (content-hash gated) — re-running on unchanged files is a no-op.
+
+`site.yml` syncs into a singleton `site_setting` row (there is only ever
+one). Its `bio` field is Markdown and gets rendered to HTML on sync, the
+same as post/page bodies.
+
+- `--dry-run` — validates everything (including DB-dependent checks, like
+  whether a post's `series:` field matches a real series) and reports what
+  **would** happen, without writing anything or rendering/uploading
+  diagrams. Always safe to run.
+- `--json` — prints one JSON object instead of text. Use this whenever you
+  (the agent) are the consumer — it's much cheaper to parse than the text
+  output.
+
+### `semi schema [--json]`
+
+Describes the content model this CLI actually parses and persists today:
+required/optional frontmatter fields for posts/pages/series, the `prompt`
+and `diagram` directive syntax, and reserved slugs. No database connection
+needed — safe to run offline, and the fastest way to check a field name or
+directive syntax without opening `CLAUDE.md` or guessing.
+
+Note: `author` and `topics` are accepted in post frontmatter but not
+persisted yet (single-author v1, no topics table) — the schema output says
+so explicitly via each field's `notes`.
+
+## Safe workflow
+
+1. **Dry run first.** Always run `publish --dry-run --json` before a real
+   publish, unless the user has explicitly told you to publish for real
+   without checking first.
+2. **Read the result.** Check `summary.wouldSync` / `summary.unchanged`
+   and look through `posts`/`pages`/`series` for anything unexpected before
+   proceeding.
+3. **If it's clean, run the same command without `--dry-run`.**
+4. **If `ok` is `false`,** stop and report the `error.type` and `message`
+   to the user rather than retrying blindly — see exit codes below for what
+   each `type` means.
+
+Don't publish for real on the strength of a dry run that's gone stale
+(e.g. if the user edited files again since the dry run) — re-run the dry
+run first.
+
+## JSON shapes
+
+`publish --json` on success:
+
+```json
+{
+  "ok": true,
+  "command": "publish",
+  "dryRun": true,
+  "series": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" }],
+  "posts": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" }],
+  "pages": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" }],
+  "summary": { "synced": 0, "unchanged": 0, "wouldSync": 0 }
+}
+```
+
+`schema --json` on success:
+
+```json
+{ "ok": true, "command": "schema", "schema": { "reservedSlugs": [...], "post": {...}, "page": {...}, "series": {...} } }
+```
+
+Any command on failure (note: this is printed to stdout, not stderr, when
+`--json` is passed):
+
+```json
+{ "ok": false, "error": { "type": "validation", "message": "..." } }
+```
+
+## Exit codes
+
+| Code | Type | Meaning |
+|------|------|---------|
+| 0 | — | Success |
+| 2 | usage | Bad invocation — missing/unknown flag or command |
+| 3 | validation | A content file is invalid (bad slug, reserved slug, unknown series reference, bad diagram src, ...) |
+| 4 | config | Missing required environment variable (e.g. `SUPABASE_DB_URL`) |
+| 5 | network | A Supabase/Postgres/Storage call failed |
+| 6 | conflict | A unique-constraint violation in the database |
+| 1 | unexpected | Anything else — treat as a bug, not a content problem |
+
+## Example
+
+```
+cd cli
+node --import tsx src/index.ts publish --content-dir ~/my-publication --dry-run --json
+```
+
+If that comes back `"ok": true` with no surprising entries in `posts`/
+`pages`/`series`, re-run the same command without `--dry-run` to publish
+for real.

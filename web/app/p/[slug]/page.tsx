@@ -1,0 +1,72 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { getSiteSettings } from "@/lib/site";
+import { getPostBySlug, getPublishedSlugs, getSeriesSiblings } from "@/lib/posts";
+import { computeReadingTime } from "@/lib/reading-time";
+import { extractToc } from "@/lib/toc";
+import { computeAdjacent, computePartLabel } from "@/lib/series";
+import { PostHeader } from "@/components/post/PostHeader";
+import { Sidebar } from "@/components/post/Sidebar";
+import { PostBody } from "@/components/post/PostBody";
+import { PostFooter } from "@/components/post/PostFooter";
+
+export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  const slugs = await getPublishedSlugs();
+  return slugs.map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPostBySlug(slug);
+  if (!post) return {};
+  return { title: post.title, description: post.description ?? post.summary ?? undefined };
+}
+
+export default async function PostPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const post = await getPostBySlug(slug);
+  if (!post) {
+    notFound();
+  }
+
+  const settings = await getSiteSettings();
+  const siblings = post.series_id ? await getSeriesSiblings(post.series_id) : [];
+  const { prev, next } = computeAdjacent(siblings, slug);
+  const partLabel =
+    post.series_id && post.series_order !== null
+      ? computePartLabel(post.series_order, siblings.length)
+      : null;
+  const readingTimeMinutes = computeReadingTime(post.body_html);
+  const rawToc = extractToc(post.body_html);
+  const toc = rawToc.length >= 3 ? rawToc : [];
+
+  return (
+    <div className="grid w-full grid-cols-1 gap-y-8 px-6 py-12 xl:grid-cols-[1fr_680px_1fr] xl:gap-x-12">
+      <Sidebar toc={toc} siblings={siblings} currentSlug={slug} />
+      <article className="mx-auto w-full max-w-[680px]">
+        <PostHeader
+          seriesTitle={post.series?.title ?? null}
+          partLabel={partLabel}
+          title={post.title}
+          subtitle={post.subtitle}
+          publishedAt={post.published_at ?? post.created_at}
+          readingTimeMinutes={readingTimeMinutes}
+          author={settings?.author ?? null}
+        />
+        <PostBody html={post.body_html} />
+        <PostFooter prev={prev} next={next} slug={slug} subscribeUrl={settings?.subscribeUrl ?? null} />
+      </article>
+    </div>
+  );
+}

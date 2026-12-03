@@ -1,0 +1,415 @@
+# Documentation
+
+Living reference notes for how parts of Semipress work, beyond what's
+already covered in `CLAUDE.md` (non-negotiables, stack, content folder
+shape) and `roadmap.md` (deferred ideas). See `CLAUDE.md` for the full
+plan link before making structural changes.
+
+## What's built so far
+
+Status as of the navbar/homepage/series work (PR #2). Phases from
+`CLAUDE.md`'s build order: spikes (1), content pipeline + schema (2) and the
+public site (3) are built; the Studio (4), readers/comments (5), email
+tooling (6) and launch (7) are not.
+
+### Content pipeline (`cli/`)
+
+The `semi` CLI is the only writer to the database. Commands: `semi publish`
+(with `--dry-run`, `--json`, `--content-dir`) and `semi schema`. It syncs, in
+order: series, `site.yml`, posts, pages. Every sync is hash-gated, so
+re-running on unchanged files is a no-op.
+
+- **Posts** — frontmatter + Markdown (with the custom directives) rendered
+  to HTML; referenced diagrams are rendered to PNG by Playwright, cropped to
+  their content box, watermarked, and uploaded to the `diagrams` Storage
+  bucket. A post's hash covers the post and every diagram it references.
+- **Pages** (`pages/*.md`), **series** (`series/*.yml`) and **`site.yml`**
+  (site title, hero headline/subheadline, nav, bio).
+- **Validation** — slugs must be lowercase letters, digits and hyphens;
+  posts and pages may not use a reserved slug (`p`, `series`, `topics`,
+  `feed`, `api`, `go`); series need a valid slug and a title; `site.yml`
+  needs `site_title`, `hero.headline`, `hero.subheadline`, `nav` (list of
+  `{label, href}`) and `bio`; `footer` is optional (`copyright` string,
+  `links` list of `{label, href}`). Problems raise a `ValidationError` even
+  on a dry run.
+- **Shared helpers** live in `cli/src/sync/shared.ts` (`sha256`, slug checks,
+  `SyncAction`). The four sync modules intentionally stay separate: posts
+  hash diagrams and check the series, series compare fields instead of a
+  hash, and `site.yml` is a singleton row, so a shared "sync engine" would
+  save about six lines and cost clarity.
+- **jsonb gotcha** — the DB client runs with `prepare: false`, so a jsonb
+  column must be written with `sql.json(value)` / `tx.json(value)`, never
+  `JSON.stringify(...)` (that stores a JSON string scalar instead of an
+  array/object). Plain text columns take plain values.
+
+### Database (`supabase/migrations/`)
+
+`0001` launch-minimum schema, `0002` read-only RLS policies, timestamps and
+enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
+`site_title`, `0005` `footer` (jsonb, default `{}`), `0006` the branding columns
+(`description`, `author`, `home_label`, `subscribe_url`, `empty_state`,
+`logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
+public Storage buckets. All six are applied to the hosted Supabase
+project. There is no local
+Supabase, so tests run against the real database.
+
+### Public site (`web/`)
+
+Next.js 15 App Router, server components, ISR (`revalidate = 300`).
+
+| Route | What it renders |
+| --- | --- |
+| `/` | Hero (headline + bio), subscribe box, divider, 20 most recent posts |
+| `/p/<slug>` | Post: header, reading time, TOC + series sidebar, body (diagram lightbox, prompt copy buttons), prev/next footer |
+| `/series/<slug>` | Series title, blurb, ordered "Part N" post list |
+| `/<slug>` | Generic page from `pages/*.md` (e.g. `/about`); 404s if unknown |
+
+- **Data layer** — `lib/site.ts`, `lib/posts.ts`, `lib/series.ts`,
+  `lib/pages.ts` talk to Supabase with the anon key (RLS-gated reads).
+  Functions called from both `generateMetadata` and the page body are
+  wrapped in React `cache()` so each request issues one query.
+  `lib/post-list.ts` holds the shared row-to-list-item mapping used by the
+  homepage and series page.
+- **Titles** — the root layout sets a title template (`%s | <site_title>`),
+  and the post, series and page routes set their own titles/descriptions.
+- **Post page layout** — a full-width grid (same `px-6` gutter as the
+  navbar) with columns `1fr | 680px | 1fr` from `xl` up: the Contents/series
+  sidebar sits flush at the left edge, in line with the navbar, and the
+  article stays centred. Below `xl`, Contents is a button that opens a sheet.
+- **Share button** — centred under the last paragraph, above the footer
+  divider. It only copies `<origin>/p/<slug>?utm_source=share&utm_medium=copy_link&utm_campaign=<slug>`
+  to the clipboard and shows "Copied!" for two seconds (no share sheet, no
+  description text).
+- **`<main>` landmark** lives in the root layout; the post page's content
+  wrapper is an `<article>`.
+- **Tokens** — colours/fonts are defined once in `app/globals.css`
+  (`ink`, `paper`, `accent`, `muted`; Source Serif 4 + Inter).
+
+### Navbar behaviour (`components/nav/`)
+
+- Below `sm` (640px): left-aligned wordmark only; the square icon and the
+  reserved right-hand slot are hidden.
+- `sm` and up: three columns — icon, centred wordmark, an empty slot
+  reserved for the future auth/user-settings area.
+- The wordmark never scales proportionally (`max-w-none shrink-0`) —
+  Tailwind's preflight sets `img { max-width: 100% }`, which is what squished
+  it before. It is 32px tall below `sm` (with a `px-4` gutter, so it fits
+  down to 320px wide) and 40px from `sm` up; an e2e test checks there is no
+  sideways scroll at 320px and 375px.
+- The logo and icon images come from `site.yml` (`images.logo`,
+  `images.icon`); with no logo the navbar shows the site title as text, and
+  with no icon the slot stays empty. A permanent home link comes first (label
+  from `home_label`, default "Home"), then the `site.yml` nav (deduped by
+  href). Full-width rules sit above and below the row; the active link gets
+  `aria-current="page"` and a marker positioned on the bottom rule
+  (`-bottom-2.5` in `NavLinks.tsx` must match `py-2.5` in `Navbar.tsx`).
+
+### Footer (`components/Footer.tsx`)
+
+Configured in `site.yml`:
+
+```yaml
+footer:
+  copyright: "My Publication"   # renders as "© <current year> My Publication"
+  links:
+    - label: "About"
+      href: "/about"
+```
+
+Both keys are optional; with neither, no footer renders. The live footer
+links to About, Privacy Policy (`/privacy`) and Terms of Service (`/terms`);
+those two are ordinary pages (`pages/privacy.md`, `pages/terms.md` in the
+content repo) and are currently drafts. "Series" is intentionally left out of
+both the nav and the footer for now (the `/series/<slug>` route still works)
+— re-add it by listing it in `site.yml`. Stored in
+`site_setting.footer` (jsonb) and read by the root layout. The layout is a
+full-height flex column (`min-h-screen`, `<main class="flex-1">`), so the
+footer sits at the bottom of short pages like the 404. The post page's own
+`<footer>` (Share/prev-next/subscribe) lives inside the `<article>`, so
+e2e tests target the site footer as `body > footer`.
+
+### Subscribe box (`components/Subscribe.tsx`)
+
+Used on the homepage and in every post's footer, bare — no container box or
+heading (it replaced an old iframe embed from the newsletter provider). A plain HTML form: `GET
+<subscribe_url>` (from `site.yml`; the box is hidden when it is absent) with
+the reader's `email`, opened in a new tab. The provider's own subscribe page
+pre-fills the email (verified with Substack's), and the reader finishes the
+signup there. This replaced two rejected options: the provider's iframe widget
+(can't be restyled) and posting to its undocumented signup API (unsupported,
+a reported 403, and browser CORS would hide failures behind a fake
+"Subscribed!"). No JavaScript is involved.
+
+### Tests
+
+`cli`: 51 unit tests (parsing, rendering, diagrams, sync modules; DB-gated
+ones need `SUPABASE_DB_URL`). `web`: 22 unit tests (helpers and data layer;
+DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
+specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
+active nav, titles, asset loading, Contents position, Share
+behaviour/placement, no sideways scroll on phones). Playwright reuses whatever is already listening on port 3000,
+so make sure that is this worktree's server or nothing.
+
+### Decisions worth remembering
+
+- Content and branding (title, hero, nav, bio, footer, description, byline
+  author, home label, subscribe URL, empty-state text, logo/icon/favicon and
+  the diagram watermark) live in `site.yml`, never in component code. Every
+  one of the newer fields is optional and falls back to something neutral or
+  hides the element, so a fork never inherits another publication's branding.
+  Publication-specific plans and house rules live in the content folder's own
+  `CLAUDE.md`, not in this repo's.
+- Hero subheadline and post-list subtitles are not fetched or rendered by the
+  web app. They are still authored (`site.yml`, frontmatter) and synced to the
+  DB; re-enable by adding the column back to `lib/site.ts` /
+  `lib/post-list.ts` and rendering it. The post page's own header subtitle is
+  still shown.
+- Raw HTML in Markdown is rendered unsanitized (see the launch blockers in
+  `roadmap.md` before accepting guest posts).
+
+## Editing site-wide copy (site.yml) and publishing changes
+
+`site.yml` lives in the content repo, not in this codebase
+(`<content-folder>/site.yml`). It holds `site_title`,
+the homepage hero (`headline`, `subheadline`), `nav`, `bio`, and optional
+`footer` (`copyright`, `links`), `description`, `author`, `home_label`,
+`subscribe_url`, `empty_state` and `images` (`logo`, `icon`, `favicon`,
+`watermark`) — run `semi schema` for every field, or see
+`CLAUDE.md`'s Content folder section for the shape. Edit the file
+directly with any editor; there's no UI for this yet.
+
+**Run `semi publish` from the branch/worktree that actually has the
+`site.yml` sync wired up.** `walkContent`/`syncSite` in
+`cli/src/index.ts` and `cli/src/walk-content.ts` handle it. If a
+`semi publish` run shows no `site: ...` line at all even though
+`site.yml` exists at `--content-dir`, you're likely running an older
+checkout that predates this feature — check that
+`grep -n "syncSite" cli/src/index.ts` comes back non-empty in whichever
+`cli/` you're invoking.
+
+### Site images
+
+`images.*` paths in `site.yml` are relative to the content folder and must
+stay inside it (by convention in `<content-folder>/assets/`).
+`logo`, `icon` and `favicon` accept png, jpg, webp, svg or ico (favicon and
+icon may be ico) and are uploaded by `semi publish` to the public
+`site-assets` bucket under a content-hashed name (`logo-3fa9c1d2.png`), so a
+changed image gets a new URL. Editing only an image re-syncs `site.yml`.
+`watermark` (png, jpg, webp or svg) is never uploaded: the diagram renderer
+reads it locally, and its bytes feed every diagram's hash, so swapping it
+re-renders all diagrams on the next publish. With no watermark, diagrams get
+none. `--dry-run` checks that every image exists and has a supported type.
+
+### Loading environment variables
+
+The CLI doesn't auto-load `.env`. From `cli/`, before running any
+command:
+
+```bash
+export $(grep -v '^#' .env | xargs)
+```
+
+### Publish command
+
+```bash
+node --import tsx src/index.ts publish --content-dir <content-folder> [--dry-run] [--json]
+```
+
+- `--dry-run` only **validates** (catches things like an unknown
+  series reference) and reports what *would* change — it writes
+  nothing to the database. A dry run can never be "seen" on
+  localhost, since the dev server reads from Supabase, not from
+  `site.yml` directly.
+- The final summary counts every item type ("Done. N item(s) synced, M
+  unchanged"), not just posts — a run that only syncs `site.yml` used to
+  print "0 post(s) synced", which looked like nothing happened.
+- Drop `--dry-run` to actually write the change to the live Supabase
+  `site_setting` row. Refresh the local dev server afterward to see
+  it — `getSiteSettings()` isn't deduped across requests in dev mode,
+  so a normal page refresh picks up the new value immediately.
+
+## Writing workflow: Google Doc to published post
+
+How a post gets from a Google Doc onto the site until the Studio (Phase 4)
+exists. The Markdown file is the only source of truth; the Doc is a drafting
+and review surface. Nothing in Semipress talks to Google (no Drive/Docs API,
+no OAuth): the import happens in a Claude Code session through the Google
+Docs/Drive connector, which brings its own auth.
+
+1. **Draft and review in the Doc.** Use Google Docs comments and
+   suggestions until the text is settled. Don't paste images, and don't type
+   directives or frontmatter into the Doc (Docs smart-quotes and escapes
+   them). Where a diagram or prompt block belongs, leave a placeholder such
+   as `[DIAGRAM: ERD of users and orders]` or `[PROMPT: Title]` followed by
+   the prompt text.
+2. **Import.** Give Claude the Doc link and the post folder. It fetches the
+   Doc through the connector and writes `posts/<slug>/post.md` in the content
+   repo (`<content-folder>`). Two kinds of cleanup happen
+   during import:
+   - *Mechanical fixes that apply to any site:* un-escape characters
+     (`_`, `[`, `{`), fix smart quotes and dashes inside code and prompt
+     blocks, and check that bold, italics, code and links survived. Claude
+     flags any formatting the connector dropped.
+   - *Editorial conventions, read from the writing style guide* (below), not
+     hardcoded in the workflow.
+3. **Fill in the Markdown.** Everything below happens in `post.md`:
+   - **Frontmatter** (YAML at the top): title, subtitle, slug, description,
+     summary, author, series, series_order, level, status, publish_at, and so
+     on. See `CLAUDE.md` or run `semi schema` for the full list. Claude drafts
+     a skeleton; the values only the author knows (slug, series,
+     `series_order`, status, `publish_at`) are filled in by the author, or by
+     Claude when told.
+   - **Directives** in the body: `::diagram{src alt caption}`,
+     `:::prompt{title}`, and the others in `CLAUDE.md`. Claude converts the
+     Doc's placeholders into these.
+4. **Diagrams.** Create each diagram as an HTML/SVG file in the shared
+   `diagrams/<topic>/` folder (mermaid, Claude Design or Claude Code; see the
+   style guide below). A `::diagram` `src` must be `diagrams/<topic>/<file>`
+   relative to the content dir, and the file must exist before publishing.
+   Diagram paths are permanent and never moved.
+5. **Series.** If the post belongs to a series, `series/<slug>.yml` must
+   exist. The sync runs series first, so a new series and its posts can go
+   out in the same run.
+6. **Validate.** Load the env (see *Loading environment variables*), then run
+   `semi publish --dry-run`. It validates frontmatter, slug rules, reserved
+   slugs, diagram paths and series references, and reports what would change,
+   without writing anything. Fix any `ValidationError` and re-run.
+7. **Publish.** Run `semi publish` without `--dry-run`. Posts and the diagrams
+   they reference are hash-gated, so only changed items sync and a re-run is
+   safe. Diagrams are rendered to PNG, watermarked and uploaded to the
+   `diagrams` bucket as part of the sync.
+8. **Check the site.** `/p/<slug>` shows the post. Locally a refresh picks it
+   up immediately; in production, ISR revalidates every 5 minutes (on-demand
+   revalidation is on the roadmap).
+9. **Later edits.** Edit `post.md` directly and re-run `semi publish`. Don't
+   re-paste a whole Doc over a styled file, or the style edits are lost. If
+   the Doc changed after import, have Claude diff it against `post.md` and
+   apply only the changed paragraphs. Stable block ids keep comments attached
+   to unchanged blocks.
+
+### Writing style guide
+
+The import step applies the author's own conventions from a style guide in
+the content repo, so the workflow itself stays generic and anyone running
+Semipress can set their own preferences. It sits alongside
+`diagram-style.yml`, which does the same job for diagrams.
+
+**Status: created** in the reference publication's content folder as `writing-style.md`
+(first version: the entity-naming rule, code and prompt formatting, and what
+to leave untouched). It is plain prose that Claude reads at import time, so
+add rules to it as they come up, such as:
+
+- naming and capitalization conventions for terms and entities
+- how code, identifiers and prompts are formatted
+- preferred spelling, punctuation and quote style
+- anything to leave untouched
+
+The import should read this file if it exists, apply it, and report which
+rules it changed text for. Rules that are purely stylistic are applied
+silently to formatting only; it never rewrites the author's wording.
+
+### Post folder conventions
+
+- Posts stay at `posts/<folder>/post.md`; `walkContent` looks for exactly that
+  name. Flat `posts/<slug>.md` files are **not** picked up.
+- Name the folder after the slug. The URL comes from the frontmatter slug, so
+  the two can drift; a publish-time warning for a mismatch is on the roadmap.
+- The folder is also the home for per-post material: newsletter and social
+  promo copy and images, video thumbnails and scripts. `semi publish` reads
+  only `post.md`, so these files are never synced. Videos themselves live on
+  YouTube or Bunny, never in the repo or in Supabase.
+
+### Why not the Google API in the CLI
+
+Using the Drive/Docs API from `semi` is free of charge, but it needs a Google
+Cloud project, an OAuth consent screen and token handling. The connector
+route needs none of that and keeps `semi publish` a pure files-to-DB sync.
+The cost is that importing a Doc needs a Claude session. If that becomes a
+bottleneck, a `semi import-doc` command is the upgrade path.
+
+## Diagram authoring workflow (Studio, Phase 4)
+
+**Status: not yet built.** The Studio itself is Phase 4 in the build
+order; this describes the intended workflow once it exists, not
+anything implemented today.
+
+### Trigger
+
+In the Studio's Tiptap editor, the author selects text in a post — a
+sentence or paragraph describing a concept, model, or relationship —
+and picks **Make diagram** from a command/menu.
+
+### Context assembly
+
+The Studio builds a prompt out of three things:
+
+- the selected text itself
+- surrounding post context, so Claude understands domain terms already
+  established earlier in the post (table names, entities, etc.)
+- the contents of `diagram-style.yml` (font, palette, dimensions,
+  padding, watermark clearance) as a style brief
+
+### Generation, via headless Claude Code
+
+Claude Design has no API, so there's no way to drive it
+programmatically. Instead, the Studio shells out to `claude -p`
+locally on the author's machine — running headless Claude Code against
+their existing Claude plan (decided: no Anthropic API key, not metered API
+billing). That process is handed the assembled prompt and asked to
+produce a flat SVG diagram matching the style brief.
+
+### Writing the output
+
+The generated SVG is written into the shared `diagrams/<topic>/`
+folder — the same master, cross-post location every diagram already
+lives in; a diagram's path is permanent and never moved. The Studio
+then inserts a `::diagram{src=... alt=... caption=...}` line into the
+post's Markdown, wiring the new file into the body at the point of
+the original selection.
+
+### Refinement loop
+
+If the first result isn't right, the author can give follow-up
+prompts ("make this flow top-down instead", "merge these two boxes")
+without starting over — the Studio re-invokes Claude Code with the
+prior version as context, and keeps version history so earlier
+attempts aren't lost.
+
+### Manual fallback
+
+If the headless flow doesn't produce something usable, **Open in
+Claude Design** copies the same generation prompt plus the style
+brief to the clipboard, so the author can paste it into Claude
+Design's own UI and export by hand. This path is explicitly manual —
+there's no automated way to pull a Claude Design export back into
+`diagrams/<topic>/`; the author places it there themselves.
+
+### Joining the existing pipeline
+
+Once the SVG lands in `diagrams/<topic>/`, it's just a normal diagram
+from that point on — the same `::diagram` directive, the same
+`semi publish` sync, the same Playwright/sharp render pipeline (crop,
+watermark, upload) picks it up like any hand-authored diagram.
+
+### Style guide
+
+The style brief in step 2 comes from `diagram-style.yml`, in the
+content repo. Finalized values:
+
+- **Font:** Inter
+- **Palette:** ink `#1f1f1f`, cream `#fbeedb`, and two accents — green
+  (`#2f6e57` full / `#cbdbd5` tint), the default, matching the site's own
+  accent color; gold (`#c9892f` full / `#f2e2cb` tint), a warm complement
+  for telling groups apart. No third accent hue — a diagram with 3+ groups
+  varies shade within one hue instead.
+- **Canvas** (fixed-canvas Design-style diagrams only — mermaid ERDs
+  and other naturally-sized SVGs are exempt): 1600px logical width,
+  16:9/4:3/1:1, 64px padding, exported at 2x, flat style
+- **Watermark:** applied automatically by the render pipeline after
+  generation. Claude Design / Claude Code never draws one — the style
+  brief instead tells it to leave the bottom-right 20%×15% corner free
+  of real content, so the renderer can overlay the logo in place
+  instead of falling back to its canvas-extending band.
+
+The sync warns (never blocks) when an existing diagram violates the
+guide.

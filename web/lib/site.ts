@@ -1,0 +1,70 @@
+import { cache } from "react";
+import { getSupabaseClient } from "./supabase";
+
+export type NavItem = { label: string; href: string };
+
+export type SiteFooter = { copyright: string | null; links: NavItem[] };
+
+export type SiteSettings = {
+  siteTitle: string;
+  heroHeadline: string;
+  nav: NavItem[];
+  footer: SiteFooter;
+  bioHtml: string;
+  description: string | null;
+  author: string | null;
+  homeLabel: string;
+  subscribeUrl: string | null;
+  emptyState: string;
+  logoUrl: string | null;
+  iconUrl: string | null;
+  faviconUrl: string | null;
+};
+
+// Neutral fallbacks used when site.yml leaves a field out. They never name a
+// specific publication.
+export const DEFAULT_HOME_LABEL = "Home";
+export const DEFAULT_EMPTY_STATE = "No posts published yet.";
+
+export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from("site_setting")
+    .select(
+      "site_title, hero_headline, nav, footer, bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url",
+    )
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as {
+    site_title: string;
+    hero_headline: string;
+    nav: NavItem[];
+    footer: { copyright?: string; links?: NavItem[] } | null;
+    bio_html: string;
+    description: string | null;
+    author: string | null;
+    home_label: string | null;
+    subscribe_url: string | null;
+    empty_state: string | null;
+    logo_url: string | null;
+    icon_url: string | null;
+    favicon_url: string | null;
+  };
+  return {
+    siteTitle: row.site_title,
+    heroHeadline: row.hero_headline,
+    nav: row.nav,
+    footer: { copyright: row.footer?.copyright ?? null, links: row.footer?.links ?? [] },
+    bioHtml: row.bio_html,
+    description: row.description || null,
+    author: row.author || null,
+    homeLabel: row.home_label || DEFAULT_HOME_LABEL,
+    subscribeUrl: row.subscribe_url || null,
+    emptyState: row.empty_state || DEFAULT_EMPTY_STATE,
+    logoUrl: row.logo_url,
+    iconUrl: row.icon_url,
+    faviconUrl: row.favicon_url,
+  };
+});

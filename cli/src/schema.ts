@@ -1,0 +1,154 @@
+// cli/src/schema.ts
+// A plain description of the content model this CLI actually parses and
+// persists today, so `semi schema` can teach an agent the model without it
+// reading CLAUDE.md or the SQL migrations. Kept in sync with sync-post.ts,
+// sync-page.ts, sync-series.ts, and sync-site.ts by hand — this is
+// documentation, not a derived introspection of those files.
+
+export interface FrontmatterField {
+  name: string;
+  required: boolean;
+  type: string;
+  notes?: string;
+}
+
+export interface Directive {
+  name: string;
+  kind: "container" | "leaf";
+  syntax: string;
+  notes?: string;
+}
+
+export interface ContentSchema {
+  reservedSlugs: string[];
+  post: {
+    location: string;
+    frontmatter: FrontmatterField[];
+    directives: Directive[];
+  };
+  page: {
+    location: string;
+    frontmatter: FrontmatterField[];
+  };
+  series: {
+    location: string;
+    fields: FrontmatterField[];
+  };
+  site: {
+    location: string;
+    fields: FrontmatterField[];
+  };
+}
+
+const RESERVED_SLUGS = ["p", "series", "topics", "feed", "api", "go"];
+
+export function getSchema(): ContentSchema {
+  return {
+    reservedSlugs: RESERVED_SLUGS,
+    post: {
+      location: "posts/<folder>/post.md",
+      frontmatter: [
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug" },
+        { name: "title", required: true, type: "string" },
+        { name: "subtitle", required: false, type: "string" },
+        { name: "description", required: false, type: "string" },
+        { name: "summary", required: false, type: "string" },
+        { name: "answers", required: false, type: "string[]" },
+        { name: "faq", required: false, type: "array" },
+        { name: "level", required: false, type: "beginner | intermediate | advanced" },
+        { name: "series", required: false, type: "string", notes: "must match an existing series slug" },
+        { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it" },
+        { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft" },
+        { name: "publish_at", required: false, type: "date" },
+        { name: "comments", required: false, type: "boolean", notes: "defaults to true; set to false to disable" },
+        { name: "email", required: false, type: "boolean", notes: "defaults to false" },
+        { name: "author", required: false, type: "string", notes: "parsed but not persisted yet — single-author v1 has no author column" },
+        { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase" },
+      ],
+      directives: [
+        {
+          name: "prompt",
+          kind: "container",
+          syntax: ':::prompt{title="..."}\\n...\\n:::',
+          notes: "rendered as a blockquote with the title as its lead line",
+        },
+        {
+          name: "diagram",
+          kind: "leaf",
+          syntax: '::diagram{src="diagrams/<topic>/<file>" alt="..." caption="..."}',
+          notes: "src must be diagrams/<topic>/<file> — exactly one subfolder under the shared diagrams/ folder",
+        },
+      ],
+    },
+    page: {
+      location: "pages/*.md",
+      frontmatter: [
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug" },
+        { name: "title", required: true, type: "string" },
+        { name: "description", required: false, type: "string" },
+        { name: "comments", required: false, type: "boolean", notes: "defaults to false" },
+      ],
+    },
+    series: {
+      location: "series/*.yml",
+      fields: [
+        { name: "slug", required: true, type: "string" },
+        { name: "title", required: true, type: "string" },
+        { name: "blurb", required: false, type: "string" },
+      ],
+    },
+    site: {
+      location: "site.yml",
+      fields: [
+        { name: "site_title", required: true, type: "string", notes: "short site name — navbar wordmark and <title> tag" },
+        { name: "hero.headline", required: true, type: "string" },
+        { name: "hero.subheadline", required: true, type: "string" },
+        { name: "nav", required: true, type: "{ label: string, href: string }[]" },
+        { name: "bio", required: true, type: "string", notes: "Markdown; rendered to HTML on sync" },
+        { name: "footer.copyright", required: false, type: "string", notes: 'name shown after "© <year>" in the footer; the year is added automatically' },
+        { name: "footer.links", required: false, type: "{ label: string, href: string }[]", notes: "links in the footer" },
+        { name: "description", required: false, type: "string", notes: "site <meta description>; omitted from the page when absent" },
+        { name: "author", required: false, type: "string", notes: "byline shown on every post; no byline when absent" },
+        { name: "home_label", required: false, type: "string", notes: 'label of the permanent first nav link; defaults to "Home"' },
+        { name: "subscribe_url", required: false, type: "string", notes: "where the subscribe box sends the reader's email (GET ?email=); the subscribe box is hidden when absent" },
+        { name: "empty_state", required: false, type: "string", notes: 'text shown for a list with no posts; defaults to "No posts published yet."' },
+        { name: "images.logo", required: false, type: "path", notes: "navbar wordmark, relative to the content folder; the site title is shown as text when absent" },
+        { name: "images.icon", required: false, type: "path", notes: "navbar square icon, relative to the content folder; no icon when absent" },
+        { name: "images.favicon", required: false, type: "path", notes: "browser-tab icon, relative to the content folder; none when absent" },
+        { name: "images.watermark", required: false, type: "path", notes: "stamped on diagram PNGs at render time (png/jpg/webp/svg); diagrams get no watermark when absent" },
+      ],
+    },
+  };
+}
+
+export function formatSchemaHuman(schema: ContentSchema): string {
+  const lines: string[] = [];
+  lines.push(`Reserved slugs (cannot be used for a post or page): ${schema.reservedSlugs.join(", ")}`);
+
+  lines.push("", `Post — ${schema.post.location}`);
+  for (const field of schema.post.frontmatter) {
+    lines.push(`  ${field.name}${field.required ? " (required)" : ""}: ${field.type}${field.notes ? ` — ${field.notes}` : ""}`);
+  }
+  lines.push("  Directives:");
+  for (const directive of schema.post.directives) {
+    lines.push(`    ${directive.syntax}`);
+    if (directive.notes) lines.push(`      ${directive.notes}`);
+  }
+
+  lines.push("", `Page — ${schema.page.location}`);
+  for (const field of schema.page.frontmatter) {
+    lines.push(`  ${field.name}${field.required ? " (required)" : ""}: ${field.type}${field.notes ? ` — ${field.notes}` : ""}`);
+  }
+
+  lines.push("", `Series — ${schema.series.location}`);
+  for (const field of schema.series.fields) {
+    lines.push(`  ${field.name}${field.required ? " (required)" : ""}: ${field.type}`);
+  }
+
+  lines.push("", `Site — ${schema.site.location}`);
+  for (const field of schema.site.fields) {
+    lines.push(`  ${field.name}${field.required ? " (required)" : ""}: ${field.type}${field.notes ? ` — ${field.notes}` : ""}`);
+  }
+
+  return lines.join("\n");
+}

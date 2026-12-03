@@ -1,0 +1,204 @@
+// cli/src/sync/sync-site.ts
+import fs from "node:fs/promises";
+import path from "node:path";
+import yaml from "js-yaml";
+import { parseBody } from "../content/parse-markdown.js";
+import { renderHtml } from "../content/render-html.js";
+import { getSql, getStorageClient } from "../db.js";
+import { NetworkError, ValidationError } from "../errors.js";
+import { sha256, type SyncAction } from "./shared.js";
+
+type NavItem = { label: string; href: string };
+
+const IMAGE_KEYS = ["logo", "icon", "favicon", "watermark"] as const;
+type ImageKey = (typeof IMAGE_KEYS)[number];
+// Images the web app displays; they are uploaded to Storage. The watermark is
+// only read locally by the diagram renderer, so it is never uploaded.
+const UPLOADED_IMAGE_KEYS = ["logo", "icon", "favicon"] as const;
+
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+// sharp (the watermark compositor) cannot take an .ico.
+const WATERMARK_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg"]);
+
+const SITE_ASSETS_BUCKET = "site-assets";
+
+type SiteYml = {
+  site_title: string;
+  hero: { headline: string; subheadline: string };
+  nav: NavItem[];
+  bio: string;
+  footer?: { copyright?: string; links?: NavItem[] };
+  description?: string;
+  author?: string;
+  home_label?: string;
+  subscribe_url?: string;
+  empty_state?: string;
+  images?: Partial<Record<ImageKey, string>>;
+};
+
+const isNavItems = (value: unknown): value is NavItem[] =>
+  Array.isArray(value) &&
+  value.every((item) => typeof item?.label === "string" && typeof item?.href === "string");
+
+// Checked before the hash/dry-run short-circuits so a malformed site.yml
+// fails loudly even on a dry run, instead of surfacing as a raw TypeError
+// (or a Postgres UNDEFINED_VALUE error) mid-sync.
+export function parseSiteYml(raw: string, filePath: string): SiteYml {
+  const data = yaml.load(raw) as Partial<SiteYml> | null;
+  const invalid = (what: string) => new ValidationError(`Invalid ${what} in ${filePath}`);
+  if (!data || typeof data !== "object") throw invalid("site.yml (expected a YAML mapping)");
+  if (typeof data.site_title !== "string" || !data.site_title) throw invalid('"site_title" (required string)');
+  if (typeof data.hero?.headline !== "string") throw invalid('"hero.headline" (required string)');
+  if (typeof data.hero?.subheadline !== "string") throw invalid('"hero.subheadline" (required string)');
+  if (typeof data.bio !== "string") throw invalid('"bio" (required string)');
+  if (!isNavItems(data.nav)) throw invalid('"nav" (required list of { label, href })');
+  if (data.footer !== undefined) {
+    const { footer } = data;
+    if (!footer || typeof footer !== "object" || Array.isArray(footer)) {
+      throw invalid('"footer" (expected a mapping with optional copyright and links)');
+    }
+    if (footer.copyright !== undefined && typeof footer.copyright !== "string") {
+      throw invalid('"footer.copyright" (string)');
+    }
+    if (footer.links !== undefined && !isNavItems(footer.links)) {
+      throw invalid('"footer.links" (list of { label, href })');
+    }
+  }
+  for (const key of ["description", "author", "home_label", "subscribe_url", "empty_state"] as const) {
+    if (data[key] !== undefined && typeof data[key] !== "string") throw invalid(`"${key}" (string)`);
+  }
+  if (data.images !== undefined) {
+    const { images } = data;
+    if (!images || typeof images !== "object" || Array.isArray(images)) {
+      throw invalid(`"images" (mapping of ${IMAGE_KEYS.join(", ")} to file paths)`);
+    }
+    for (const [key, value] of Object.entries(images)) {
+      if (!(IMAGE_KEYS as readonly string[]).includes(key)) {
+        throw invalid(`"images.${key}" (unknown image; expected one of ${IMAGE_KEYS.join(", ")})`);
+      }
+      if (typeof value !== "string" || !value) throw invalid(`"images.${key}" (file path string)`);
+    }
+  }
+  return data as SiteYml;
+}
+
+// Resolves each image in site.yml to an absolute path inside the content
+// folder (the folder holding site.yml) and checks the file exists and has a
+// supported type. Runs before the hash/dry-run short-circuits so a typo in an
+// image path fails on a dry run too.
+export async function resolveSiteImages(
+  data: SiteYml,
+  siteFile: string,
+): Promise<Partial<Record<ImageKey, { absPath: string; bytes: Buffer; ext: string }>>> {
+  const contentDir = path.dirname(path.resolve(siteFile));
+  const out: Partial<Record<ImageKey, { absPath: string; bytes: Buffer; ext: string }>> = {};
+  for (const key of IMAGE_KEYS) {
+    const rel = data.images?.[key];
+    if (!rel) continue;
+    const absPath = path.resolve(contentDir, rel);
+    if (path.relative(contentDir, absPath).startsWith("..") || path.isAbsolute(path.relative(contentDir, absPath))) {
+      throw new ValidationError(`Invalid "images.${key}" in ${siteFile}: "${rel}" must be inside the content folder`);
+    }
+    const ext = path.extname(absPath).toLowerCase();
+    const allowed = key === "watermark" ? WATERMARK_EXTENSIONS : new Set(Object.keys(IMAGE_TYPES));
+    if (!allowed.has(ext)) {
+      throw new ValidationError(
+        `Invalid "images.${key}" in ${siteFile}: "${rel}" must be one of ${[...allowed].join(", ")}`,
+      );
+    }
+    let bytes: Buffer;
+    try {
+      bytes = await fs.readFile(absPath);
+    } catch {
+      throw new ValidationError(`Invalid "images.${key}" in ${siteFile}: file not found at "${rel}"`);
+    }
+    out[key] = { absPath, bytes, ext };
+  }
+  return out;
+}
+
+// Where the diagram renderer should read the watermark from, or null when
+// site.yml has none (diagrams are then rendered without a watermark).
+export async function getWatermark(siteFile: string): Promise<{ absPath: string; bytes: Buffer } | null> {
+  const data = parseSiteYml(await fs.readFile(siteFile, "utf8"), siteFile);
+  const images = await resolveSiteImages(data, siteFile);
+  return images.watermark ? { absPath: images.watermark.absPath, bytes: images.watermark.bytes } : null;
+}
+
+export async function syncSite(
+  filePath: string,
+  opts: { dryRun?: boolean } = {},
+): Promise<{ action: SyncAction; slug: string }> {
+  const raw = await fs.readFile(filePath, "utf8");
+  const data = parseSiteYml(raw, filePath);
+  const images = await resolveSiteImages(data, filePath);
+  // The hash covers site.yml and the bytes of every uploaded image, so editing
+  // only a logo still re-syncs. The watermark is not stored here; it is folded
+  // into each diagram's hash instead (see sync-post.ts).
+  const contentHash = sha256(
+    [raw, ...UPLOADED_IMAGE_KEYS.map((key) => `${key}:${images[key] ? sha256(images[key]!.bytes) : ""}`)].join("\u0000"),
+  );
+  const sql = getSql();
+
+  const [existing] = await sql`select content_hash from site_setting where id = 1`;
+  if (existing && existing.content_hash === contentHash) {
+    return { action: "unchanged", slug: "site" };
+  }
+
+  if (opts.dryRun) {
+    return { action: "would-sync", slug: "site" };
+  }
+
+  const tree = parseBody(data.bio);
+  const bioHtml = renderHtml(tree, new Map());
+
+  // Uploaded under a content-hashed name so a changed image gets a new URL
+  // and browsers/CDNs never serve a stale one.
+  const imageUrls: Record<(typeof UPLOADED_IMAGE_KEYS)[number], string | null> = {
+    logo: null,
+    icon: null,
+    favicon: null,
+  };
+  const storage = getStorageClient();
+  for (const key of UPLOADED_IMAGE_KEYS) {
+    const image = images[key];
+    if (!image) continue;
+    const storagePath = `${key}-${sha256(image.bytes).slice(0, 8)}${image.ext}`;
+    const { error } = await storage.storage
+      .from(SITE_ASSETS_BUCKET)
+      .upload(storagePath, image.bytes, { contentType: IMAGE_TYPES[image.ext], upsert: true });
+    if (error) throw new NetworkError(`failed to upload ${key} image: ${error.message}`);
+    imageUrls[key] = storage.storage.from(SITE_ASSETS_BUCKET).getPublicUrl(storagePath).data.publicUrl;
+  }
+
+  await sql`
+    insert into site_setting (
+      id, site_title, hero_headline, hero_subheadline, nav, footer, bio_md, bio_html,
+      description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url,
+      content_hash
+    )
+    values (
+      1, ${data.site_title}, ${data.hero.headline}, ${data.hero.subheadline}, ${sql.json(data.nav)}, ${sql.json(data.footer ?? {})}, ${data.bio}, ${bioHtml},
+      ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.empty_state ?? null},
+      ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon},
+      ${contentHash}
+    )
+    on conflict (id) do update set
+      site_title = excluded.site_title,
+      hero_headline = excluded.hero_headline, hero_subheadline = excluded.hero_subheadline,
+      nav = excluded.nav, footer = excluded.footer, bio_md = excluded.bio_md, bio_html = excluded.bio_html,
+      description = excluded.description, author = excluded.author, home_label = excluded.home_label,
+      subscribe_url = excluded.subscribe_url, empty_state = excluded.empty_state,
+      logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url,
+      content_hash = excluded.content_hash, updated_at = now()
+  `;
+
+  return { action: "synced", slug: "site" };
+}

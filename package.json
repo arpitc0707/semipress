@@ -1,0 +1,5 @@
+{
+  "name": "semipress",
+  "private": true,
+  "workspaces": ["cli", "web"]
+}

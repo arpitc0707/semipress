@@ -1,0 +1,49 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { DEFAULT_EMPTY_STATE, getSiteSettings } from "@/lib/site";
+import { getSeriesBySlug, getSeriesPosts } from "@/lib/series";
+import { PostListItem } from "@/components/PostListItem";
+
+export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const series = await getSeriesBySlug(slug);
+  if (!series) return {};
+  return { title: series.title, description: series.blurb ?? undefined };
+}
+
+export default async function SeriesPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const series = await getSeriesBySlug(slug);
+  if (!series) {
+    notFound();
+  }
+
+  const [posts, settings] = await Promise.all([getSeriesPosts(series.id), getSiteSettings()]);
+
+  return (
+    <div className="mx-auto w-full max-w-[680px] px-4 py-12">
+      <h1 className="font-serif text-4xl font-bold">{series.title}</h1>
+      {series.blurb && <p className="mt-2 text-lg text-muted">{series.blurb}</p>}
+      {posts.length === 0 ? (
+        <p className="mt-8 text-muted">{settings?.emptyState ?? DEFAULT_EMPTY_STATE}</p>
+      ) : (
+        <ul className="mt-8 divide-y divide-muted/20">
+          {posts.map((post) => (
+            <PostListItem key={post.slug} post={post} partNumber={post.seriesOrder} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

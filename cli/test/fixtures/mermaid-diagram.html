@@ -1,0 +1,16 @@
+<!-- cli/test/fixtures/mermaid-diagram.html -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0">
+<div id="vis-container" style="width: 100%;">
+<div id="erd"></div>
+</div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: false, theme: 'base' });
+const { svg } = await mermaid.render('erd-svg', `erDiagram\n  A ||--o{ B : has`);
+document.getElementById('erd').innerHTML = svg;
+</script>
+</body>
+</html>

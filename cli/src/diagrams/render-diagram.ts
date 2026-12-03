@@ -1,0 +1,211 @@
+import { chromium } from "playwright";
+import sharp from "sharp";
+import path from "node:path";
+import fs from "node:fs/promises";
+
+const PAD = 16;
+
+const WATERMARK_WIDTH_RATIO = 0.2;
+const WATERMARK_WIDTH_MIN = 120;
+const WATERMARK_WIDTH_MAX = 230;
+const WATERMARK_MARGIN_RATIO = 0.008;
+const WATERMARK_MARGIN_MIN = 4;
+const WATERMARK_MARGIN_MAX = 12;
+
+// How close a pixel must be to the sampled background, per channel, to count
+// as "background" rather than real content.
+const BACKGROUND_TOLERANCE = 12;
+// How much of the target corner must read as background for an in-place
+// overlay to be considered safe.
+const BACKGROUND_MATCH_THRESHOLD = 0.97;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+const trimmedWatermarks = new Map<string, Promise<{ buffer: Buffer; width: number; height: number }>>();
+
+// Loaded and trimmed once per file per process, not once per diagram — every
+// call for the same path resolves to the same cached buffer.
+function loadTrimmedWatermark(watermarkPath: string) {
+  let cached = trimmedWatermarks.get(watermarkPath);
+  if (!cached) {
+    cached = (async () => {
+      const buffer = await sharp(watermarkPath).trim().toBuffer();
+      const { width, height } = await sharp(buffer).metadata();
+      return { buffer, width: width ?? 1, height: height ?? 1 };
+    })();
+    trimmedWatermarks.set(watermarkPath, cached);
+  }
+  return cached;
+}
+
+async function averageCornerColor(png: Buffer, width: number, height: number) {
+  const swatchWidth = Math.min(8, width);
+  const swatchHeight = Math.min(8, height);
+  const { data, info } = await sharp(png)
+    .extract({ left: 0, top: 0, width: swatchWidth, height: swatchHeight })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  let r = 0, g = 0, b = 0;
+  const pixels = data.length / info.channels;
+  for (let i = 0; i < data.length; i += info.channels) {
+    r += data[i];
+    g += data[i + 1];
+    b += data[i + 2];
+  }
+  return { r: Math.round(r / pixels), g: Math.round(g / pixels), b: Math.round(b / pixels) };
+}
+
+// Whether the rectangle the logo would land on is free of real content —
+// i.e. close enough to the diagram's own background color everywhere — so an
+// in-place overlay is safe without covering anything.
+async function regionIsClear(
+  png: Buffer,
+  region: { left: number; top: number; width: number; height: number },
+  background: { r: number; g: number; b: number },
+) {
+  if (region.width <= 0 || region.height <= 0) return false;
+
+  const { data, info } = await sharp(png).extract(region).raw().toBuffer({ resolveWithObject: true });
+  let matching = 0;
+  const pixels = data.length / info.channels;
+  for (let i = 0; i < data.length; i += info.channels) {
+    if (
+      Math.abs(data[i] - background.r) <= BACKGROUND_TOLERANCE &&
+      Math.abs(data[i + 1] - background.g) <= BACKGROUND_TOLERANCE &&
+      Math.abs(data[i + 2] - background.b) <= BACKGROUND_TOLERANCE
+    ) {
+      matching++;
+    }
+  }
+  return matching / pixels >= BACKGROUND_MATCH_THRESHOLD;
+}
+
+// Stamped onto every diagram here when site.yml provides a watermark, rather
+// than relying on each source file to include it, so the mark is consistent regardless of
+// source shape (mermaid ERD, raw SVG, Design-canvas export) or whether the
+// author remembered it.
+//
+// Diagrams already designed with clearance in their bottom-right corner
+// (fixed-canvas cards that follow diagram-style.yml's eventual 64px padding)
+// get the logo overlaid in place, at their original size. Diagrams cropped
+// tight enough that real content already reaches that corner (pre-style-
+// guide mermaid ERDs) instead get a thin band appended below, so the logo
+// never covers content — at the cost of a slightly taller image only for
+// those.
+async function applyWatermark(png: Buffer, diagramWidth: number, diagramHeight: number, watermarkPath: string) {
+  const margin = clamp(Math.round(diagramWidth * WATERMARK_MARGIN_RATIO), WATERMARK_MARGIN_MIN, WATERMARK_MARGIN_MAX);
+
+  // The source file has its own (asymmetric) transparent padding baked in —
+  // trim it so the margin we compute below is measured against the logo's
+  // actual visible content, not its arbitrary canvas, and ends up the same
+  // on the right as on the bottom.
+  const trimmedWatermark = await loadTrimmedWatermark(watermarkPath);
+
+  // Never let the logo exceed the diagram's own canvas, regardless of the
+  // configured min/max — sharp refuses to composite an image larger than
+  // its target, and very small/narrow diagrams can otherwise be smaller
+  // than WATERMARK_WIDTH_MIN itself.
+  const aspectRatio = trimmedWatermark.width / trimmedWatermark.height;
+  const fitWidth = Math.max(1, diagramWidth - margin * 2);
+  const fitHeight = Math.max(1, diagramHeight - margin * 2);
+
+  let logoWidth = clamp(Math.round(diagramWidth * WATERMARK_WIDTH_RATIO), WATERMARK_WIDTH_MIN, WATERMARK_WIDTH_MAX);
+  logoWidth = Math.min(logoWidth, fitWidth, Math.round(fitHeight * aspectRatio));
+
+  const logo = await sharp(trimmedWatermark.buffer).resize({ width: logoWidth }).toBuffer();
+  const logoHeight = (await sharp(logo).metadata()).height ?? 0;
+
+  const background = await averageCornerColor(png, diagramWidth, diagramHeight);
+  const logoLeft = Math.max(0, diagramWidth - margin - logoWidth);
+  const logoTop = Math.max(0, diagramHeight - margin - logoHeight);
+
+  const targetRegion = {
+    left: logoLeft,
+    top: logoTop,
+    width: Math.min(logoWidth, diagramWidth - logoLeft),
+    height: Math.min(logoHeight, diagramHeight - logoTop),
+  };
+
+  if (await regionIsClear(png, targetRegion, background)) {
+    const composed = await sharp(png)
+      .composite([{ input: logo, left: logoLeft, top: logoTop }])
+      .png()
+      .toBuffer();
+    return { png: composed, width: diagramWidth, height: diagramHeight };
+  }
+
+  const bandHeight = logoHeight + margin * 2;
+  const newHeight = diagramHeight + bandHeight;
+  const bandedLogoTop = diagramHeight + margin;
+
+  const composed = await sharp({
+    create: { width: diagramWidth, height: newHeight, channels: 4, background: { ...background, alpha: 1 } },
+  })
+    .composite([
+      { input: png, left: 0, top: 0 },
+      { input: logo, left: logoLeft, top: bandedLogoTop },
+    ])
+    .png()
+    .toBuffer();
+
+  return { png: composed, width: diagramWidth, height: newHeight };
+}
+
+async function renderSvgFile(filePath: string) {
+  const svgBuffer = await fs.readFile(filePath);
+  const image = sharp(svgBuffer);
+  const metadata = await image.metadata();
+  const png = await image.png().toBuffer();
+  return { png, width: metadata.width ?? 0, height: metadata.height ?? 0 };
+}
+
+async function renderHtmlFile(filePath: string) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 3000 } });
+    await page.goto("file://" + path.resolve(filePath));
+
+    const mermaidSvg = page.locator("#erd svg");
+    // Decide by the mermaid host, not the svg: mermaid renders asynchronously,
+    // so the svg usually isn't in the DOM yet at this point.
+    const hasMermaid = (await page.locator("#erd").count()) > 0;
+
+    let clip: { x: number; y: number; width: number; height: number };
+    if (hasMermaid) {
+      await mermaidSvg.waitFor({ timeout: 15000 });
+      await page.waitForTimeout(300);
+      const box = await mermaidSvg.boundingBox();
+      if (!box) throw new Error(`could not measure mermaid svg in ${filePath}`);
+      clip = {
+        x: Math.max(0, box.x - PAD),
+        y: Math.max(0, box.y - PAD),
+        width: Math.ceil(box.width) + PAD * 2,
+        height: Math.ceil(box.height) + PAD * 2,
+      };
+    } else {
+      const box = await page.locator("body > div").first().boundingBox();
+      if (!box) throw new Error(`could not find a root div to crop to in ${filePath}`);
+      clip = { x: box.x, y: box.y, width: box.width, height: box.height };
+    }
+
+    const png = await page.screenshot({ clip });
+    return { png, width: Math.round(clip.width), height: Math.round(clip.height) };
+  } finally {
+    await browser.close();
+  }
+}
+
+// `watermarkPath` comes from site.yml (`images.watermark`). Without one the
+// diagram is returned as rendered, with no watermark.
+export async function renderDiagramToPng(
+  filePath: string,
+  opts: { watermarkPath?: string | null } = {},
+): Promise<{ png: Buffer; width: number; height: number }> {
+  const { png, width, height } = filePath.endsWith(".svg")
+    ? await renderSvgFile(filePath)
+    : await renderHtmlFile(filePath);
+  return opts.watermarkPath ? applyWatermark(png, width, height, opts.watermarkPath) : { png, width, height };
+}
