@@ -1,14 +1,20 @@
 import { test, expect } from "@playwright/test";
+import { loadFixture, escapeRegExp, type Fixture } from "./helpers";
 
 const RUN_DB_TESTS = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 test.skip(!RUN_DB_TESTS, "requires NEXT_PUBLIC_SUPABASE_URL and the real About page");
 
+let fx: Fixture;
+test.beforeAll(async () => {
+  fx = await loadFixture();
+});
+
 test("renders the About page", async ({ page }) => {
   await page.goto("/about");
   await expect(page.locator("header img[src*='/site-assets/logo-']")).toBeVisible();
   await expect(page.locator("header nav a", { hasText: "Home" })).toBeVisible();
-  await expect(page).toHaveTitle(/About \| semitechnicals/i);
+  await expect(page).toHaveTitle(escapeRegExp(`About | ${fx.siteTitle}`));
   await expect(page.locator("h1")).toHaveText(/About/i);
 });
 
@@ -23,7 +29,7 @@ for (const [path, title] of [
 ] as const) {
   test(`renders the ${title} page and links to it from the footer`, async ({ page }) => {
     await page.goto(path);
-    await expect(page).toHaveTitle(new RegExp(`${title} \\| semitechnicals`, "i"));
+    await expect(page).toHaveTitle(escapeRegExp(`${title} | ${fx.siteTitle}`));
     await expect(page.locator("h1")).toHaveText(title);
     await expect(page.locator("body > footer").getByRole("link", { name: title })).toBeVisible();
   });

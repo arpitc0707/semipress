@@ -3,6 +3,7 @@ export type Fixture = {
   postTitle: string;
   seriesSlug: string;
   seriesTitle: string;
+  siteTitle: string;
 };
 
 /**
@@ -20,7 +21,13 @@ export async function loadFixture(): Promise<Fixture> {
   if (!res.ok) throw new Error(`Fixture lookup failed: ${res.status}`);
   const [row] = (await res.json()) as { slug: string; title: string; series: { slug: string; title: string } }[];
   if (!row) throw new Error("These tests need at least one published post that belongs to a series.");
-  return { postSlug: row.slug, postTitle: row.title, seriesSlug: row.series.slug, seriesTitle: row.series.title };
+  const settingsRes = await fetch(`${url}/rest/v1/site_setting?select=site_title&limit=1`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  if (!settingsRes.ok) throw new Error(`Site settings lookup failed: ${settingsRes.status}`);
+  const [settings] = (await settingsRes.json()) as { site_title: string }[];
+  if (!settings) throw new Error("These tests need a published site_setting row.");
+  return { siteTitle: settings.site_title, postSlug: row.slug, postTitle: row.title, seriesSlug: row.series.slug, seriesTitle: row.series.title };
 }
 
 export function escapeRegExp(text: string): RegExp {
