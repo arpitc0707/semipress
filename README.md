@@ -1,9 +1,6 @@
 # semipress
 A local-first publishing system that helps you write and publish, with built-in workflows to automate the publishing process.
 
-Topics
-.
-
 Built first for Substack writers who want their own website, with their own
 design, URLs and data, while keeping Substack for the newsletter. Readers
 subscribe on your site and land on your Substack signup page; your posts keep
@@ -18,7 +15,18 @@ Supabase. See [`CLAUDE.md`](CLAUDE.md) for the non-negotiables and stack,
 ## Getting started
 
 This guide assumes you're comfortable with a terminal, Git, Node.js and npm,
-and environment variables.
+and environment variables. New to these? Paste this into Claude (or any AI
+assistant) and work through it before you start:
+
+```text
+I want to set up Semipress, an open-source publishing tool, on my Mac. I'm
+new to the terminal and developer tools. Teach me just enough to follow its
+setup guide: opening a terminal and moving between folders, what Git is and
+how to clone a repository, what Node.js and npm are and how to install them,
+and what environment variables and .env files are and why secrets stay out
+of Git. Keep each part short, give me a command to try for each, and check
+my understanding before moving on.
+```
 
 You need Node.js 22.9 or newer, Git, and a free [Supabase](https://supabase.com)
 project.
