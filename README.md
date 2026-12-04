@@ -13,9 +13,7 @@ Supabase. See [`CLAUDE.md`](CLAUDE.md) for the non-negotiables and stack,
 ## Getting started
 
 This guide assumes you're comfortable with a terminal, Git, Node.js and npm,
-and environment variables. New to any of these? Learn the basics on
-[Semitechnicals](https://semitechnicals.com), the publication Semipress was
-built for, then come back.
+and environment variables.
 
 You need Node.js 22.9 or newer, Git, and a free [Supabase](https://supabase.com)
 project.
