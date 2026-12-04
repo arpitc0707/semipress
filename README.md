@@ -4,6 +4,11 @@ A local-first publishing system that helps you write and publish, with built-in 
 Topics
 .
 
+Built first for Substack writers who want their own website, with their own
+design, URLs and data, while keeping Substack for the newsletter. Readers
+subscribe on your site and land on your Substack signup page; your posts keep
+their `/p/<slug>` URLs.
+
 All writing lives as Markdown/YAML files in a separate content folder. The
 `semi` CLI syncs them one way into Supabase, and the Next.js site reads from
 Supabase. See [`CLAUDE.md`](CLAUDE.md) for the non-negotiables and stack,
@@ -49,6 +54,7 @@ nav:
   - label: About
     href: /about
 bio: I write about what I build.
+subscribe_url: https://yourname.substack.com/subscribe   # optional: shows a subscribe box
 ```
 
 ```markdown
@@ -120,9 +126,13 @@ Claude can walk you through steps 1 to 6 above and explain anything that fails.
 
 Built: content pipeline and schema, the public site (homepage, `/p/<slug>`,
 `/series/<slug>`, `/<slug>` pages), and a custom subscribe box that hands off
-to an external newsletter provider (Substack in the reference setup). Not built yet: the Studio, readers/comments, email tooling, and
-the launch redirects. Tests: `npm test` in `cli/` and `web/` (DB-gated, run
-against the live Supabase project) and `npm run test:e2e` in `web/`.
+to Substack (or any newsletter provider with a subscribe URL). Not built yet:
+the Studio, readers/comments, Copy for Substack, and configurable redirects
+for your old Substack URLs (see [`roadmap.md`](roadmap.md)). Tests: `npm test`
+in `cli/` and `web/` (DB-gated: they run against the Supabase project in your
+env files and need at least one published post in a series; the CLI tests
+write to it, so use a throwaway project) and
+`npm run test:e2e` in `web/`.
 
 ## Using `semi` with agents
 

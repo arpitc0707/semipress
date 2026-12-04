@@ -59,26 +59,33 @@ code grows.
   example an authenticated API) can replace it without forking the CLI.
 - **Per-post `author`.** See Content model. Multi-author setups depend on it.
 
-## Launch blockers (before DNS cutover, Phase 7)
+## Before a publication goes live (Phase 7)
 
-- **`/subscribe`, `/archive`, `/s/<section>` redirects.** CLAUDE.md promises
-  them, but none exist yet — a previous platform's links would 404 (or fall
-  through to the `[slug]` page route, which queries Supabase) once the custom
-  domain points at this site. Also keep the old post slugs working under
-  `/p/<slug>`. These redirects are per-publication; consider making them
-  configurable in `site.yml`.
+- **Configurable redirects in `site.yml`.** A `redirects` list (`from`,
+  `to`, with path params) so a publication moving from another platform keeps
+  its old URLs working. For a Substack publication that means `/archive` to
+  `/`, `/subscribe` to the subscribe box, and `/s/:section` to a series or
+  page; Substack's post URLs already match `/p/<slug>` as long as the post
+  keeps its slug. Without redirects those links 404 (or fall through to the
+  `[slug]` page route, which queries Supabase). This only works when the
+  publication keeps its domain and points it at Semipress: if it moves to a
+  new domain, requests for the old URLs never reach Semipress and have to be
+  redirected on the old platform or domain, which Substack doesn't support
+  for individual paths. Links on the platform's own subdomain (for example
+  `yourname.substack.com/p/...`) keep working on Substack. Document this
+  caveat in the user docs when the feature ships.
 - **Sanitize rendered HTML before any guest/untrusted authoring.**
   `cli/src/content/render-html.ts` sets `allowDangerousHtml: true`, so raw
   HTML in Markdown reaches `dangerouslySetInnerHTML` (post body, page body,
   homepage bio) unsanitized. Fine while the author is the only writer; add a
   sanitize step (e.g. `rehype-sanitize` with an allowlist for the custom
   directive output) before guest posts or any reader-supplied Markdown.
-- **Review the draft Privacy Policy and Terms of Service.** `pages/privacy.md`
-  and `pages/terms.md` (content repo) were drafted from what the site does
-  today (no accounts, no analytics, signup handled by the newsletter provider) and carry a
-  "Draft — have this reviewed before launch" line. Have them reviewed, drop
-  the draft line, and update the privacy policy before shipping accounts,
-  comments, or analytics.
+- **Privacy Policy and Terms of Service.** Each publication needs its own,
+  as ordinary pages (`pages/privacy.md`, `pages/terms.md`) linked from the
+  footer. They must match what the site does: today no accounts, no
+  analytics, and newsletter signup handled by Substack (or another provider).
+  Update them before shipping accounts, comments, or analytics. Consider
+  shipping starter templates.
 - **Root layout resilience.** Every route, including 404s, now awaits
   `getSiteSettings()` in the root layout. If Supabase is down, nothing
   renders and there is no `global-error.tsx`. Add one, and decide on a

@@ -131,14 +131,17 @@ e2e tests target the site footer as `body > footer`.
 ### Subscribe box (`components/Subscribe.tsx`)
 
 Used on the homepage and in every post's footer, bare — no container box or
-heading (it replaced an old iframe embed from the newsletter provider). A plain HTML form: `GET
-<subscribe_url>` (from `site.yml`; the box is hidden when it is absent) with
-the reader's `email`, opened in a new tab. The provider's own subscribe page
-pre-fills the email (verified with Substack's), and the reader finishes the
-signup there. This replaced two rejected options: the provider's iframe widget
-(can't be restyled) and posting to its undocumented signup API (unsupported,
-a reported 403, and browser CORS would hide failures behind a fake
-"Subscribed!"). No JavaScript is involved.
+heading (it replaced Substack's iframe embed). A plain HTML form: `GET
+<subscribe_url>` (from `site.yml`, for example
+`https://yourname.substack.com/subscribe`; the box is hidden when it is
+absent) with the reader's `email`, opened in a new tab. Substack's own
+subscribe page pre-fills the email (verified in its raw HTML), and the reader
+finishes the signup there. Other providers work the same way if their
+subscribe page accepts an `email` query parameter. This replaced two rejected
+options: Substack's iframe widget (can't be restyled) and posting to
+Substack's undocumented `/api/v1/free` endpoint (unsupported, a reported 403,
+and browser CORS would hide failures behind a fake "Subscribed!"). No
+JavaScript is involved.
 
 ### Tests
 
@@ -164,7 +167,7 @@ so make sure that is this worktree's server or nothing.
   DB; re-enable by adding the column back to `lib/site.ts` /
   `lib/post-list.ts` and rendering it. The post page's own header subtitle is
   still shown.
-- Raw HTML in Markdown is rendered unsanitized (see the launch blockers in
+- Raw HTML in Markdown is rendered unsanitized (see "Before a publication goes live" in
   `roadmap.md` before accepting guest posts).
 
 ## The `semi` CLI
