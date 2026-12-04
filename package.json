@@ -1,5 +1,11 @@
 {
   "name": "semipress",
   "private": true,
-  "workspaces": ["cli", "web"]
+  "workspaces": [
+    "cli",
+    "web"
+  ],
+  "scripts": {
+    "semi": "node --env-file-if-exists=cli/.env --import tsx cli/src/index.ts"
+  }
 }

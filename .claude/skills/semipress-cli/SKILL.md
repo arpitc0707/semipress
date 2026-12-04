@@ -13,12 +13,17 @@ always go through `semi`.
 
 ## Running it
 
-From the `cli/` directory of this repo, run the TypeScript source directly
-(no build step needed, and always up to date with the code):
+From the repo root (or `cli/`), run the TypeScript source directly
+(no build step needed, and always up to date with the code). The npm script
+also loads `cli/.env`, so no separate env step is needed:
 
 ```
-node --import tsx src/index.ts <command> [options]
+npm run --silent semi -- <command> [options]
 ```
+
+`--silent` keeps npm's own banner out of the output, so `--json` output stays
+parseable. The equivalent without npm, from `cli/`, is
+`node --env-file-if-exists=.env --import tsx src/index.ts <command> [options]`.
 
 If a human has already run `npm run build` and linked/installed the `semi`
 bin, `semi <command> [options]` or `node dist/index.js <command> [options]`
@@ -122,8 +127,7 @@ Any command on failure (note: this is printed to stdout, not stderr, when
 ## Example
 
 ```
-cd cli
-node --import tsx src/index.ts publish --content-dir ~/my-publication --dry-run --json
+npm run --silent semi -- publish --content-dir ~/my-publication --dry-run --json
 ```
 
 If that comes back `"ok": true` with no surprising entries in `posts`/

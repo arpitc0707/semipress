@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "semi": "./dist/index.js" },
+  "bin": {
+    "semi": "./dist/index.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test test/**/*.test.ts"
+    "test": "node --import tsx --test test/**/*.test.ts",
+    "semi": "node --env-file-if-exists=.env --import tsx src/index.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

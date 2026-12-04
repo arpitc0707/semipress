@@ -167,6 +167,89 @@ so make sure that is this worktree's server or nothing.
 - Raw HTML in Markdown is rendered unsanitized (see the launch blockers in
   `roadmap.md` before accepting guest posts).
 
+## The `semi` CLI
+
+`semi` is the only thing that writes to the database. It reads the content
+folder and syncs it one way, from files to Supabase (database rows and Storage
+images), and never writes back. Run it from the repo root (or `cli/`):
+
+```bash
+npm run --silent semi -- publish --content-dir <content-folder> --dry-run --json
+```
+
+What each part does:
+
+- `npm run semi` runs the CLI's TypeScript source directly (no build step, so
+  it can't be stale) and loads the credentials in `cli/.env`, such as
+  `SUPABASE_DB_URL`. Without them the CLI stops with a `config` error. Copy
+  `cli/.env.example` to start.
+- `--silent` stops npm printing its own banner first, which would otherwise
+  break `--json` output for scripts and agents. Optional for plain text.
+- `--` tells npm that everything after it belongs to `semi`, not to npm.
+  Wherever the docs or `--help` say `semi <command>`, type
+  `npm run semi -- <command>`.
+- `publish --content-dir <content-folder>` syncs everything in that folder:
+  series, `site.yml`, posts and pages. Use an absolute path or `~/...`.
+- `--dry-run` checks everything and reports what would change, but writes
+  nothing. `--json` prints the result as structured data instead of text.
+
+In help text, `<angle brackets>` mark a value you fill in and `[square
+brackets]` mark something optional.
+
+To publish for real, run the same command without `--dry-run`. Only changed
+items are written (every sync is hash-gated), so re-running is safe.
+
+| Command | What it does |
+| --- | --- |
+| `semi publish --content-dir <path> [--dry-run] [--json]` | Syncs the content folder to Supabase |
+| `semi schema [--json]` | Prints the frontmatter fields and directives the CLI understands. No database needed |
+
+Every command accepts `--help`.
+
+### What to expect
+
+With `--json`, a successful run prints one object. This is a dry run where
+nothing needs publishing:
+
+```json
+{
+  "ok": true,
+  "command": "publish",
+  "dryRun": true,
+  "series": [{ "slug": "my-series", "action": "unchanged" }],
+  "site": [{ "slug": "site", "action": "unchanged" }],
+  "posts": [{ "slug": "my-post", "action": "unchanged" }],
+  "pages": [{ "slug": "about", "action": "unchanged" }],
+  "summary": { "synced": 0, "unchanged": 4, "wouldSync": 0 }
+}
+```
+
+- `ok: true` means every file validated. Check `summary` first.
+- Each item's `action` is one of:
+  - `unchanged`: the content matches what is already published, so nothing happens.
+  - `would-sync`: dry run only. The item is new or changed and the real run
+    would write it.
+  - `synced`: real run only. The item was written.
+- In `summary`, `wouldSync` (dry run) and `synced` (real run) count what
+  changes. **`0` means there is nothing to publish.** After a real run, expect
+  `synced` to match what the dry run's `wouldSync` said.
+- A post counts as changed when its text or any diagram it references changed.
+  Changing the watermark image re-renders every diagram.
+
+On failure it prints `{ "ok": false, "error": { "type": "...", "message": "..." } }`
+and exits with a non-zero code. Read the `message`, fix the file it names and
+re-run; don't retry blindly.
+
+| Exit code | `error.type` | Meaning |
+| --- | --- | --- |
+| 0 | | Success |
+| 2 | usage | Missing or unknown flag or command |
+| 3 | validation | A content file is invalid (bad slug, reserved slug, unknown series, missing diagram) |
+| 4 | config | A required environment variable is missing, usually because `.env` wasn't loaded |
+| 5 | network | A Supabase database or Storage call failed |
+| 6 | conflict | A unique constraint was violated in the database |
+| 1 | unexpected | Anything else; treat it as a bug |
+
 ## Editing site-wide copy (site.yml) and publishing changes
 
 `site.yml` lives in the content repo, not in this codebase
@@ -200,20 +283,9 @@ reads it locally, and its bytes feed every diagram's hash, so swapping it
 re-renders all diagrams on the next publish. With no watermark, diagrams get
 none. `--dry-run` checks that every image exists and has a supported type.
 
-### Loading environment variables
+### Publishing notes
 
-The CLI doesn't auto-load `.env`. From `cli/`, before running any
-command:
-
-```bash
-export $(grep -v '^#' .env | xargs)
-```
-
-### Publish command
-
-```bash
-node --import tsx src/index.ts publish --content-dir <content-folder> [--dry-run] [--json]
-```
+The command and the environment setup are in *The `semi` CLI* above.
 
 - `--dry-run` only **validates** (catches things like an unknown
   series reference) and reports what *would* change — it writes
@@ -270,7 +342,7 @@ Docs/Drive connector, which brings its own auth.
 5. **Series.** If the post belongs to a series, `series/<slug>.yml` must
    exist. The sync runs series first, so a new series and its posts can go
    out in the same run.
-6. **Validate.** Load the env (see *Loading environment variables*), then run
+6. **Validate.** Load the env (see *The `semi` CLI*), then run
    `semi publish --dry-run`. It validates frontmatter, slug rules, reserved
    slugs, diagram paths and series references, and reports what would change,
    without writing anything. Fix any `ValidationError` and re-run.
