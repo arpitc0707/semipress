@@ -1,5 +1,8 @@
 # semipress
-A local-first publishing system that helps you write, publish, and grow your audience.
+A local-first publishing system that helps you write and publish, with built-in workflows to automate the publishing process.
+
+Topics
+.
 
 All writing lives as Markdown/YAML files in a separate content folder. The
 `semi` CLI syncs them one way into Supabase, and the Next.js site reads from
