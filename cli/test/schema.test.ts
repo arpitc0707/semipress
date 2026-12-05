@@ -56,3 +56,9 @@ test("answers is explained as questions the post answers", () => {
   assert.equal(answers?.label, "Questions it answers");
   assert.match(formatSchemaHuman(getSchema()), /Questions this post answers, in readers' own words/);
 });
+
+test("boolean fields with a default declare it, so forms can show it when the field is absent", () => {
+  const fields = getSchema().post.frontmatter;
+  assert.equal(fields.find((f) => f.name === "comments")?.default, true);
+  assert.equal(fields.find((f) => f.name === "email")?.default, false);
+});

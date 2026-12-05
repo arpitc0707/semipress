@@ -61,6 +61,13 @@ export async function checkStudioPrereqs(contentDir: string, env: NodeJS.Process
   return abs;
 }
 
+// STUDIO_FAKE_PUBLISH is a switch for the e2e suite only; a stray shell
+// variable must never make Publish silently do nothing.
+export function studioChildEnv(parent: NodeJS.ProcessEnv, contentDir: string, token: string): NodeJS.ProcessEnv {
+  const { STUDIO_FAKE_PUBLISH: _fake, ...rest } = parent;
+  return { ...rest, STUDIO_CONTENT_DIR: contentDir, STUDIO_TOKEN: token };
+}
+
 export function portIsFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -108,7 +115,7 @@ export async function runStudio(args: string[]): Promise<void> {
   const child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(flags.port)], {
     cwd: studioDir,
     stdio: ["ignore", "inherit", "inherit"],
-    env: { ...process.env, STUDIO_CONTENT_DIR: contentDir, STUDIO_TOKEN: token },
+    env: studioChildEnv(process.env, contentDir, token),
   });
   process.on("SIGINT", () => child.kill("SIGINT"));
   process.on("SIGTERM", () => child.kill("SIGTERM"));

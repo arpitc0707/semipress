@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { parseStudioFlags, checkStudioPrereqs, portIsFree } from "../src/studio-command.ts";
+import { parseStudioFlags, checkStudioPrereqs, portIsFree, studioChildEnv } from "../src/studio-command.ts";
 import { ConfigError, UsageError, ValidationError } from "../src/errors.ts";
 
 const FULL_ENV = { SUPABASE_URL: "u", SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_DB_URL: "d" };
@@ -40,4 +40,13 @@ test("detects a port in use", async () => {
   assert.equal(await portIsFree(port), false);
   await new Promise<void>((resolve) => server.close(() => resolve()));
   assert.equal(await portIsFree(port), true);
+});
+
+test("the Studio child never inherits STUDIO_FAKE_PUBLISH but keeps other variables", () => {
+  const env = studioChildEnv({ STUDIO_FAKE_PUBLISH: "1", STUDIO_CLAUDE_BIN: "/bin/c", PATH: "/usr/bin" }, "/content", "tok");
+  assert.equal(env.STUDIO_FAKE_PUBLISH, undefined);
+  assert.equal(env.STUDIO_CLAUDE_BIN, "/bin/c");
+  assert.equal(env.PATH, "/usr/bin");
+  assert.equal(env.STUDIO_CONTENT_DIR, "/content");
+  assert.equal(env.STUDIO_TOKEN, "tok");
 });

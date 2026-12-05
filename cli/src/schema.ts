@@ -12,6 +12,7 @@ export interface FrontmatterField {
   notes?: string;
   label?: string; // human-readable name for forms (the Studio)
   description?: string; // one-line explanation shown under the field and by `semi schema`
+  default?: unknown; // value used when the field is absent (shown by the Studio)
 }
 
 export interface Directive {
@@ -62,8 +63,8 @@ export function getSchema(): ContentSchema {
         { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it", label: "Part number", description: "This post's position in its series." },
         { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft", label: "Status", description: "Only published posts appear on the site." },
         { name: "publish_at", required: false, type: "date", label: "Publish date", description: "The date and time the post is published." },
-        { name: "comments", required: false, type: "boolean", notes: "defaults to true; set to false to disable", label: "Comments", description: "Allow reader comments on this post." },
-        { name: "email", required: false, type: "boolean", notes: "defaults to false", label: "Email", description: "Marks the post as one to send as a newsletter. Not used by the site yet." },
+        { name: "comments", required: false, type: "boolean", default: true, notes: "defaults to true; set to false to disable", label: "Comments", description: "Allow reader comments on this post." },
+        { name: "email", required: false, type: "boolean", default: false, notes: "defaults to false", label: "Email", description: "Marks the post as one to send as a newsletter. Not used by the site yet." },
         { name: "author", required: false, type: "string", notes: "parsed but not persisted yet — single-author v1 has no author column", label: "Author", description: "Byline for a guest post. Not saved to the site yet; the site-wide author is shown." },
         { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase", label: "Topics", description: "Topic tags. Not saved to the site yet." },
       ],

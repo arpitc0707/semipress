@@ -50,6 +50,16 @@ export async function syncPost(
   assertValidSlug(slug, filePath);
   assertNotReserved(slug, "post", filePath);
 
+  // Mirrors the DB constraint post_series_order_pairing. Checked first, before
+  // any database access, so a dry run (and the Studio) reports it by file.
+  const hasSeries = data.series !== undefined && data.series !== null && data.series !== "";
+  const hasOrder = data.series_order !== undefined && data.series_order !== null && data.series_order !== "";
+  if (hasSeries !== hasOrder) {
+    throw new ValidationError(
+      `series and series_order must be set together or omitted together in ${filePath}: ${hasSeries ? `series "${data.series}" has no series_order` : "series_order is set but series is missing"} (post "${slug}")`,
+    );
+  }
+
   const sql = getSql();
 
   const tree = parseBody(body);
