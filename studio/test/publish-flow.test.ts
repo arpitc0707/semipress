@@ -15,8 +15,9 @@ async function contentRepo(): Promise<string> {
   await git(dir, ["init", "-q", "-b", "main"]);
   await git(dir, ["config", "user.name", "Test"]);
   await git(dir, ["config", "user.email", "test@example.com"]);
+  await git(dir, ["config", "commit.gpgsign", "false"]);
   await git(dir, ["add", "."]);
-  await git(dir, ["commit", "-q", "-m", "init"]);
+  await git(dir, ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "init"]);
   return dir;
 }
 

@@ -263,7 +263,7 @@ frontmatter by hand. Start it from the repo root:
 npm run semi -- studio --content-dir ~/my-publication
 ```
 
-It opens your browser at a link with a one-time token. The Studio runs only
+It opens your browser at a link with a fresh token for this run. The Studio runs only
 on your machine (`127.0.0.1`), and only that link can use it. Add
 `--port <number>` to use a port other than 4000, or `--no-open` to print the
 link without opening the browser. Stop it with Ctrl+C.

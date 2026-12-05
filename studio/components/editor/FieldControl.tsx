@@ -69,7 +69,7 @@ export function FieldControl({
       </select>
     );
   } else if (field.type === "boolean") {
-    control = <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+    control = <input id={id} type="checkbox" checked={typeof value === "boolean" ? value : field.default === true} onChange={(e) => onChange(e.target.checked)} />;
   } else if (field.type === "number") {
     control = (
       <input

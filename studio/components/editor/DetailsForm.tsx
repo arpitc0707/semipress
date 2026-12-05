@@ -38,7 +38,12 @@ export function DetailsForm({
       {top}
       {visible.map((field) => (
         <div key={field.name}>
-          <FieldControl field={field} value={data[field.name]} onChange={(v) => onChange(field.name, v)} seriesOptions={seriesOptions} />
+          <FieldControl field={field} value={data[field.name]} onChange={(v) => {
+              onChange(field.name, v);
+              // series_order only makes sense with a series; clearing one clears the other.
+              if (field.name === "series" && isEmptyValue(v)) onChange("series_order", null);
+            }}
+            seriesOptions={seriesOptions} />
           {renderAfterField?.(field.name)}
         </div>
       ))}

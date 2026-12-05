@@ -15,5 +15,6 @@ const git = (...args) => execFileSync("git", args, { cwd: CONTENT_DIR, stdio: "i
 git("init", "-q", "-b", "main");
 git("config", "user.name", "Studio E2E");
 git("config", "user.email", "e2e@example.com");
+git("config", "commit.gpgsign", "false");
 git("add", ".");
-git("commit", "-q", "-m", "Fixture content");
+git("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Fixture content");

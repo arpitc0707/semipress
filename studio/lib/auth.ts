@@ -12,6 +12,9 @@ export type AccessDecision =
 
 const deny = (reason: string): AccessDecision => ({ kind: "deny", reason });
 
+export const OLD_SESSION =
+  "The Studio was restarted or this tab is from an old session. Open the new link `semi studio` printed. Copy any unsaved text first.";
+
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost):\d{1,5}$/;
 
 export function decideAccess(
@@ -36,9 +39,10 @@ export function decideAccess(
   if (queryToken !== null) {
     if (queryToken !== expectedToken) return deny("This Studio link is invalid. Use the link `semi studio` printed.");
     url.searchParams.delete("token");
-    return { kind: "set-cookie", redirectTo: `${url.pathname}${url.search}` };
+    // "//evil.com/x" would be read as a protocol-relative URL and leave the Studio.
+    return { kind: "set-cookie", redirectTo: `${url.pathname.replace(/^[/\\]+/, "/")}${url.search}` };
   }
-  if (req.cookieToken !== expectedToken) return deny("Open the Studio from the link `semi studio` printed.");
+  if (req.cookieToken !== expectedToken) return deny(OLD_SESSION);
   const isWrite = req.method !== "GET" && req.method !== "HEAD";
   if (isWrite && req.origin !== selfOrigin) return deny("A request from another website was blocked.");
   return { kind: "allow" };

@@ -80,3 +80,10 @@ test("a write with a null origin is denied", () => {
   const d = decideAccess(req({ method: "POST", cookieToken: "secret", origin: null }), "secret");
   assert.equal(d.kind, "deny");
 });
+
+test("a path with leading slashes cannot redirect off the Studio", () => {
+  const d = decideAccess(req({ url: `${BASE}//evil.com/x?token=secret` }), "secret");
+  assert.deepEqual(d, { kind: "set-cookie", redirectTo: "/evil.com/x" });
+  const e = decideAccess(req({ url: `${BASE}///evil.com?token=secret&x=1` }), "secret");
+  assert.deepEqual(e, { kind: "set-cookie", redirectTo: "/evil.com?x=1" });
+});

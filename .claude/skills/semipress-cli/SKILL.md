@@ -68,8 +68,7 @@ so explicitly via each field's `notes`.
 
 ### `semi studio --content-dir <path> [--port <number>] [--no-open]`
 
-Starts the local Studio (a browser editor for posts) and prints a link with a
-one-time token. It runs until stopped with Ctrl+C. It's for the author to
+Starts the local Studio (a browser editor for posts) and prints a link with a fresh token for this run. It runs until stopped with Ctrl+C. It's for the author to
 use; as an agent, edit files and run `semi publish` instead.
 
 ## Safe workflow

@@ -19,6 +19,9 @@ export function middleware(request: NextRequest) {
     response.cookies.set(TOKEN_COOKIE, token!, { httpOnly: true, sameSite: "strict", path: "/" });
     return response;
   }
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: { type: "auth", message: decision.reason } }, { status: 403 });
+  }
   return new NextResponse(decision.reason, { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 

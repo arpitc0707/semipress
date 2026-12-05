@@ -10,9 +10,10 @@ async function repo(): Promise<string> {
   await git(dir, ["init", "-q", "-b", "main"]);
   await git(dir, ["config", "user.name", "Test"]);
   await git(dir, ["config", "user.email", "test@example.com"]);
+  await git(dir, ["config", "commit.gpgsign", "false"]);
   await fs.writeFile(path.join(dir, "a.md"), "a\n");
   await git(dir, ["add", "."]);
-  await git(dir, ["commit", "-q", "-m", "init"]);
+  await git(dir, ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "init"]);
   return dir;
 }
 
@@ -51,7 +52,7 @@ test("push works, and a remote that moved ahead gives a clear message", async ()
   await git(dir, ["remote", "add", "origin", remote]);
   await git(dir, ["push", "-q", "-u", "origin", "main"]);
   await fs.writeFile(path.join(dir, "a.md"), "local\n");
-  await git(dir, ["commit", "-q", "-am", "local"]);
+  await git(dir, ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-am", "local"]);
   assert.equal((await getStatus(dir) as { unpushed: number }).unpushed, 1);
   await push(dir);
   assert.equal((await getStatus(dir) as { unpushed: number }).unpushed, 0);
@@ -60,13 +61,14 @@ test("push works, and a remote that moved ahead gives a clear message", async ()
   await git(other, ["clone", "-q", remote, "."]);
   await git(other, ["config", "user.name", "Other"]);
   await git(other, ["config", "user.email", "other@example.com"]);
+  await git(other, ["config", "commit.gpgsign", "false"]);
   await fs.writeFile(path.join(other, "c.md"), "c\n");
   await git(other, ["add", "."]);
-  await git(other, ["commit", "-q", "-m", "other"]);
+  await git(other, ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "other"]);
   await git(other, ["push", "-q"]);
 
   await fs.writeFile(path.join(dir, "a.md"), "again\n");
-  await git(dir, ["commit", "-q", "-am", "again"]);
+  await git(dir, ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-am", "again"]);
   await assert.rejects(push(dir), /pull first/);
 });
 
@@ -121,4 +123,13 @@ test("commitFiles handles a path containing a space", async () => {
   assert.equal(result.committed, true);
   const { stdout } = await git(dir, ["show", "--name-only", "--format=", "HEAD"]);
   assert.match(stdout, /posts\/my post\/post\.md/);
+});
+
+test("file arguments are literal paths, not patterns", async () => {
+  const dir = await repo();
+  await fs.writeFile(path.join(dir, "a1.md"), "1\n");
+  await fs.writeFile(path.join(dir, "b.md"), "b\n");
+  assert.deepEqual(await commitFiles(dir, ["*.md"], "glob"), { committed: false });
+  const { stdout } = await git(dir, ["status", "--porcelain"]);
+  assert.match(stdout, /\?\? a1\.md/);
 });
