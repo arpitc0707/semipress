@@ -110,9 +110,9 @@ Frontmatter keys the schema doesn't know are kept and shown in an "Other
 fields" YAML box.
 
 **Write** is a Markdown text area. The preview re-renders as you type, using
-the sync's `renderHtml()` and the site's CSS. Diagrams have no PNG before a
-publish, so the preview embeds the diagram's own HTML or SVG file, scaled to
-the column, with its caption.
+the sync's `renderHtml()` and the site's CSS. Each diagram shows as the PNG
+the publish would produce (same crop and watermark), rendered on first view
+and cached until the diagram or the watermark changes.
 
 **Save** writes `post.md`. A dot marks unsaved changes, and leaving the page
 with unsaved changes asks for confirmation.
@@ -139,8 +139,9 @@ example "make the description punchier") and a **Suggest metadata** button.
   on the next run or when leaving the post. Nothing is written until Save.
 - Every click is a fresh, independent run. While one runs, the button reads
   "Suggesting…" and is disabled.
-- If `claude` isn't installed or isn't logged in, the button is disabled with
-  the reason. Failures show an error and can be retried. Saving and
+- If `claude` can't be run (not installed), the button is disabled with the
+  reason. If Claude Code isn't signed in, the first run shows its error.
+  Failures show an error and can be retried. Saving and
   publishing never depend on it.
 
 ## 3. Saving files safely
@@ -180,8 +181,9 @@ example "make the description punchier") and a **Suggest metadata** button.
    The pathspec keeps other modified or staged files out of the commit. It
    never pushes. Not a Git repository: skip with a note. Commit failure: the
    publish still stands; show the reason as a warning.
-5. **Done.** The panel lists what was published with links to the live
-   pages, and notes that the site refreshes within about five minutes (ISR,
+5. **Done.** The panel lists what was published with each item's path on the
+   site (such as `/p/<slug>`; full links need a site URL, which `site.yml`
+   doesn't have yet), and notes that the site refreshes within about five minutes (ISR,
    `revalidate = 300`).
 
 **Push.** The header shows "N commits not pushed" and a **Push** button that
