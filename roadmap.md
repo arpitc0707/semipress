@@ -124,6 +124,22 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
   author bio) in the production database, so they can't run for anyone else.
   Move them onto fixture content seeded into a throwaway project.
 
+## Studio (Phase 4)
+
+Slice 1 (post list, post editor, Suggest metadata, publish, commit and push)
+is specced in `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
+
+- **Edit pages.** `pages/*.md` (About, Privacy, Terms) are a smaller version
+  of a post: `slug`, `title`, `description`, `comments` and a Markdown body.
+  The slice 1 editor works with the page schema; add a Pages tab to the list.
+  Cheap, so a good first follow-up.
+- **Edit series.** A form-only editor for `series/*.yml` (`slug`, `title`,
+  `blurb`), plus creating a series from the post editor's series dropdown.
+- **Edit `site.yml`.** A form-only editor for the site settings (title, hero,
+  nav, bio, footer, subscribe URL, images), built from `semi schema` like the
+  post form. Keep comments and key order when saving, as for frontmatter.
+  Overlaps with the design-system item above.
+
 ## Readers & comments (Phase 5)
 
 - Comment margin, "+Comment" hover UI, sponsor banner, "Got a question?",

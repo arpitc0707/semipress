@@ -15,6 +15,9 @@ the same publish path the CLI uses.
 
 In slice 1:
 
+- Posts in any status: a published post is edited like a draft, then
+  published again to update the live version.
+
 - A post list, and creating new posts.
 - A post editor: a frontmatter form built from the CLI's schema, a Markdown
   text area for the body, and a live preview in the site's styles.
