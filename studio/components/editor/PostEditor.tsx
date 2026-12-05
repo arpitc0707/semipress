@@ -6,6 +6,7 @@ import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
 import { api, ApiError } from "@/lib/client";
 import { diffFrontmatter } from "@/lib/diff";
+import { GitStatus } from "@/components/GitStatus";
 import { Header } from "@/components/Header";
 import { DetailsForm } from "./DetailsForm";
 import { useSuggestions } from "./suggestions";
@@ -127,7 +128,9 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
 
   return (
     <div className="flex h-screen flex-col">
-      <Header />
+      <Header>
+        <GitStatus />
+      </Header>
       <div className="flex items-center gap-3 border-b px-6 py-2">
         <Link
           href="/"

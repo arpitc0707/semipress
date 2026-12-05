@@ -1,0 +1,65 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/client";
+
+type Status = { repo: false } | { repo: true; changedFiles: number; unpushed: number | null; branch: string };
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export function GitStatus() {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [pushing, setPushing] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const refresh = useCallback(() => {
+    api<Status>("/api/git").then(setStatus).catch(() => setStatus(null));
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 10_000);
+    window.addEventListener("studio:git-changed", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("studio:git-changed", refresh);
+    };
+  }, [refresh]);
+
+  async function doPush() {
+    setPushing(true);
+    setMessage(null);
+    try {
+      await api("/api/git/push", { method: "POST" });
+      setMessage("Pushed.");
+    } catch (err) {
+      setMessage((err as Error).message);
+    } finally {
+      setPushing(false);
+      refresh();
+    }
+  }
+
+  if (!status) return null;
+  if (!status.repo) return <span className="text-xs text-muted">Content folder isn&apos;t a Git repository</span>;
+
+  const canPush = status.unpushed !== null && status.unpushed > 0;
+  const pushTitle =
+    status.unpushed === null ? "This branch has no remote branch to push to" : status.unpushed === 0 ? "Nothing to push" : undefined;
+
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted">
+      <span>{plural(status.changedFiles, "file")} not committed</span>
+      <span>·</span>
+      <span>{status.unpushed === null ? "no remote branch" : `${plural(status.unpushed, "commit")} not pushed`}</span>
+      <button onClick={doPush} disabled={!canPush || pushing} title={pushTitle} className="rounded border px-2 py-1 text-ink disabled:opacity-40">
+        {pushing ? "Pushing…" : "Push"}
+      </button>
+      {message && (
+        <span role="status" className="max-w-xs truncate" title={message}>
+          {message}
+        </span>
+      )}
+    </div>
+  );
+}
