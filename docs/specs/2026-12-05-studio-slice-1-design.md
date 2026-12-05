@@ -148,8 +148,11 @@ example "make the description punchier") and a **Suggest metadata** button.
 
 - **Change only what changed.** Frontmatter is edited in place with the
   `yaml` package's Document API, which keeps comments, key order and quoting.
-  Untouched fields stay byte-identical, and the body is written exactly as
-  typed. Opening and saving with no edits must produce an identical file.
+  The body is written exactly as typed, and opening and saving with no edits
+  must produce an identical file. When a field changes, the frontmatter is
+  re-serialized: every value, comment and key order is kept, but spacing
+  before a trailing comment, indentation and folded text (`>-`) may be
+  normalized. Exact line-level editing is on the roadmap.
 - **Atomic writes.** Write to a temporary file in the same folder, then
   rename over `post.md`.
 - **External edits.** The Studio records the file's hash when it opens a
@@ -214,7 +217,7 @@ through `localhost`.
   unchanged apart from `sources`.
 - Files: open-and-save without edits is byte-identical (frontmatter with
   comments, lists and nested values, and an existing post); one field edit
-  changes only that field's lines; `..` and slashes in folder names are
+  keeps every other value and comment; `..` and slashes in folder names are
   rejected; an on-disk change triggers the conflict; new post refuses an
   existing folder.
 - Git: in a temporary repository, the publish commit contains exactly the

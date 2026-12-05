@@ -272,8 +272,10 @@ link without opening the browser. Stop it with Ctrl+C.
   `posts/<slug>/post.md` as a draft.
 - **Editor:** **Details** is a form for the frontmatter, built from
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
-  styles and shows diagrams as they'll be published. **Save** changes only the
-  lines you edited. If the file changes elsewhere (another editor, Claude
+  styles and shows diagrams as they'll be published. **Save** keeps every
+  value, comment and the key order in the frontmatter, and writes the body
+  exactly as typed; the frontmatter's formatting (spacing, indentation, long
+  folded text) may be tidied when you change a field. If the file changes elsewhere (another editor, Claude
   Code), the Studio warns you and won't overwrite it without asking.
 - **Suggest metadata:** drafts the search description, summary, questions it
   answers, FAQ and topics with Claude Code on your machine, using your own
