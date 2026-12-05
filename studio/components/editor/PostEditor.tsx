@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
 import { api, ApiError } from "@/lib/client";
@@ -30,8 +30,11 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
   const [conflict, setConflict] = useState(false);
   const [externalChange, setExternalChange] = useState(false);
 
+  const baselineHash = useRef<string | null>(null);
+
   const load = useCallback(async () => {
     const r = await api<Loaded>(`/api/posts/${folder}`);
+    baselineHash.current = r.hash;
     setLoaded(r);
     setData(r.data);
     setBody(r.body);
@@ -46,6 +49,11 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
 
   const changes = useMemo(() => (loaded ? diffFrontmatter(loaded.data, data) : {}), [loaded, data]);
   const dirty = !!loaded && (Object.keys(changes).length > 0 || body !== loaded.body);
+
+  const reload = useCallback(() => {
+    if (dirty && !window.confirm("Discard your unsaved edits and reload the file?")) return;
+    load().catch((err) => setError(err.message));
+  }, [dirty, load]);
 
   const setField = useCallback((name: string, value: unknown) => setData((d) => ({ ...d, [name]: value })), []);
 
@@ -77,8 +85,11 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
     if (!loaded) return;
     const timer = setInterval(async () => {
       try {
+        const startedWith = loaded.hash;
         const { hash } = await api<{ hash: string }>(`/api/posts/${folder}?hashOnly=1`);
-        if (hash !== loaded.hash) setExternalChange(true);
+        // Ignore a response that began before the baseline changed (e.g. a save).
+        if (baselineHash.current !== startedWith) return;
+        if (hash !== startedWith) setExternalChange(true);
       } catch {
         // A failed check is retried on the next tick.
       }
@@ -131,7 +142,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       {externalChange && !conflict && (
         <Banner>
           This file changed outside the Studio.{" "}
-          <button onClick={() => load()} className="underline">
+          <button onClick={reload} className="underline">
             Reload
           </button>{" "}
           to see the new version{dirty ? " (your unsaved edits will be lost)" : ""}.
@@ -140,7 +151,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       {conflict && (
         <Banner>
           This file changed outside the Studio, so it wasn't saved.{" "}
-          <button onClick={() => load()} className="underline">
+          <button onClick={reload} className="underline">
             Reload
           </button>{" "}
           (lose your Studio edits) or{" "}
@@ -176,6 +187,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <fieldset disabled={saving} className="contents">
             {tab === "details" ? (
               <DetailsForm fields={fields} data={data} onChange={setField} seriesOptions={seriesOptions} />
             ) : (
@@ -186,6 +198,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
                 className="h-full min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
               />
             )}
+            </fieldset>
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto p-8">

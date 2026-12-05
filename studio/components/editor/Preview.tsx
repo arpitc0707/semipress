@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 
 export function Preview({ title, subtitle, body }: { title: string; subtitle: string; body: string }) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const seq = useRef(0);
+
   useEffect(() => {
     const timer = setTimeout(async () => {
+      const mine = ++seq.current;
       try {
         const r = await api<{ html: string }>("/api/preview", { method: "POST", body: JSON.stringify({ body }) });
+        if (mine !== seq.current) return;
         setHtml(r.html);
         setError(null);
       } catch (err) {
+        if (mine !== seq.current) return;
         setError((err as Error).message);
       }
     }, 300);
