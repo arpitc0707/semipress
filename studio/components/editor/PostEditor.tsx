@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/client";
 import { diffFrontmatter } from "@/lib/diff";
 import { Header } from "@/components/Header";
 import { DetailsForm } from "./DetailsForm";
+import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
@@ -57,6 +58,13 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
 
   const setField = useCallback((name: string, value: unknown) => setData((d) => ({ ...d, [name]: value })), []);
 
+  const suggestions = useSuggestions({ body, data, setData });
+  // Editing a field yourself ends the chance to undo "Use all".
+  const editField = (name: string, value: unknown) => {
+    suggestions.clearUndo();
+    setField(name, value);
+  };
+
   const save = useCallback(
     async (force = false): Promise<boolean> => {
       if (!loaded) return false;
@@ -68,6 +76,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
           body: JSON.stringify({ baseRaw: loaded.raw, changes, body, force }),
         });
         await load();
+        suggestions.clearUndo();
         return true;
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) setConflict(true);
@@ -77,7 +86,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
         setSaving(false);
       }
     },
-    [loaded, folder, changes, body, load],
+    [loaded, folder, changes, body, load, suggestions],
   );
 
   // Warn early when another editor (or Claude Code) changes the file.
@@ -189,7 +198,14 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
           <div className="min-h-0 flex-1 overflow-y-auto p-6">
             <fieldset disabled={saving} className="contents">
             {tab === "details" ? (
-              <DetailsForm fields={fields} data={data} onChange={setField} seriesOptions={seriesOptions} />
+              <DetailsForm
+                fields={fields}
+                data={data}
+                onChange={editField}
+                seriesOptions={seriesOptions}
+                top={suggestions.panel}
+                renderAfterField={suggestions.renderAfterField}
+              />
             ) : (
               <textarea
                 aria-label="Post body (Markdown)"
