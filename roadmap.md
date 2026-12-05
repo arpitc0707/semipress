@@ -127,7 +127,7 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 ## Studio (Phase 4)
 
 Slice 1 (post list, post editor, Suggest metadata, publish, commit and push)
-is specced in `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
+is built, per `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
 
 - **Edit pages.** `pages/*.md` (About, Privacy, Terms) are a smaller version
   of a post: `slug`, `title`, `description`, `comments` and a Markdown body.

@@ -9,8 +9,9 @@ plan link before making structural changes.
 
 Status as of the navbar/homepage/series work (PR #2). Phases from
 `CLAUDE.md`'s build order: spikes (1), content pipeline + schema (2) and the
-public site (3) are built; the Studio (4), readers/comments (5), email
-tooling (6) and launch (7) are not.
+public site (3) are built; the Studio (4) has its first slice (posts, see
+[The Studio](#the-studio)); readers/comments (5), email tooling (6) and
+launch (7) are not built.
 
 ### Content pipeline (`cli/`)
 
@@ -252,6 +253,47 @@ re-run; don't retry blindly.
 | 5 | network | A Supabase database or Storage call failed |
 | 6 | conflict | A unique constraint was violated in the database |
 | 1 | unexpected | Anything else; treat it as a bug |
+
+## The Studio
+
+A local app for writing and publishing posts without editing Markdown or
+frontmatter by hand. Start it from the repo root:
+
+```bash
+npm run semi -- studio --content-dir ~/my-publication
+```
+
+It opens your browser at a link with a one-time token. The Studio runs only
+on your machine (`127.0.0.1`), and only that link can use it. Add
+`--port <number>` to use a port other than 4000, or `--no-open` to print the
+link without opening the browser. Stop it with Ctrl+C.
+
+- **Posts:** every post with its status and series. **New post** creates
+  `posts/<slug>/post.md` as a draft.
+- **Editor:** **Details** is a form for the frontmatter, built from
+  `semi schema`; **Write** is the Markdown body; the preview uses the site's
+  styles and shows diagrams as they'll be published. **Save** changes only the
+  lines you edited. If the file changes elsewhere (another editor, Claude
+  Code), the Studio warns you and won't overwrite it without asking.
+- **Suggest metadata:** drafts the search description, summary, questions it
+  answers, FAQ and topics with Claude Code on your machine, using your own
+  Claude plan. Needs Claude Code installed and signed in. Each click is a
+  separate run and uses some of your plan. Suggestions only fill the form;
+  nothing is written until you Save.
+- **Publish:** shows what will change (a dry run), publishes after you
+  confirm, then commits the published files in your content folder. Other
+  files you've changed or staged stay out of that commit. **Push** sends
+  those commits to your remote; the Studio never pulls or force-pushes.
+  Publishing uses the same credentials as `semi publish` (`cli/.env`).
+
+Slice 1 edits posts only. Edit pages, series and `site.yml` in a text editor
+or with Claude Code; Publish still publishes them. Design and plan:
+`docs/specs/2026-12-05-studio-slice-1-design.md` and
+`docs/specs/2026-12-05-studio-slice-1-plan.md`.
+
+Tests: `npm test --workspace studio` (unit) and
+`npm run test:e2e --workspace studio` (Playwright, with a fake publisher and a
+fake `claude`, never a real database).
 
 ## Editing site-wide copy (site.yml) and publishing changes
 

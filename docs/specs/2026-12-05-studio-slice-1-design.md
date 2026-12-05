@@ -1,6 +1,6 @@
 # Studio slice 1: post list, editor, metadata suggestions and publish
 
-Status: approved design, not built. Date: 2026-12-05.
+Status: built (branch `studio-slice-1`). Date: 2026-12-05.
 
 ## Goal
 
