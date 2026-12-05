@@ -25,7 +25,9 @@ export function git(
         cwd,
         maxBuffer: 10 * 1024 * 1024,
         timeout: options.timeoutMs,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes" },
+        // No HTTPS credential prompts. SSH settings (core.sshCommand) are left
+        // alone; a passphrase prompt is bounded by the push timeout instead.
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
       },
       (err, stdout, stderr) => {
         if (!err) return resolve({ stdout, stderr });
