@@ -6,6 +6,9 @@
   "bin": {
     "semi": "./dist/index.js"
   },
+  "exports": {
+    "./lib": "./src/lib.ts"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --import tsx --test test/**/*.test.ts",

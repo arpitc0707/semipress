@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { FrontmatterField } from "@semipress/cli/lib";
+import type { SeriesOption } from "@/lib/series";
+import { api, ApiError } from "@/lib/client";
+import { diffFrontmatter } from "@/lib/diff";
+import { GitStatus } from "@/components/GitStatus";
+import { Header } from "@/components/Header";
+import { PublishButton } from "@/components/PublishButton";
+import { DetailsForm } from "./DetailsForm";
+import { useSuggestions } from "./suggestions";
+import { Preview } from "./Preview";
+
+type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
+
+function Banner({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="border-b bg-amber-50 px-6 py-2 text-sm text-amber-900">
+      {children}
+    </div>
+  );
+}
+
+export function PostEditor({ folder, fields, seriesOptions }: { folder: string; fields: FrontmatterField[]; seriesOptions: SeriesOption[] }) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [data, setData] = useState<Record<string, unknown>>({});
+  const [body, setBody] = useState("");
+  const [tab, setTab] = useState<"details" | "write">("write");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [externalChange, setExternalChange] = useState(false);
+
+  const baselineHash = useRef<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await api<Loaded>(`/api/posts/${folder}`);
+    baselineHash.current = r.hash;
+    setLoaded(r);
+    setData(r.data);
+    setBody(r.body);
+    setConflict(false);
+    setExternalChange(false);
+    setError(null);
+  }, [folder]);
+
+  useEffect(() => {
+    load().catch((err) => setError(err.message));
+  }, [load]);
+
+  const changes = useMemo(() => (loaded ? diffFrontmatter(loaded.data, data) : {}), [loaded, data]);
+  const dirty = !!loaded && (Object.keys(changes).length > 0 || body !== loaded.body);
+
+  const reload = useCallback(() => {
+    if (dirty && !window.confirm("Discard your unsaved edits and reload the file?")) return;
+    load().catch((err) => setError(err.message));
+  }, [dirty, load]);
+
+  const setField = useCallback((name: string, value: unknown) => setData((d) => ({ ...d, [name]: value })), []);
+
+  const suggestions = useSuggestions({ body, data, setData });
+  // Editing a field yourself ends the chance to undo "Use all".
+  const editField = (name: string, value: unknown) => {
+    suggestions.clearUndo();
+    setField(name, value);
+  };
+
+  const save = useCallback(
+    async (force = false): Promise<boolean> => {
+      if (!loaded) return false;
+      setSaving(true);
+      setError(null);
+      try {
+        await api<{ hash: string }>(`/api/posts/${folder}`, {
+          method: "PUT",
+          body: JSON.stringify({ baseRaw: loaded.raw, changes, body, force }),
+        });
+        await load();
+        suggestions.clearUndo();
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) setConflict(true);
+        else setError((err as Error).message);
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [loaded, folder, changes, body, load, suggestions],
+  );
+
+  // Warn early when another editor (or Claude Code) changes the file.
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setInterval(async () => {
+      try {
+        const startedWith = loaded.hash;
+        const { hash } = await api<{ hash: string }>(`/api/posts/${folder}?hashOnly=1`);
+        // Ignore a response that began before the baseline changed (e.g. a save).
+        if (baselineHash.current !== startedWith) return;
+        if (hash !== startedWith) setExternalChange(true);
+      } catch {
+        // A failed check is retried on the next tick.
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [loaded, folder]);
+
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (dirty) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  if (error && !loaded) {
+    return (
+      <p role="alert" className="p-6 text-red-700">
+        {error}
+      </p>
+    );
+  }
+  if (!loaded) return <p className="p-6 text-muted">Loading…</p>;
+
+  const slug = typeof data.slug === "string" ? data.slug : "";
+
+  return (
+    <div className="flex h-screen flex-col">
+      <Header>
+        <GitStatus />
+        <PublishButton
+          beforePublish={
+            dirty
+              ? async () => window.confirm("This post has unsaved changes. Save them and continue to publish?") && (await save())
+              : undefined
+          }
+        />
+      </Header>
+      <div className="flex items-center gap-3 border-b px-6 py-2">
+        <Link
+          href="/"
+          onClick={(e) => {
+            if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) e.preventDefault();
+          }}
+          className="text-sm text-muted"
+        >
+          ← Posts
+        </Link>
+        <span className="truncate font-medium">{String(data.title ?? folder)}</span>
+        {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
+        <button
+          onClick={() => save()}
+          disabled={!dirty || saving}
+          className="ml-auto rounded bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {externalChange && !conflict && (
+        <Banner>
+          This file changed outside the Studio.{" "}
+          <button onClick={reload} className="underline">
+            Reload
+          </button>{" "}
+          to see the new version{dirty ? " (your unsaved edits will be lost)" : ""}.
+        </Banner>
+      )}
+      {conflict && (
+        <Banner>
+          This file changed outside the Studio, so it wasn't saved.{" "}
+          <button onClick={reload} className="underline">
+            Reload
+          </button>{" "}
+          (lose your Studio edits) or{" "}
+          <button onClick={() => save(true)} className="underline">
+            Keep mine
+          </button>{" "}
+          (overwrite).
+        </Banner>
+      )}
+      {slug && slug !== folder && (
+        <Banner>
+          The slug &quot;{slug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{slug}; the folder isn&apos;t renamed.
+        </Banner>
+      )}
+      {error && (
+        <p role="alert" className="px-6 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="grid min-h-0 flex-1 grid-cols-2">
+        <div className="flex min-h-0 flex-col border-r">
+          <div className="flex gap-4 border-b px-6 text-sm" role="tablist">
+            {(["details", "write"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`py-2 ${tab === t ? "border-b-2 border-ink font-medium" : "text-muted"}`}
+              >
+                {t === "details" ? "Details" : "Write"}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <fieldset disabled={saving} className="contents">
+            {tab === "details" ? (
+              <DetailsForm
+                fields={fields}
+                data={data}
+                onChange={editField}
+                seriesOptions={seriesOptions}
+                top={suggestions.panel}
+                renderAfterField={suggestions.renderAfterField}
+              />
+            ) : (
+              <textarea
+                aria-label="Post body (Markdown)"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                className="h-full min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
+              />
+            )}
+            </fieldset>
+          </div>
+        </div>
+        <div className="min-h-0 overflow-y-auto p-8">
+          <Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -40,7 +40,7 @@ export async function syncPost(
   filePath: string,
   contentDir: string,
   opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null } = {},
-): Promise<{ action: SyncAction; slug: string }> {
+): Promise<{ action: SyncAction; slug: string; sources: string[] }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
   // The watermark (from site.yml) is part of every diagram's rendered output,
@@ -48,12 +48,26 @@ export async function syncPost(
   const watermarkHash = opts.watermark ? sha256(opts.watermark.bytes) : "none";
   const slug = String(data.slug ?? "");
   assertValidSlug(slug, filePath);
-  assertNotReserved(slug, "post");
+  assertNotReserved(slug, "post", filePath);
+
+  // Mirrors the DB constraint post_series_order_pairing. Checked first, before
+  // any database access, so a dry run (and the Studio) reports it by file.
+  const hasSeries = data.series !== undefined && data.series !== null && data.series !== "";
+  const hasOrder = data.series_order !== undefined && data.series_order !== null && data.series_order !== "";
+  if (hasSeries !== hasOrder) {
+    throw new ValidationError(
+      `series and series_order must be set together or omitted together in ${filePath}: ${hasSeries ? `series "${data.series}" has no series_order` : "series_order is set but series is missing"} (post "${slug}")`,
+    );
+  }
 
   const sql = getSql();
 
   const tree = parseBody(body);
   const diagramSrcs = collectDiagramSrcs(tree);
+  // Every content-folder file that feeds this post, relative to the content
+  // folder: the post itself plus each diagram it references. The Studio
+  // commits exactly these files after a publish.
+  const sources = [path.relative(contentDir, filePath), ...diagramSrcs];
 
   // A diagram's source_path (e.g. "diagrams/schema-design/composite-key.mmd")
   // is relative to contentDir, not to the post's own folder — diagrams live
@@ -82,7 +96,7 @@ export async function syncPost(
 
   const [existing] = await sql`select id, content_hash, published_at from post where slug = ${slug}`;
   if (existing && existing.content_hash === contentHash) {
-    return { action: "unchanged", slug };
+    return { action: "unchanged", slug, sources };
   }
 
   // Validated before the dry-run short-circuit below so a dry run surfaces
@@ -90,11 +104,11 @@ export async function syncPost(
   const seriesSlug = data.series ? String(data.series) : null;
   const seriesRow = seriesSlug ? (await sql`select id from series where slug = ${seriesSlug}`)[0] : null;
   if (seriesSlug && !seriesRow) {
-    throw new ValidationError(`Unknown series "${seriesSlug}" referenced by post "${slug}"`);
+    throw new ValidationError(`Unknown series "${seriesSlug}" referenced by post "${slug}" in ${filePath}`);
   }
 
   if (opts.dryRun) {
-    return { action: "would-sync", slug };
+    return { action: "would-sync", slug, sources };
   }
 
   const diagramUrls = new Map<string, string>();
@@ -195,5 +209,5 @@ export async function syncPost(
     `;
   });
 
-  return { action: "synced", slug };
+  return { action: "synced", slug, sources };
 }

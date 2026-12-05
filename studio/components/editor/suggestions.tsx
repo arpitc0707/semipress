@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { api } from "@/lib/client";
+import { INPUT } from "@/lib/ui";
+
+function formatValue(value: unknown): ReactNode {
+  if (Array.isArray(value)) {
+    return (
+      <ul className="list-disc pl-5">
+        {value.map((item, i) => (
+          <li key={i}>{typeof item === "object" && item ? `Q: ${(item as { q: string }).q} A: ${(item as { a: string }).a}` : String(item)}</li>
+        ))}
+      </ul>
+    );
+  }
+  return String(value ?? "");
+}
+
+function SuggestionBox({ value, onUse }: { value: unknown; onUse: () => void }) {
+  return (
+    <div className="mt-2 flex items-start gap-3 rounded border border-accent/30 bg-accent/5 p-2 text-sm" data-testid="suggestion">
+      <div className="flex-1">{formatValue(value)}</div>
+      <button type="button" onClick={onUse} className="text-sm font-medium text-accent">
+        Use
+      </button>
+    </div>
+  );
+}
+
+export function useSuggestions({
+  body,
+  data,
+  setData,
+}: {
+  body: string;
+  data: Record<string, unknown>;
+  setData: Dispatch<SetStateAction<Record<string, unknown>>>;
+}) {
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [instructions, setInstructions] = useState("");
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<Record<string, unknown> | null>(null);
+  const [undo, setUndo] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    api<{ available: boolean }>("/api/suggest")
+      .then((r) => setAvailable(r.available))
+      .catch(() => setAvailable(false));
+  }, []);
+
+  async function run() {
+    setRunning(true);
+    setError(null);
+    try {
+      const r = await api<{ suggestion: Record<string, unknown> }>("/api/suggest", {
+        method: "POST",
+        body: JSON.stringify({ body, frontmatter: data, instructions }),
+      });
+      setSuggestion(r.suggestion);
+      setUndo(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function applyOne(name: string) {
+    if (!suggestion || !(name in suggestion)) return;
+    const value = suggestion[name];
+    setData((d) => ({ ...d, [name]: value }));
+    setSuggestion((s) => {
+      if (!s) return s;
+      const rest = { ...s };
+      delete rest[name];
+      return Object.keys(rest).length ? rest : null;
+    });
+  }
+
+  function applyAll() {
+    if (!suggestion) return;
+    setUndo(Object.fromEntries(Object.keys(suggestion).map((k) => [k, data[k]])));
+    setData((d) => ({ ...d, ...suggestion }));
+    setSuggestion(null);
+  }
+
+  function undoAll() {
+    if (!undo) return;
+    setData((d) => ({ ...d, ...undo }));
+    setUndo(null);
+  }
+
+  const panel = (
+    <div className="space-y-2 rounded border border-neutral-200 p-3">
+      <label htmlFor="suggest-instructions" className="block text-sm font-medium">
+        Instructions for this run (optional)
+      </label>
+      <input
+        id="suggest-instructions"
+        value={instructions}
+        onChange={(e) => setInstructions(e.target.value)}
+        placeholder="For example: make the description punchier"
+        className={INPUT}
+      />
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={run}
+          disabled={!available || running}
+          title={available === false ? "Claude Code isn't installed or can't be run" : undefined}
+          className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {running ? "Suggesting…" : "Suggest metadata"}
+        </button>
+        {suggestion && (
+          <button type="button" onClick={applyAll} className="text-sm font-medium text-accent">
+            Use all
+          </button>
+        )}
+        {undo && (
+          <button type="button" onClick={undoAll} className="text-sm text-muted underline">
+            Undo
+          </button>
+        )}
+      </div>
+      {available === false && <p className="text-xs text-muted">Suggest metadata needs Claude Code installed and signed in on this machine.</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+
+  const renderAfterField = (name: string) =>
+    suggestion && name in suggestion ? <SuggestionBox value={suggestion[name]} onUse={() => applyOne(name)} /> : null;
+
+  return { panel, renderAfterField, clearUndo: () => setUndo(null) };
+}

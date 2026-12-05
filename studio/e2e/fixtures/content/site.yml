@@ -1,0 +1,8 @@
+site_title: Test Publication
+hero:
+  headline: Testing the Studio
+  subheadline: Fixture content
+nav:
+  - label: About
+    href: /about
+bio: A fixture publication.

@@ -43,3 +43,22 @@ test("formats the schema as readable text mentioning reserved slugs", () => {
   assert.match(text, /reserved/i);
   assert.match(text, /diagrams\/<topic>\/<file>/);
 });
+
+test("every post field has a label and a description", () => {
+  for (const field of getSchema().post.frontmatter) {
+    assert.ok(field.label, `${field.name} has no label`);
+    assert.ok(field.description, `${field.name} has no description`);
+  }
+});
+
+test("answers is explained as questions the post answers", () => {
+  const answers = getSchema().post.frontmatter.find((f) => f.name === "answers");
+  assert.equal(answers?.label, "Questions it answers");
+  assert.match(formatSchemaHuman(getSchema()), /Questions this post answers, in readers' own words/);
+});
+
+test("boolean fields with a default declare it, so forms can show it when the field is absent", () => {
+  const fields = getSchema().post.frontmatter;
+  assert.equal(fields.find((f) => f.name === "comments")?.default, true);
+  assert.equal(fields.find((f) => f.name === "email")?.default, false);
+});

@@ -66,6 +66,11 @@ Note: `author` and `topics` are accepted in post frontmatter but not
 persisted yet (single-author v1, no topics table) — the schema output says
 so explicitly via each field's `notes`.
 
+### `semi studio --content-dir <path> [--port <number>] [--no-open]`
+
+Starts the local Studio (a browser editor for posts) and prints a link with a fresh token for this run. It runs until stopped with Ctrl+C. It's for the author to
+use; as an agent, edit files and run `semi publish` instead.
+
 ## Safe workflow
 
 1. **Dry run first.** Always run `publish --dry-run --json` before a real

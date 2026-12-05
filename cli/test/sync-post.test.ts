@@ -163,3 +163,20 @@ test("dry run still surfaces an unknown series reference instead of hiding it", 
 
   await assert.rejects(() => syncPost(postFile, dir, { dryRun: true }), ValidationError);
 });
+
+for (const [label, front] of [
+  ["series without series_order", "series: some-series"],
+  ["series_order without series", "series_order: 2"],
+] as const) {
+  test(`rejects ${label}, naming the file, before touching the database`, async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-test-"));
+    const postDir = path.join(dir, "posts", "paired");
+    await fs.mkdir(postDir, { recursive: true });
+    const postFile = path.join(postDir, "post.md");
+    await fs.writeFile(postFile, `---\ntitle: Paired\nslug: paired\n${front}\n---\n\nBody.\n`);
+    await assert.rejects(
+      () => syncPost(postFile, dir, { dryRun: true }),
+      (err: unknown) => err instanceof ValidationError && err.message.includes("series_order") && err.message.includes(postFile),
+    );
+  });
+}

@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "cli",
-    "web"
+    "web",
+    "studio"
   ],
   "scripts": {
     "semi": "node --env-file-if-exists=cli/.env --import tsx cli/src/index.ts"

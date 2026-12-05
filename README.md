@@ -106,6 +106,16 @@ npm run dev
 
 Open http://localhost:3000 to see your homepage and post.
 
+**7. Write in the Studio.**
+
+```bash
+npm run semi -- studio --content-dir ~/my-publication
+```
+
+A local editor for posts: a form for the details, a Markdown body with a live
+preview, and a Publish button. See
+[`documentation.md`](documentation.md#the-studio).
+
 `npm run semi -- <command>` is how you run the `semi` CLI from this repo, so
 wherever the docs or `--help` say `semi publish`, type
 `npm run semi -- publish`. It loads `cli/.env` for you. See
@@ -120,7 +130,7 @@ right". The repo's
 [`semipress-cli` skill](.claude/skills/semipress-cli/SKILL.md) tells Claude
 the commands, the safe dry-run-first workflow and how to read the results, and
 [`CLAUDE.md`](CLAUDE.md) gives it the project's rules. The same goes for setup:
-Claude can walk you through steps 1 to 6 above and explain anything that fails.
+Claude can walk you through steps 1 to 7 above and explain anything that fails.
 
 ## Repo layout
 
@@ -128,6 +138,8 @@ Claude can walk you through steps 1 to 6 above and explain anything that fails.
   posts, pages, series, and `site.yml` (site title, hero, nav, bio, footer) to Supabase.
 - `web/` — the public Next.js site: homepage, post pages, series pages,
   generic pages, navbar, subscribe box.
+- `studio/` — the Studio: a local Next.js app for editing and publishing
+  posts, started with `semi studio`.
 - `supabase/migrations/` — the schema, applied to the hosted project.
 - `docs/specs/` — design specs: what each feature does and why, written before it's built.
 
@@ -135,8 +147,9 @@ Claude can walk you through steps 1 to 6 above and explain anything that fails.
 
 Built: content pipeline and schema, the public site (homepage, `/p/<slug>`,
 `/series/<slug>`, `/<slug>` pages), and a custom subscribe box that hands off
-to Substack (or any newsletter provider with a subscribe URL). Not built yet:
-the Studio, readers/comments, Copy for Substack, and configurable redirects
+to Substack (or any newsletter provider with a subscribe URL), and the
+Studio's first slice (writing and publishing posts). Not built yet: the rest
+of the Studio, readers/comments, Copy for Substack, and configurable redirects
 for your old Substack URLs (see [`roadmap.md`](roadmap.md)). Tests: `npm test`
 in `cli/` and `web/` (DB-gated: they run against the Supabase project in your
 env files and need at least one published post in a series; the CLI tests

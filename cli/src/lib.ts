@@ -1,0 +1,13 @@
+// cli/src/lib.ts
+// The CLI's public API for other workspaces (the Studio). Import from
+// "@semipress/cli/lib", never from deep paths.
+export { getSchema, type ContentSchema, type FrontmatterField } from "./schema.js";
+export { walkContent } from "./walk-content.js";
+export { parseFrontmatter } from "./content/frontmatter.js";
+export { parseBody } from "./content/parse-markdown.js";
+export { renderHtml } from "./content/render-html.js";
+export { renderDiagramToPng } from "./diagrams/render-diagram.js";
+export { getWatermark, parseSiteYml } from "./sync/sync-site.js";
+export { RESERVED_SLUGS, assertValidSlug, type SyncAction } from "./sync/shared.js";
+export { publishContent, summarize, type PublishItem, type PublishKind, type PublishResult, type PublishSummary } from "./publish.js";
+export { classifyError, type ErrorType } from "./errors.js";
