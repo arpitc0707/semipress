@@ -41,6 +41,17 @@ test("shows help and exits 0 for --help", async () => {
   assert.match(stdout, /Usage/);
 });
 
+test("top-level help lists the studio command", async () => {
+  const { stdout } = await runCli(["--help"]);
+  assert.match(stdout, /studio/);
+});
+
+test("studio --help exits 0 and shows an example", async () => {
+  const { stdout, exitCode } = await runCli(["studio", "--help"]);
+  assert.equal(exitCode, 0);
+  assert.match(stdout, /semi studio --content-dir/);
+});
+
 test("exits with code 2 for an unknown command", async () => {
   const { exitCode } = await runCli(["bogus"]);
   assert.equal(exitCode, 2);

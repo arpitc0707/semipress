@@ -4,6 +4,7 @@ import type { SyncAction } from "./sync/shared.js";
 import { closeSql } from "./db.js";
 import { getSchema, formatSchemaHuman } from "./schema.js";
 import { classifyError, UsageError } from "./errors.js";
+import { runStudio } from "./studio-command.js";
 
 const TOP_LEVEL_HELP = `semi — publish your content folder to Supabase
 
@@ -13,6 +14,7 @@ Usage:
 Commands:
   publish   Sync posts, pages, series, and site settings (site.yml) from a content folder into Supabase
   schema    Describe the content model: frontmatter fields, directives, reserved slugs
+  studio    Open the local Studio to edit and publish posts
 
 Run \`semi <command> --help\` for command-specific options and an example.`;
 
@@ -114,6 +116,10 @@ async function main(): Promise<void> {
   }
   if (command === "schema") {
     runSchema(rest);
+    return;
+  }
+  if (command === "studio") {
+    await runStudio(rest);
     return;
   }
   throw new UsageError(`Unknown command: ${command}. Run \`semi --help\` for usage.`);
