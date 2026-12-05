@@ -11,12 +11,15 @@ const escapeHtml = (text: string) =>
 // refuse them. The parent fetches each diagram with its own cookie and hands
 // the frame a data: URL instead.
 const DIAGRAM_SRC = /(src=")(\/api\/diagram\?[^"]+)(")/g;
-const diagramCache = new Map<string, string>();
+// Short-lived, so a redrawn diagram shows up within a few seconds without
+// refetching the PNG on every keystroke.
+const CACHE_MS = 5_000;
+const diagramCache = new Map<string, { dataUrl: string; at: number }>();
 
 async function diagramDataUrl(url: string): Promise<string> {
   const unescaped = url.replace(/&amp;/g, "&");
   const cached = diagramCache.get(unescaped);
-  if (cached) return cached;
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.dataUrl;
   const response = await fetch(unescaped);
   if (!response.ok) return url;
   const blob = await response.blob();
@@ -26,7 +29,7 @@ async function diagramDataUrl(url: string): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  diagramCache.set(unescaped, dataUrl);
+  diagramCache.set(unescaped, { dataUrl, at: Date.now() });
   return dataUrl;
 }
 
