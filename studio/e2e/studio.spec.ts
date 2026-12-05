@@ -44,8 +44,14 @@ test("edits, previews and saves without touching other lines", async ({ page }) 
   await page.goto("/posts/hello-world");
   const bodyBox = page.getByLabel("Post body (Markdown)");
   await bodyBox.fill(`${await bodyBox.inputValue()}\nAdded line.\n`);
-  await expect(page.getByLabel("Preview")).toContainText("Added line.");
-  await expect(page.getByLabel("Preview").locator("img")).toHaveAttribute("src", /\/api\/diagram\?src=/);
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  await expect(preview.locator("body")).toContainText("Added line.");
+  // The site CSS was copied into the frame.
+  await expect.poll(() => preview.locator("h1").first().evaluate((el) => getComputedStyle(el).fontSize)).toBe("36px");
+  const img = preview.locator("img");
+  // The sandboxed frame can't send the Studio's cookie, so diagrams arrive as data: URLs.
+  await expect(img).toHaveAttribute("src", /^data:image\/png/);
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("tab", { name: "Details" }).click();
   await page.getByLabel("Subtitle").fill("A subtitle");
   await page.getByRole("button", { name: "Save" }).click();
