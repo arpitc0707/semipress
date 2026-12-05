@@ -10,6 +10,8 @@ export interface FrontmatterField {
   required: boolean;
   type: string;
   notes?: string;
+  label?: string; // human-readable name for forms (the Studio)
+  description?: string; // one-line explanation shown under the field and by `semi schema`
 }
 
 export interface Directive {
@@ -48,22 +50,22 @@ export function getSchema(): ContentSchema {
     post: {
       location: "posts/<folder>/post.md",
       frontmatter: [
-        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug" },
-        { name: "title", required: true, type: "string" },
-        { name: "subtitle", required: false, type: "string" },
-        { name: "description", required: false, type: "string" },
-        { name: "summary", required: false, type: "string" },
-        { name: "answers", required: false, type: "string[]" },
-        { name: "faq", required: false, type: "array" },
-        { name: "level", required: false, type: "beginner | intermediate | advanced" },
-        { name: "series", required: false, type: "string", notes: "must match an existing series slug" },
-        { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it" },
-        { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft" },
-        { name: "publish_at", required: false, type: "date" },
-        { name: "comments", required: false, type: "boolean", notes: "defaults to true; set to false to disable" },
-        { name: "email", required: false, type: "boolean", notes: "defaults to false" },
-        { name: "author", required: false, type: "string", notes: "parsed but not persisted yet — single-author v1 has no author column" },
-        { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase" },
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The post's address, /p/<slug>. Keep a post's Substack slug so old links still work." },
+        { name: "title", required: true, type: "string", label: "Title", description: "The post's headline." },
+        { name: "subtitle", required: false, type: "string", label: "Subtitle", description: "One line shown under the title." },
+        { name: "description", required: false, type: "string", label: "Search description", description: "Shown in search results and link previews. Under 160 characters." },
+        { name: "summary", required: false, type: "string", label: "Summary", description: "The answer-first paragraph: two or three sentences that sum up the post." },
+        { name: "answers", required: false, type: "string[]", label: "Questions it answers", description: "Questions this post answers, in readers' own words." },
+        { name: "faq", required: false, type: "array", label: "FAQ", description: "Optional short question-and-answer pairs, each with q and a." },
+        { name: "level", required: false, type: "beginner | intermediate | advanced", label: "Level", description: "Who the post is written for." },
+        { name: "series", required: false, type: "string", notes: "must match an existing series slug", label: "Series", description: "The series this post belongs to." },
+        { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it", label: "Part number", description: "This post's position in its series." },
+        { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft", label: "Status", description: "Only published posts appear on the site." },
+        { name: "publish_at", required: false, type: "date", label: "Publish date", description: "The date and time the post is published." },
+        { name: "comments", required: false, type: "boolean", notes: "defaults to true; set to false to disable", label: "Comments", description: "Allow reader comments on this post." },
+        { name: "email", required: false, type: "boolean", notes: "defaults to false", label: "Email", description: "Marks the post as one to send as a newsletter. Not used by the site yet." },
+        { name: "author", required: false, type: "string", notes: "parsed but not persisted yet — single-author v1 has no author column", label: "Author", description: "Byline for a guest post. Not saved to the site yet; the site-wide author is shown." },
+        { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase", label: "Topics", description: "Topic tags. Not saved to the site yet." },
       ],
       directives: [
         {
@@ -128,6 +130,7 @@ export function formatSchemaHuman(schema: ContentSchema): string {
   lines.push("", `Post — ${schema.post.location}`);
   for (const field of schema.post.frontmatter) {
     lines.push(`  ${field.name}${field.required ? " (required)" : ""}: ${field.type}${field.notes ? ` — ${field.notes}` : ""}`);
+    if (field.description) lines.push(`      ${field.description}`);
   }
   lines.push("  Directives:");
   for (const directive of schema.post.directives) {
