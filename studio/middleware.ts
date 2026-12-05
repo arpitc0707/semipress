@@ -7,6 +7,7 @@ export function middleware(request: NextRequest) {
     {
       method: request.method,
       url: request.url,
+      host: request.headers.get("host"),
       origin: request.headers.get("origin"),
       cookieToken: request.cookies.get(TOKEN_COOKIE)?.value,
     },
@@ -14,7 +15,7 @@ export function middleware(request: NextRequest) {
   );
   if (decision.kind === "allow") return NextResponse.next();
   if (decision.kind === "set-cookie") {
-    const response = NextResponse.redirect(decision.redirectTo);
+    const response = new NextResponse(null, { status: 307, headers: { location: new URL(decision.redirectTo, `http://${request.headers.get("host")}`).toString() } });
     response.cookies.set(TOKEN_COOKIE, token!, { httpOnly: true, sameSite: "strict", path: "/" });
     return response;
   }
