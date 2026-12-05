@@ -1,0 +1,23 @@
+import path from "node:path";
+import { defineConfig } from "@playwright/test";
+import { CONTENT_DIR, TOKEN } from "./e2e/paths.mjs";
+
+const PORT = 4100;
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 60_000,
+  use: { baseURL: `http://127.0.0.1:${PORT}` },
+  webServer: {
+    command: `node e2e/reset-content.mjs && next dev -H 127.0.0.1 -p ${PORT}`,
+    url: `http://127.0.0.1:${PORT}/`,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: {
+      STUDIO_CONTENT_DIR: CONTENT_DIR,
+      STUDIO_TOKEN: TOKEN,
+      STUDIO_FAKE_PUBLISH: "1", // never publish to a real database from tests
+      STUDIO_CLAUDE_BIN: path.resolve("test/fixtures/fake-claude.mjs"),
+    },
+  },
+});
