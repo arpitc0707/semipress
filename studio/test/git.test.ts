@@ -69,3 +69,56 @@ test("push works, and a remote that moved ahead gives a clear message", async ()
   await git(dir, ["commit", "-q", "-am", "again"]);
   await assert.rejects(push(dir), /pull first/);
 });
+
+async function bareRemote(): Promise<string> {
+  const remote = await fs.mkdtemp(path.join(os.tmpdir(), "studio-remote-"));
+  await git(remote, ["init", "-q", "--bare", "-b", "main"]);
+  return remote;
+}
+
+test("a repo with no commits reports status without throwing", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "studio-unborn-"));
+  await git(dir, ["init", "-q", "-b", "main"]);
+  const status = await getStatus(dir);
+  assert.equal(status.repo, true);
+  assert.equal((status as { unpushed: number | null }).unpushed, null);
+});
+
+test("a detached HEAD reports branch (detached)", async () => {
+  const dir = await repo();
+  await git(dir, ["checkout", "-q", "--detach"]);
+  const status = await getStatus(dir);
+  assert.equal(status.repo && status.branch, "(detached)");
+});
+
+test("pushing with no upstream gives a plain message", async () => {
+  const remote = await bareRemote();
+  const dir = await repo();
+  await git(dir, ["remote", "add", "origin", remote]);
+  await assert.rejects(push(dir), /no remote branch/);
+});
+
+test("a remote hook rejection surfaces git's message, not pull-first advice", async () => {
+  const remote = await bareRemote();
+  const hook = path.join(remote, "hooks", "pre-receive");
+  await fs.writeFile(hook, "#!/bin/sh\necho 'blocked by policy' >&2\nexit 1\n");
+  await fs.chmod(hook, 0o755);
+  const dir = await repo();
+  await git(dir, ["remote", "add", "origin", remote]);
+  await git(dir, ["config", "push.autoSetupRemote", "true"]);
+  await assert.rejects(push(dir), (err: Error) => {
+    assert.doesNotMatch(err.message, /pull first/);
+    assert.match(err.message, /blocked by policy|rejected/);
+    return true;
+  });
+});
+
+test("commitFiles handles a path containing a space", async () => {
+  const dir = await repo();
+  await fs.mkdir(path.join(dir, "posts", "my post"), { recursive: true });
+  await fs.writeFile(path.join(dir, "posts", "my post", "post.md"), "x\n");
+  const result = await commitFiles(dir, ["posts/my post/post.md"], "Publish");
+  assert.equal(result.committed, true);
+  const { stdout } = await git(dir, ["show", "--name-only", "--format=", "HEAD"]);
+  assert.match(stdout, /posts\/my post\/post\.md/);
+});

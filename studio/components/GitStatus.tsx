@@ -3,17 +3,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 
-type Status = { repo: false } | { repo: true; changedFiles: number; unpushed: number | null; branch: string };
+import type { GitStatus as Status } from "@/lib/git";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function GitStatus() {
   const [status, setStatus] = useState<Status | null>(null);
   const [pushing, setPushing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
-    api<Status>("/api/git").then(setStatus).catch(() => setStatus(null));
+    api<Status>("/api/git")
+      .then((next) => {
+        setStatus(next);
+        setLoadError(null);
+      })
+      .catch((err: Error) => setLoadError(err.message)); // keep the last known status
   }, []);
 
   useEffect(() => {
@@ -40,7 +46,13 @@ export function GitStatus() {
     }
   }
 
-  if (!status) return null;
+  if (!status) {
+    return loadError ? (
+      <span className="text-xs text-muted" title={loadError}>
+        Git status unavailable
+      </span>
+    ) : null;
+  }
   if (!status.repo) return <span className="text-xs text-muted">Content folder isn&apos;t a Git repository</span>;
 
   const canPush = status.unpushed !== null && status.unpushed > 0;

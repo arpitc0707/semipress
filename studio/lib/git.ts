@@ -9,12 +9,38 @@ export class GitError extends StudioError {
   }
 }
 
-export function git(cwd: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
+const AUTH_FAILURE = /could not read Username|Authentication failed|Permission denied \(publickey\)|terminal prompts disabled/i;
+
+// Never lets git wait on a credential prompt: the Studio has no terminal.
+export function git(
+  cwd: string,
+  args: string[],
+  options: { timeoutMs?: number } = {},
+): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    execFile("git", args, { cwd, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) reject(new GitError((stderr || err.message).trim()));
-      else resolve({ stdout, stderr });
-    });
+    execFile(
+      "git",
+      args,
+      {
+        cwd,
+        maxBuffer: 10 * 1024 * 1024,
+        timeout: options.timeoutMs,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes" },
+      },
+      (err, stdout, stderr) => {
+        if (!err) return resolve({ stdout, stderr });
+        if ((err as { killed?: boolean }).killed) {
+          return reject(new GitError("Git took too long and was stopped. Check your connection and try again."));
+        }
+        const text = (stderr || err.message).trim();
+        if (AUTH_FAILURE.test(text)) {
+          return reject(
+            new GitError("Git couldn't sign in to the remote. Push once from a terminal to set up your credentials, then try again."),
+          );
+        }
+        reject(new GitError(text));
+      },
+    );
   });
 }
 
@@ -30,22 +56,23 @@ export type GitStatus = { repo: false } | { repo: true; changedFiles: number; un
 
 export async function getStatus(cwd: string): Promise<GitStatus> {
   if (!(await isRepo(cwd))) return { repo: false };
-  const { stdout: porcelain } = await git(cwd, ["status", "--porcelain", "--untracked-files=all", "--", "."]);
-  const { stdout: branch } = await git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const { stdout: porcelain } = await git(cwd, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--", "."]);
+  // Empty when HEAD is detached; works in a repo with no commits.
+  const { stdout: branch } = await git(cwd, ["branch", "--show-current"]);
   let unpushed: number | null = null;
   try {
     unpushed = Number((await git(cwd, ["rev-list", "--count", "@{u}..HEAD"])).stdout.trim());
   } catch {
     unpushed = null; // no upstream branch
   }
-  return { repo: true, changedFiles: porcelain.split("\n").filter(Boolean).length, unpushed, branch: branch.trim() };
+  return { repo: true, changedFiles: porcelain.split("\n").filter(Boolean).length, unpushed, branch: branch.trim() || "(detached)" };
 }
 
 // Commits exactly `files` (paths relative to cwd). The pathspec on
 // `git commit` keeps anything else the author staged out of this commit.
 export async function commitFiles(cwd: string, files: string[], message: string): Promise<{ committed: boolean; sha?: string }> {
   if (files.length === 0) return { committed: false };
-  const { stdout } = await git(cwd, ["status", "--porcelain", "--untracked-files=all", "--", ...files]);
+  const { stdout } = await git(cwd, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--", ...files]);
   if (!stdout.trim()) return { committed: false };
   await git(cwd, ["add", "--", ...files]);
   await git(cwd, ["commit", "-q", "-m", message, "--", ...files]);
@@ -55,10 +82,10 @@ export async function commitFiles(cwd: string, files: string[], message: string)
 
 export async function push(cwd: string): Promise<void> {
   try {
-    await git(cwd, ["push"]);
+    await git(cwd, ["push"], { timeoutMs: 60_000 });
   } catch (err) {
     const message = (err as Error).message;
-    if (/rejected|fetch first|non-fast-forward/i.test(message)) {
+    if (/fetch first|non-fast-forward/i.test(message)) {
       throw new GitError("The remote has changes you don't have; pull first (git pull), then push again.");
     }
     if (/no upstream|has no upstream/i.test(message)) {
