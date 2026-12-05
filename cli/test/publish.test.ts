@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { publishContent, summarize, type PublishItem } from "../src/publish.ts";
+import { closeSql } from "../src/db.ts";
+
+const RUN_DB_TESTS = Boolean(process.env.SUPABASE_DB_URL);
+
+test("summarize counts each action", () => {
+  const items: PublishItem[] = [
+    { slug: "a", action: "synced", sources: [] },
+    { slug: "b", action: "unchanged", sources: [] },
+    { slug: "c", action: "would-sync", sources: [] },
+    { slug: "d", action: "would-sync", sources: [] },
+  ];
+  assert.deepEqual(summarize(items), { synced: 1, unchanged: 1, wouldSync: 2 });
+});
+
+async function makeContentDir(): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-publish-"));
+  const slug = `studio-test-${Date.now()}`;
+  await fs.mkdir(path.join(dir, "posts", slug), { recursive: true });
+  await fs.mkdir(path.join(dir, "diagrams", "demo"), { recursive: true });
+  await fs.writeFile(
+    path.join(dir, "site.yml"),
+    "site_title: Test\nhero:\n  headline: H\n  subheadline: S\nnav:\n  - label: About\n    href: /about\nbio: Bio.\n",
+  );
+  await fs.writeFile(
+    path.join(dir, "posts", slug, "post.md"),
+    `---\ntitle: Test\nslug: ${slug}\nstatus: draft\n---\n\n::diagram{src="diagrams/demo/box.svg" alt="Box" caption="Box"}\n`,
+  );
+  await fs.writeFile(
+    path.join(dir, "diagrams", "demo", "box.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="#2f6e57"/></svg>',
+  );
+  return dir;
+}
+
+// Dry run only: reads the database to compare, writes nothing.
+test("dry run reports each item with its source files", { skip: !RUN_DB_TESTS }, async () => {
+  const dir = await makeContentDir();
+  const seen: string[] = [];
+  try {
+    const result = await publishContent(dir, { dryRun: true, onItem: (kind, item) => seen.push(`${kind}:${item.slug}`) });
+    const post = result.posts[0];
+    assert.equal(post.action, "would-sync");
+    assert.deepEqual(post.sources, [path.join("posts", post.slug, "post.md"), "diagrams/demo/box.svg"]);
+    assert.deepEqual(result.site[0].sources, ["site.yml"]);
+    assert.equal(result.summary.wouldSync, result.site.length + result.posts.length);
+    assert.deepEqual(seen, [`site:site`, `post:${post.slug}`]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+    await closeSql();
+  }
+});

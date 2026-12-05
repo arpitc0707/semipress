@@ -40,7 +40,7 @@ export async function syncPost(
   filePath: string,
   contentDir: string,
   opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null } = {},
-): Promise<{ action: SyncAction; slug: string }> {
+): Promise<{ action: SyncAction; slug: string; sources: string[] }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
   // The watermark (from site.yml) is part of every diagram's rendered output,
@@ -54,6 +54,10 @@ export async function syncPost(
 
   const tree = parseBody(body);
   const diagramSrcs = collectDiagramSrcs(tree);
+  // Every content-folder file that feeds this post, relative to the content
+  // folder: the post itself plus each diagram it references. The Studio
+  // commits exactly these files after a publish.
+  const sources = [path.relative(contentDir, filePath), ...diagramSrcs];
 
   // A diagram's source_path (e.g. "diagrams/schema-design/composite-key.mmd")
   // is relative to contentDir, not to the post's own folder — diagrams live
@@ -82,7 +86,7 @@ export async function syncPost(
 
   const [existing] = await sql`select id, content_hash, published_at from post where slug = ${slug}`;
   if (existing && existing.content_hash === contentHash) {
-    return { action: "unchanged", slug };
+    return { action: "unchanged", slug, sources };
   }
 
   // Validated before the dry-run short-circuit below so a dry run surfaces
@@ -94,7 +98,7 @@ export async function syncPost(
   }
 
   if (opts.dryRun) {
-    return { action: "would-sync", slug };
+    return { action: "would-sync", slug, sources };
   }
 
   const diagramUrls = new Map<string, string>();
@@ -195,5 +199,5 @@ export async function syncPost(
     `;
   });
 
-  return { action: "synced", slug };
+  return { action: "synced", slug, sources };
 }
