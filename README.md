@@ -129,6 +129,7 @@ Claude can walk you through steps 1 to 6 above and explain anything that fails.
 - `web/` — the public Next.js site: homepage, post pages, series pages,
   generic pages, navbar, subscribe box.
 - `supabase/migrations/` — the schema, applied to the hosted project.
+- `docs/specs/` — design specs: what each feature does and why, written before it's built.
 
 ## Status
 
