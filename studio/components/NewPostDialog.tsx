@@ -1,0 +1,74 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { api } from "@/lib/client";
+import { slugify } from "@/lib/slug";
+import { INPUT } from "@/lib/ui";
+
+export function NewPostDialog({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const effectiveSlug = slugEdited ? slug : slugify(title);
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const { folder } = await api<{ folder: string }>("/api/posts", {
+        method: "POST",
+        body: JSON.stringify({ title, slug: effectiveSlug }),
+      });
+      router.push(`/posts/${folder}`);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/30" role="dialog" aria-label="New post">
+      <form onSubmit={create} className="w-full max-w-md space-y-4 rounded-lg bg-paper p-6 shadow-xl">
+        <h2 className="font-serif text-xl font-semibold">New post</h2>
+        <label className="block text-sm">
+          Title
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={`mt-1 ${INPUT}`} />
+        </label>
+        <label className="block text-sm">
+          Slug
+          <input
+            value={effectiveSlug}
+            onChange={(e) => {
+              setSlugEdited(true);
+              setSlug(e.target.value);
+            }}
+            className={`mt-1 font-mono ${INPUT}`}
+          />
+          <span className="mt-1 block text-xs text-muted">The post's address: /p/{effectiveSlug || "…"}</span>
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded px-4 py-2 text-sm">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy || !title.trim() || !effectiveSlug}
+            className="rounded bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Create
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
