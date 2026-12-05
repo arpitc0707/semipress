@@ -4,3 +4,7 @@ dist/
 .worktrees/
 .claude/settings.local.json
 .claude/worktrees/
+.next/
+studio/test-results/
+studio/playwright-report/
+*.tsbuildinfo
