@@ -48,7 +48,7 @@ export async function syncPost(
   const watermarkHash = opts.watermark ? sha256(opts.watermark.bytes) : "none";
   const slug = String(data.slug ?? "");
   assertValidSlug(slug, filePath);
-  assertNotReserved(slug, "post");
+  assertNotReserved(slug, "post", filePath);
 
   const sql = getSql();
 
@@ -94,7 +94,7 @@ export async function syncPost(
   const seriesSlug = data.series ? String(data.series) : null;
   const seriesRow = seriesSlug ? (await sql`select id from series where slug = ${seriesSlug}`)[0] : null;
   if (seriesSlug && !seriesRow) {
-    throw new ValidationError(`Unknown series "${seriesSlug}" referenced by post "${slug}"`);
+    throw new ValidationError(`Unknown series "${seriesSlug}" referenced by post "${slug}" in ${filePath}`);
   }
 
   if (opts.dryRun) {

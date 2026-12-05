@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { publishContent, summarize, type PublishItem } from "../src/publish.ts";
 import { closeSql } from "../src/db.ts";
+import { ValidationError } from "../src/errors.ts";
 
 const RUN_DB_TESTS = Boolean(process.env.SUPABASE_DB_URL);
 
@@ -54,4 +55,21 @@ test("dry run reports each item with its source files", { skip: !RUN_DB_TESTS },
     await fs.rm(dir, { recursive: true, force: true });
     await closeSql();
   }
+});
+
+test("a reserved slug error names the content-folder file, relative to the folder", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-publish-reserved-"));
+  await fs.mkdir(path.join(dir, "posts", "hello"), { recursive: true });
+  await fs.writeFile(path.join(dir, "posts", "hello", "post.md"), "---\ntitle: Bad\nslug: api\nstatus: draft\n---\n\nBody.\n");
+  await assert.rejects(
+    () => publishContent(dir, { dryRun: true }),
+    (err: Error) => {
+      assert.equal(err.name, "Error");
+      assert.ok(err instanceof ValidationError);
+      assert.match(err.message, /reserved slug/);
+      assert.ok(err.message.includes(path.join("posts", "hello", "post.md")));
+      assert.ok(!err.message.includes(dir));
+      return true;
+    },
+  );
 });

@@ -9,6 +9,7 @@ import { syncPage } from "./sync/sync-page.js";
 import { syncSeries } from "./sync/sync-series.js";
 import { syncSite, getWatermark, parseSiteYml } from "./sync/sync-site.js";
 import type { SyncAction } from "./sync/shared.js";
+import { ValidationError } from "./errors.js";
 
 export type PublishKind = "series" | "site" | "post" | "page";
 export type PublishItem = { slug: string; action: SyncAction; sources: string[] };
@@ -45,26 +46,38 @@ export async function publishContent(
   const rel = (file: string) => path.relative(contentDir, file);
   const { posts, pages, series, siteYml } = await walkContent(contentDir);
   const result: PublishResult = { series: [], site: [], posts: [], pages: [], summary: { synced: 0, unchanged: 0, wouldSync: 0 } };
+  // Validation messages name the file they came from; show it relative to the
+  // content folder (posts/hello/post.md) rather than as an absolute path.
+  const named = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        throw new ValidationError(err.message.split(contentDir + path.sep).join(""));
+      }
+      throw err;
+    }
+  };
   const report = (kind: PublishKind, list: PublishItem[], item: PublishItem) => {
     list.push(item);
     onItem?.(kind, item);
   };
 
   for (const file of series) {
-    const r = await syncSeries(file, { dryRun });
+    const r = await named(() => syncSeries(file, { dryRun }));
     report("series", result.series, { slug: String(r.slug), action: r.action, sources: [rel(file)] });
   }
   if (siteYml) {
-    const r = await syncSite(siteYml, { dryRun });
+    const r = await named(() => syncSite(siteYml, { dryRun }));
     report("site", result.site, { slug: r.slug, action: r.action, sources: await siteSources(siteYml, contentDir) });
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
   for (const file of posts) {
-    const r = await syncPost(file, contentDir, { dryRun, watermark });
+    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
     report("post", result.posts, r);
   }
   for (const file of pages) {
-    const r = await syncPage(file, { dryRun });
+    const r = await named(() => syncPage(file, { dryRun }));
     report("page", result.pages, { slug: r.slug, action: r.action, sources: [rel(file)] });
   }
 

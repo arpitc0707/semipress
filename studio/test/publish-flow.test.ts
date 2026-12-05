@@ -94,3 +94,50 @@ test("only one publish runs at a time", async () => {
   release();
   await first;
 });
+
+test("fingerprint skips .git, node_modules and drafts only at the top level", async () => {
+  const dir = await contentRepo();
+  await fs.mkdir(path.join(dir, "posts", "drafts"), { recursive: true });
+  await fs.mkdir(path.join(dir, "assets", "node_modules"), { recursive: true });
+  await fs.writeFile(path.join(dir, "posts", "drafts", "x.md"), "one");
+  await fs.writeFile(path.join(dir, "assets", "node_modules", "y.png"), "one");
+  const before = await fingerprintContent(dir);
+  await fs.writeFile(path.join(dir, "posts", "drafts", "x.md"), "two!");
+  const mid = await fingerprintContent(dir);
+  assert.notEqual(mid, before);
+  await fs.writeFile(path.join(dir, "assets", "node_modules", "y.png"), "two!");
+  assert.notEqual(await fingerprintContent(dir), mid);
+  // Top-level drafts still ignored.
+  await fs.mkdir(path.join(dir, "drafts"), { recursive: true });
+  const withoutDraft = await fingerprintContent(dir);
+  await fs.writeFile(path.join(dir, "drafts", "z.md"), "z");
+  assert.equal(await fingerprintContent(dir), withoutDraft);
+});
+
+test("a publisher that throws during the real publish rejects and releases the lock", async () => {
+  const dir = await contentRepo();
+  const boom: Publisher = async (d, opts) => {
+    if (!opts.dryRun) throw new Error("boom");
+    return fake(d, opts);
+  };
+  const flow = createPublishFlow(dir, boom);
+  const { fingerprint } = await flow.dryRun();
+  await assert.rejects(flow.publish(fingerprint), /boom/);
+  const again = await flow.dryRun();
+  assert.equal(again.result.summary.wouldSync, 1);
+});
+
+test("a commit failure becomes status failed while the result still returns", async () => {
+  const dir = await contentRepo();
+  const hook = path.join(dir, ".git", "hooks", "pre-commit");
+  await fs.mkdir(path.dirname(hook), { recursive: true });
+  await fs.writeFile(hook, "#!/bin/sh\necho nope >&2\nexit 1\n");
+  await fs.chmod(hook, 0o755);
+  await fs.appendFile(path.join(dir, "posts", "hello", "post.md"), "Edited.\n");
+  const flow = createPublishFlow(dir, fake);
+  const { fingerprint } = await flow.dryRun();
+  const outcome = await flow.publish(fingerprint);
+  assert.ok(!("stale" in outcome));
+  assert.equal(outcome.commit.status, "failed");
+  assert.equal(outcome.result.summary.synced, 1);
+});

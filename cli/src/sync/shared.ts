@@ -22,8 +22,8 @@ export function assertValidSlug(slug: string, filePath: string): void {
 
 // Reserved slugs collide with top-level routes, so this applies to posts and
 // pages only, never to series (which live under /series/<slug>).
-export function assertNotReserved(slug: string, kind: "post" | "page"): void {
+export function assertNotReserved(slug: string, kind: "post" | "page", filePath: string): void {
   if (RESERVED_SLUGS.has(slug)) {
-    throw new ValidationError(`"${slug}" is a reserved slug and cannot be used for a ${kind}`);
+    throw new ValidationError(`"${slug}" is a reserved slug and cannot be used for a ${kind}, in ${filePath}`);
   }
 }

@@ -24,7 +24,7 @@ export async function fingerprintContent(dir: string): Promise<string> {
     if (!entry.isFile()) continue;
     const full = path.join(entry.parentPath, entry.name);
     const rel = path.relative(dir, full);
-    if (rel.split(path.sep).some((part) => SKIP.has(part))) continue;
+    if (SKIP.has(rel.split(path.sep)[0])) continue;
     const stat = await fs.stat(full);
     lines.push(`${rel}:${stat.size}:${stat.mtimeMs}`);
   }
@@ -52,15 +52,16 @@ async function commitPublished(contentDir: string, result: PublishResult): Promi
   }
 }
 
-let busy = false;
+// On globalThis so Next dev's duplicated modules still share one lock.
+const lock = globalThis as unknown as { __semipressPublishBusy?: boolean };
 
 async function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  if (busy) throw new StudioError("A publish is already running", 409);
-  busy = true;
+  if (lock.__semipressPublishBusy) throw new StudioError("A publish is already running", 409);
+  lock.__semipressPublishBusy = true;
   try {
     return await fn();
   } finally {
-    busy = false;
+    lock.__semipressPublishBusy = false;
   }
 }
 

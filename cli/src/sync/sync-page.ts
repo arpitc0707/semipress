@@ -14,7 +14,7 @@ export async function syncPage(
   const { data, body } = parseFrontmatter(raw);
   const slug = String(data.slug ?? "");
   assertValidSlug(slug, filePath);
-  assertNotReserved(slug, "page");
+  assertNotReserved(slug, "page", filePath);
 
   const contentHash = sha256(raw);
   const sql = getSql();

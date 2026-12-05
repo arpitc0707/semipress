@@ -92,7 +92,10 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
         window.dispatchEvent(new Event("studio:git-changed"));
       }
     } catch (err) {
-      setState({ step: "error", message: (err as Error).message });
+      setState({
+        step: "error",
+        message: `Publishing stopped partway: ${(err as Error).message}. Some items may already be live. Fix the problem and publish again; items that already synced will show as unchanged.`,
+      });
     }
   }
 
@@ -108,12 +111,12 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
           <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">
             <h2 className="font-serif text-xl font-semibold">Publish</h2>
             {state.step === "checking" && <p className="text-sm">Checking what changed…</p>}
+            {state.step === "review" && state.stale && <p className="text-sm text-amber-800">Files changed since the last check, so here is the updated list.</p>}
             {state.step === "review" &&
               (state.result.summary.wouldSync === 0 ? (
                 <p className="text-sm">Nothing to publish. Everything matches the live site.</p>
               ) : (
                 <>
-                  {state.stale && <p className="text-sm text-amber-800">Files changed since the last check, so here is the updated list.</p>}
                   <p className="text-sm">These will be published:</p>
                   <ItemList result={state.result} action="would-sync" />
                   {state.result.summary.unchanged > 0 && <p className="text-xs text-muted">{state.result.summary.unchanged} unchanged</p>}
