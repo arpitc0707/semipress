@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/client";
 import { diffFrontmatter } from "@/lib/diff";
 import { GitStatus } from "@/components/GitStatus";
 import { Header } from "@/components/Header";
+import { PublishButton } from "@/components/PublishButton";
 import { DetailsForm } from "./DetailsForm";
 import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
@@ -130,6 +131,13 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
     <div className="flex h-screen flex-col">
       <Header>
         <GitStatus />
+        <PublishButton
+          beforePublish={
+            dirty
+              ? async () => window.confirm("This post has unsaved changes. Save them and continue to publish?") && (await save())
+              : undefined
+          }
+        />
       </Header>
       <div className="flex items-center gap-3 border-b px-6 py-2">
         <Link
