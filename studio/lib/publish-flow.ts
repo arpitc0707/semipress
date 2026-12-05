@@ -3,11 +3,22 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { publishContent, type PublishItem, type PublishResult } from "@semipress/cli/lib";
+import { publishContent, type PublishItem, type PublishKind, type PublishResult } from "@semipress/cli/lib";
 import { commitFiles, isRepo } from "./git";
 import { StudioError } from "./errors";
 
-export type Publisher = (contentDir: string, opts: { dryRun: boolean }) => Promise<PublishResult>;
+export type Publisher = (
+  contentDir: string,
+  opts: { dryRun: boolean; onItem?: (kind: PublishKind, item: PublishItem) => void },
+) => Promise<PublishResult>;
+
+// A real publish failed after some items had already synced. Those items are
+// live, so their files were committed anyway; `commit` says what happened.
+export class PartialPublishError extends StudioError {
+  constructor(original: Error, readonly commit: CommitOutcome) {
+    super(original.message, 500);
+  }
+}
 
 export type CommitOutcome =
   | { status: "committed"; sha: string; files: string[] }
@@ -39,8 +50,7 @@ export function commitMessage(items: PublishItem[]): string {
   return `Publish: ${items.map((i) => i.slug).join(", ")}`;
 }
 
-async function commitPublished(contentDir: string, result: PublishResult): Promise<CommitOutcome> {
-  const items = syncedItems(result);
+async function commitItems(contentDir: string, items: PublishItem[]): Promise<CommitOutcome> {
   if (items.length === 0) return { status: "nothing-to-commit" };
   if (!(await isRepo(contentDir))) return { status: "not-a-repo" };
   const files = [...new Set(items.flatMap((i) => i.sources))];
@@ -65,6 +75,8 @@ async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const commitPublished = (contentDir: string, result: PublishResult) => commitItems(contentDir, syncedItems(result));
+
 export function createPublishFlow(contentDir: string, publisher: Publisher = publishContent) {
   return {
     dryRun: () =>
@@ -78,7 +90,15 @@ export function createPublishFlow(contentDir: string, publisher: Publisher = pub
           const dryRun = await publisher(contentDir, { dryRun: true });
           return { stale: true, dryRun, fingerprint: await fingerprintContent(contentDir) };
         }
-        const result = await publisher(contentDir, { dryRun: false });
+        const synced: PublishItem[] = [];
+        let result: PublishResult;
+        try {
+          result = await publisher(contentDir, { dryRun: false, onItem: (_kind, item) => item.action === "synced" && synced.push(item) });
+        } catch (err) {
+          if (synced.length === 0) throw err;
+          const commit = await commitItems(contentDir, synced);
+          throw new PartialPublishError(err instanceof Error ? err : new Error(String(err)), commit);
+        }
         return { result, commit: await commitPublished(contentDir, result) };
       }),
   };

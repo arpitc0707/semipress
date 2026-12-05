@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/client";
+import { api, type ApiError } from "@/lib/client";
 
 type Item = { slug: string; action: string; sources: string[] };
 type Result = { series: Item[]; site: Item[]; posts: Item[]; pages: Item[]; summary: { synced: number; unchanged: number; wouldSync: number } };
@@ -92,9 +92,11 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
         window.dispatchEvent(new Event("studio:git-changed"));
       }
     } catch (err) {
+      const commit = ((err as ApiError).data as { error?: { commit?: Commit } } | undefined)?.error?.commit;
+      const committed = commit?.status === "committed" ? ` Some items may already be live; their files were committed (${commit.sha.slice(0, 7)}).` : " Some items may already be live.";
       setState({
         step: "error",
-        message: `Publishing stopped partway: ${(err as Error).message}. Some items may already be live. Fix the problem and publish again; items that already synced will show as unchanged.`,
+        message: `Publishing stopped partway: ${(err as Error).message}.${committed} Fix the problem and publish again; items that already synced will show as unchanged.`,
       });
     }
   }

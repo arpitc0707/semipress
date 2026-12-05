@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { PublishResult } from "@semipress/cli/lib";
-import { commitMessage, createPublishFlow, fingerprintContent, syncedItems, type Publisher } from "../lib/publish-flow.ts";
+import { commitMessage, createPublishFlow, fingerprintContent, PartialPublishError, syncedItems, type Publisher } from "../lib/publish-flow.ts";
 import { git } from "../lib/git.ts";
 import { StudioError } from "../lib/errors.ts";
 
@@ -140,4 +140,38 @@ test("a commit failure becomes status failed while the result still returns", as
   assert.ok(!("stale" in outcome));
   assert.equal(outcome.commit.status, "failed");
   assert.equal(outcome.result.summary.synced, 1);
+});
+
+test("a publish that throws after syncing an item commits that item's sources and reports it", async () => {
+  const dir = await contentRepo();
+  await fs.appendFile(path.join(dir, "posts", "hello", "post.md"), "Edited.\n");
+  const partial: Publisher = async (d, opts) => {
+    if (opts.dryRun) return fake(d, opts);
+    opts.onItem?.("post", { slug: "hello", action: "synced", sources: ["posts/hello/post.md"] });
+    opts.onItem?.("post", { slug: "other", action: "unchanged", sources: ["posts/other/post.md"] });
+    throw new Error("second post failed");
+  };
+  const flow = createPublishFlow(dir, partial);
+  const { fingerprint } = await flow.dryRun();
+  await assert.rejects(flow.publish(fingerprint), (e: unknown) => {
+    assert.ok(e instanceof PartialPublishError);
+    assert.match(e.message, /second post failed/);
+    assert.equal(e.commit.status, "committed");
+    return true;
+  });
+  const { stdout } = await git(dir, ["log", "-1", "--name-only", "--format=%s"]);
+  assert.equal(stdout.trim(), "Publish: hello\n\nposts/hello/post.md");
+  // The lock was released.
+  assert.equal((await flow.dryRun()).result.summary.wouldSync, 1);
+});
+
+test("a publish that throws before syncing anything rethrows the original error untouched", async () => {
+  const dir = await contentRepo();
+  const boom: Publisher = async (d, opts) => {
+    if (!opts.dryRun) throw new Error("early");
+    return fake(d, opts);
+  };
+  const flow = createPublishFlow(dir, boom);
+  const { fingerprint } = await flow.dryRun();
+  await assert.rejects(flow.publish(fingerprint), (e: unknown) => !(e instanceof PartialPublishError) && (e as Error).message === "early");
 });
