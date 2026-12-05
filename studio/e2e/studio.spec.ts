@@ -14,6 +14,15 @@ test("refuses requests without the Studio token", async ({ request }) => {
   expect(response.status()).toBe(403);
 });
 
+test("refuses a write from another site even with the token", async ({ request }) => {
+  const response = await request.post("/api/posts", {
+    headers: { cookie: `semipress_studio=${TOKEN}`, origin: "http://evil.example" },
+    data: { title: "Sneaky" },
+  });
+  expect(response.status()).toBe(403);
+  await expect(fs.access(path.join(CONTENT_DIR, "posts", "sneaky"))).rejects.toThrow();
+});
+
 test("lists posts", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("link", { name: "Hello, world" })).toBeVisible();
@@ -65,8 +74,12 @@ test("suggests metadata; Use all fills fields and Undo restores them", async ({ 
   await expect(page.getByText("A fake description.")).toBeVisible();
   await page.getByRole("button", { name: "Use all" }).click();
   await expect(page.getByLabel("Search description")).toHaveValue("A fake description.");
+  await expect(page.getByText("● Unsaved")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByLabel("Search description")).toHaveValue("");
+  // Every field, including the topics and answers Use all overwrote, is back
+  // to what's on disk, so nothing is left unsaved.
+  await expect(page.getByText("● Unsaved")).toBeHidden();
 });
 
 test("publishes after a dry run and commits the published files", async ({ page }) => {
