@@ -272,7 +272,9 @@ link without opening the browser. Stop it with Ctrl+C.
   `posts/<slug>/post.md` as a draft.
 - **Editor:** **Details** is a form for the frontmatter, built from
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
-  styles and shows diagrams as they'll be published. **Save** keeps every
+  styles and shows diagrams as they'll be published. Drag the divider between
+  the editor and the preview to resize them (double-click it to reset); the
+  Studio remembers the width. **Save** keeps every
   value, comment and the key order in the frontmatter, and writes the body
   exactly as typed; the frontmatter's formatting (spacing, indentation, long
   folded text) may be tidied when you change a field. If the file changes elsewhere (another editor, Claude

@@ -12,6 +12,7 @@ import { PublishButton } from "@/components/PublishButton";
 import { DetailsForm } from "./DetailsForm";
 import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
+import { SplitPane } from "./SplitPane";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
 
@@ -191,8 +192,9 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
           {error}
         </p>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-2">
-        <div className="flex min-h-0 flex-col border-r">
+      <SplitPane
+        left={
+        <>
           <div className="flex gap-4 border-b px-6 text-sm" role="tablist">
             {(["details", "write"] as const).map((t) => (
               <button
@@ -227,11 +229,10 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
             )}
             </fieldset>
           </div>
-        </div>
-        <div className="min-h-0 overflow-y-auto p-8">
-          <Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} />
-        </div>
-      </div>
+        </>
+        }
+        right={<Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} />}
+      />
     </div>
   );
 }

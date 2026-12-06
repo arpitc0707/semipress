@@ -64,6 +64,32 @@ test("edits, previews and saves without touching other lines", async ({ page }) 
   expect(raw).toContain("Added line.");
 });
 
+test("resizes the editor/preview split and remembers it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/posts/hello-world");
+  const divider = page.getByRole("separator", { name: "Resize editor and preview" });
+  await expect(divider).toHaveAttribute("aria-valuenow", "50");
+
+  const box = (await divider.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(width * 0.35, box.y + 100, { steps: 5 });
+  await page.mouse.up();
+  const dragged = Number(await divider.getAttribute("aria-valuenow"));
+  expect(dragged).toBeGreaterThan(30);
+  expect(dragged).toBeLessThan(40);
+
+  await divider.focus();
+  await page.keyboard.press("End");
+  await expect(divider).toHaveAttribute("aria-valuenow", "75");
+  await page.reload();
+  await expect(page.getByRole("separator", { name: "Resize editor and preview" })).toHaveAttribute("aria-valuenow", "75");
+
+  await page.getByRole("separator", { name: "Resize editor and preview" }).dblclick();
+  await expect(page.getByRole("separator", { name: "Resize editor and preview" })).toHaveAttribute("aria-valuenow", "50");
+});
+
 test("warns when the file changes outside the Studio", async ({ page }) => {
   await signIn(page);
   await page.goto("/posts/hello-world");
