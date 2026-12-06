@@ -144,12 +144,6 @@ is built, per `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
   Decide how a removed post should behave (hidden, or deleted along with its
   comments and reactions) and add it to `semi publish`, then let the Studio
   delete published posts.
-- **Exact line-level frontmatter edits.** Saving a changed field re-serializes
-  the whole frontmatter block, which keeps values, comments and key order but
-  can tidy formatting the author didn't touch (spacing before a trailing
-  comment, 4-space indents, `>-` folded text). Splice only the changed key's
-  source range instead, so untouched lines stay byte-identical and Git diffs
-  show just the edit.
 
 ## Readers & comments (Phase 5)
 

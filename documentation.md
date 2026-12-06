@@ -279,10 +279,11 @@ link without opening the browser. Stop it with Ctrl+C.
   styles and shows diagrams as they'll be published. Drag the divider between
   the editor and the preview to resize them (double-click it to reset); the
   Studio remembers the width. The top bar shows a live word count of the
-  body (link text counts, URLs, images, directives and HTML tags don't). **Save** keeps every
-  value, comment and the key order in the frontmatter, and writes the body
-  exactly as typed; the frontmatter's formatting (spacing, indentation, long
-  folded text) may be tidied when you change a field. If the file changes elsewhere (another editor, Claude
+  body (link text counts, URLs, images, directives and HTML tags don't). **Save** rewrites
+  only the frontmatter lines of the fields you changed (a changed field keeps
+  its trailing comment, quotes and `[a, b]` list style), so every other line
+  stays exactly as you wrote it and Git diffs show just your edit. The body is
+  written exactly as typed. If the file changes elsewhere (another editor, Claude
   Code), the Studio warns you and won't overwrite it without asking.
 - **Suggest metadata:** drafts the search description, summary, questions it
   answers, FAQ and topics with Claude Code on your machine, using your own

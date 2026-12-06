@@ -75,6 +75,84 @@ test("splitPost exposes the frontmatter as data", () => {
   assert.deepEqual(data.answers, ["What is a fixture?", "Why test saves?"]);
 });
 
+// Hand-formatted frontmatter: a trailing comment after extra spaces, 2-space
+// list indents, a folded summary wrapped by hand, comments between keys.
+const HAND = [
+  "---",
+  "# top comment",
+  "title: Hello   # working title",
+  "slug: hello",
+  'subtitle: "Quoted: yes"',
+  "topics: [a, b]",
+  "answers:",
+  "    - one",
+  "    - two",
+  "",
+  "# about the summary",
+  "summary: >-",
+  "  A long summary that I wrapped",
+  "  across two lines myself.",
+  "status: draft",
+  "---",
+  "",
+  "Body.",
+  "",
+].join("\n");
+
+const edit = (changes: Record<string, unknown>) => rebuildPost(HAND, changes, splitPost(HAND).body);
+const swap = (from: string, to: string) => {
+  assert.ok(HAND.includes(from), `fixture has ${JSON.stringify(from)}`);
+  return HAND.replace(from, to);
+};
+
+test("adding a field appends one line and leaves every other byte alone", () => {
+  assert.equal(edit({ level: "beginner" }), swap("status: draft\n---", "status: draft\nlevel: beginner\n---"));
+});
+
+test("changing a field keeps its trailing comment and spacing", () => {
+  assert.equal(edit({ title: "Hi there" }), swap("title: Hello   # working title", "title: Hi there   # working title"));
+});
+
+test("a changed field keeps its quoting and flow style", () => {
+  assert.equal(edit({ subtitle: "Still: quoted" }), swap('subtitle: "Quoted: yes"', 'subtitle: "Still: quoted"'));
+  assert.equal(edit({ topics: ["a", "b", "c"] }), swap("topics: [a, b]", "topics: [a, b, c]"));
+});
+
+test("changing a block list replaces only its lines", () => {
+  assert.equal(edit({ answers: ["one", "two", "three"] }), swap("answers:\n    - one\n    - two\n", "answers:\n  - one\n  - two\n  - three\n"));
+});
+
+test("clearing a field removes only its lines and keeps the comment above it", () => {
+  assert.equal(edit({ summary: null }), swap("summary: >-\n  A long summary that I wrapped\n  across two lines myself.\n", ""));
+  assert.equal(edit({ topics: null }), swap("topics: [a, b]\n", ""));
+});
+
+test("several changes at once each touch only their own lines", () => {
+  const expected = swap("slug: hello\n", "slug: hi\n").replace("status: draft\n", "status: published\nlevel: advanced\n");
+  assert.equal(edit({ slug: "hi", status: "published", level: "advanced" }), expected);
+});
+
+test("CRLF files get CRLF in the edited lines", () => {
+  const crlf = HAND.replace(/\n/g, "\r\n");
+  const next = rebuildPost(crlf, { title: "Hi", level: "beginner" }, splitPost(crlf).body);
+  assert.equal(next, crlf.replace("title: Hello", "title: Hi").replace("status: draft\r\n", "status: draft\r\nlevel: beginner\r\n"));
+});
+
+test("clearing the last field leaves no blank line behind", () => {
+  assert.equal(edit({ status: null }), swap("status: draft\n---", "---"));
+});
+
+test("filling in a field written with no value replaces just that line", () => {
+  const empty = "---\ntitle: A   # keep\nsubtitle:\nslug: a\n---\nBody.\n";
+  assert.equal(rebuildPost(empty, { subtitle: "Now set" }, "Body.\n"), empty.replace("subtitle:\n", "subtitle: Now set\n"));
+});
+
+test("frontmatter written as a flow map still saves correct values", () => {
+  const flow = "---\n{title: A, slug: a}\n---\nBody.\n";
+  const next = rebuildPost(flow, { title: "B" }, "Body.\n");
+  assert.deepEqual(splitPost(next).data, { title: "B", slug: "a" });
+});
+
 async function tempPost(): Promise<{ dir: string; file: string }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "studio-save-"));
   const file = postPath(dir, "hello-world");

@@ -149,10 +149,12 @@ example "make the description punchier") and a **Suggest metadata** button.
 - **Change only what changed.** Frontmatter is edited in place with the
   `yaml` package's Document API, which keeps comments, key order and quoting.
   The body is written exactly as typed, and opening and saving with no edits
-  must produce an identical file. When a field changes, the frontmatter is
-  re-serialized: every value, comment and key order is kept, but spacing
-  before a trailing comment, indentation and folded text (`>-`) may be
-  normalized. Exact line-level editing is on the roadmap.
+  must produce an identical file. When a field changes, only that field's
+  lines are rewritten (keeping a trailing comment, quoting and flow style);
+  a cleared field's lines are removed and a new field is appended, so every
+  other line stays byte-identical. If the frontmatter isn't a plain block
+  map, or the splice wouldn't parse to the intended values, Save falls back
+  to re-serializing the block, which keeps values, comments and key order.
 - **Atomic writes.** Write to a temporary file in the same folder, then
   rename over `post.md`.
 - **External edits.** The Studio records the file's hash when it opens a
@@ -217,7 +219,7 @@ through `localhost`.
   unchanged apart from `sources`.
 - Files: open-and-save without edits is byte-identical (frontmatter with
   comments, lists and nested values, and an existing post); one field edit
-  keeps every other value and comment; `..` and slashes in folder names are
+  changes only that field's lines; `..` and slashes in folder names are
   rejected; an on-disk change triggers the conflict; new post refuses an
   existing folder.
 - Git: in a temporary repository, the publish commit contains exactly the
