@@ -50,9 +50,10 @@ enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
 `site_title`, `0005` `footer` (jsonb, default `{}`), `0006` the branding columns
 (`description`, `author`, `home_label`, `subscribe_url`, `empty_state`,
 `logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
-public Storage buckets, `0007` `theme_css` (the theme from `site.yml`). Apply
-`0007` before deploying a `web/` or running a `semi publish` that includes the
-theme work: both read or write `theme_css` and fail without it. There is no local
+public Storage buckets, `0007` `theme_css` (the theme from `site.yml`). All
+seven are applied to the hosted Supabase project. A new project must apply
+`0007` before running the site or `semi publish`: both read or write
+`theme_css` and fail without it. There is no local
 Supabase, so tests run against the real database.
 
 ### Public site (`web/`)
