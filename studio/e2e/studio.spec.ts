@@ -49,9 +49,27 @@ test("edits, previews and saves without touching other lines", async ({ page }) 
   // The site CSS was copied into the frame.
   await expect.poll(() => preview.locator("h1").first().evaluate((el) => getComputedStyle(el).fontSize)).toBe("36px");
   const img = preview.locator("img");
-  // The sandboxed frame can't send the Studio's cookie, so diagrams arrive as data: URLs.
-  await expect(img).toHaveAttribute("src", /^data:image\/png/);
+  await expect(img).toHaveAttribute("src", /\/api\/diagram\?src=/);
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+
+  // Typing updates the preview in place: no frame reload, scroll position kept.
+  let frameLoads = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) frameLoads++;
+  });
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await preview.locator("body").evaluate(() => window.scrollTo(0, 200));
+  const scrolled = await preview.locator("body").evaluate(() => window.scrollY);
+  await bodyBox.press("End");
+  await bodyBox.pressSequentially("More text.");
+  await expect(preview.locator("body")).toContainText("More text.");
+  expect(frameLoads).toBe(0);
+  expect(await preview.locator("body").evaluate(() => window.scrollY)).toBe(scrolled);
+
+  // Post HTML never runs scripts, even inline handlers.
+  await bodyBox.fill(`${await bodyBox.inputValue()}\n\n<img src="nope" onerror="document.title='pwned'">\n`);
+  await expect(preview.locator('img[src="nope"]')).toHaveCount(1);
+  expect(await preview.locator("body").evaluate(() => document.title)).not.toBe("pwned");
   await page.getByRole("tab", { name: "Details" }).click();
   await page.getByLabel("Subtitle").fill("A subtitle");
   await page.getByRole("button", { name: "Save" }).click();
