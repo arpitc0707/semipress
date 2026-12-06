@@ -13,10 +13,14 @@ get lost.
 
 ## Design system
 
-- **Studio-configurable design system.** Typography, colors, and spacing are
-  hardcoded in the Next.js site for now (serif body, Inter UI, near-black on
-  off-white, green accent). Once the Studio (Phase 4) exists, make these
-  editable there instead of requiring a code change.
+- **Configurable theme (in design).** A `theme` section in `site.yml` sets
+  a heading font, a body font (font files in `assets/`) and four colours
+  (text, background, accent, muted), shared by the site and the diagrams;
+  `diagram-style.yml` keeps only diagram-specific settings. Editable in the
+  Studio.
+- **More theme options.** Later, beyond the first version: a code font, a
+  link colour separate from the accent, the background of quotes and prompt
+  blocks, font sizes, and the width of the reading column.
 
 ## Dependencies
 
