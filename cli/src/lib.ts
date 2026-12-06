@@ -11,3 +11,21 @@ export { getWatermark, parseSiteYml } from "./sync/sync-site.js";
 export { RESERVED_SLUGS, assertValidSlug, type SyncAction } from "./sync/shared.js";
 export { publishContent, summarize, type PublishItem, type PublishKind, type PublishResult, type PublishSummary } from "./publish.js";
 export { classifyError, type ErrorType } from "./errors.js";
+export {
+  COLOR_KEYS,
+  DEFAULT_COLORS,
+  DEFAULT_FONT_NAMES,
+  FONT_ROLES,
+  FONT_TYPES,
+  contrastRatio,
+  readFontFile,
+  resolveThemeFonts,
+  themeCss,
+  validateTheme,
+  type ColorKey,
+  type FontFace,
+  type FontRole,
+  type ResolvedFontFile,
+  type Theme,
+  type ThemeFont,
+} from "./theme.js";

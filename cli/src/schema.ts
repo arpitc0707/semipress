@@ -119,6 +119,12 @@ export function getSchema(): ContentSchema {
         { name: "images.icon", required: false, type: "path", notes: "navbar square icon, relative to the content folder; no icon when absent" },
         { name: "images.favicon", required: false, type: "path", notes: "browser-tab icon, relative to the content folder; none when absent" },
         { name: "images.watermark", required: false, type: "path", notes: "stamped on diagram PNGs at render time (png/jpg/webp/svg); diagrams get no watermark when absent" },
+        { name: "theme.fonts.heading", required: false, type: "{ name: string, files: path[] }", notes: "font for titles and headings; files are .woff2/.woff/.ttf/.otf in the content folder, weight and style read from each file; Source Serif 4 when absent" },
+        { name: "theme.fonts.body", required: false, type: "{ name: string, files: path[] }", notes: "font for all other text, same rules as the heading font; Inter when absent" },
+        { name: "theme.colors.text", required: false, type: "hex colour", notes: 'main text colour; "#1a1a1a" when absent' },
+        { name: "theme.colors.background", required: false, type: "hex colour", notes: 'page background; "#fdfcfa" when absent' },
+        { name: "theme.colors.accent", required: false, type: "hex colour", notes: 'links, quote borders and new diagrams; "#2f6e57" when absent' },
+        { name: "theme.colors.muted", required: false, type: "hex colour", notes: 'captions and secondary text; "#6b6b6b" when absent' },
       ],
     },
   };

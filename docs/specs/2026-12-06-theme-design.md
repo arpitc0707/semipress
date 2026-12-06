@@ -1,6 +1,6 @@
 # Configurable theme: fonts and colours from `site.yml`
 
-Status: design approved, not built. Date: 2026-12-06.
+Status: built (branch `theme`). Date: 2026-12-06.
 
 ## Goal
 
@@ -107,8 +107,8 @@ theme:
 - `getSiteSettings` returns `themeCss`.
 - The root layout renders it as a `<style>` block after the site CSS, so its
   variables override the defaults in `globals.css`. The selector must win
-  over Tailwind's `@theme` variables regardless of order (for example
-  `:root:root`).
+  over Tailwind's `@theme` variables regardless of order: it is unlayered,
+  and unlayered styles beat Tailwind's layered ones.
 - With no theme, nothing is rendered.
 - A theme change goes live with the normal page revalidation (currently
   within 5 minutes), like any other `site.yml` change.

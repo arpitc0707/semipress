@@ -38,6 +38,16 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
 
   const baselineHash = useRef<string | null>(null);
 
+  // The saved theme from site.yml, so the preview matches the live site. A
+  // theme that can't be built (say, a missing font file) is left out here; the
+  // Site tab shows the error.
+  const [themeCss, setThemeCss] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ css: string }>("/api/site/preview", { method: "POST", body: "{}" })
+      .then((r) => setThemeCss(r.css))
+      .catch(() => setThemeCss(""));
+  }, []);
+
   const load = useCallback(async () => {
     const r = await api<Loaded>(`/api/posts/${folder}`);
     baselineHash.current = r.hash;
@@ -244,7 +254,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
           </div>
         </>
         }
-        right={<Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} />}
+        right={<Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
       />
     </div>
   );

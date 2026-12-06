@@ -7,6 +7,7 @@ import { renderHtml } from "../content/render-html.js";
 import { getSql, getStorageClient } from "../db.js";
 import { NetworkError, ValidationError } from "../errors.js";
 import { sha256, type SyncAction } from "./shared.js";
+import { FONT_TYPES, resolveThemeFonts, themeCss, validateTheme, type Theme } from "../theme.js";
 
 type NavItem = { label: string; href: string };
 
@@ -41,6 +42,7 @@ type SiteYml = {
   subscribe_url?: string;
   empty_state?: string;
   images?: Partial<Record<ImageKey, string>>;
+  theme?: Theme;
 };
 
 const isNavItems = (value: unknown): value is NavItem[] =>
@@ -86,6 +88,7 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
       if (typeof value !== "string" || !value) throw invalid(`"images.${key}" (file path string)`);
     }
   }
+  if (data.theme !== undefined) data.theme = validateTheme(data.theme, filePath);
   return data as SiteYml;
 }
 
@@ -139,11 +142,16 @@ export async function syncSite(
   const raw = await fs.readFile(filePath, "utf8");
   const data = parseSiteYml(raw, filePath);
   const images = await resolveSiteImages(data, filePath);
-  // The hash covers site.yml and the bytes of every uploaded image, so editing
-  // only a logo still re-syncs. The watermark is not stored here; it is folded
+  const fonts = data.theme ? await resolveThemeFonts(data.theme, filePath) : [];
+  // The hash covers site.yml and the bytes of every uploaded image and font
+  // file, so editing only a logo or a font still re-syncs. The watermark is not stored here; it is folded
   // into each diagram's hash instead (see sync-post.ts).
   const contentHash = sha256(
-    [raw, ...UPLOADED_IMAGE_KEYS.map((key) => `${key}:${images[key] ? sha256(images[key]!.bytes) : ""}`)].join("\u0000"),
+    [
+      raw,
+      ...UPLOADED_IMAGE_KEYS.map((key) => `${key}:${images[key] ? sha256(images[key]!.bytes) : ""}`),
+      ...fonts.map((font) => `font:${font.rel}:${sha256(font.bytes)}`),
+    ].join("\u0000"),
   );
   const sql = getSql();
 
@@ -178,17 +186,31 @@ export async function syncSite(
     imageUrls[key] = storage.storage.from(SITE_ASSETS_BUCKET).getPublicUrl(storagePath).data.publicUrl;
   }
 
+  // Font files are uploaded the same way; the theme CSS points at their URLs.
+  const fontUrls = new Map<string, string>();
+  for (const font of fonts) {
+    const storagePath = `font-${sha256(font.bytes).slice(0, 8)}${font.ext}`;
+    if (!fontUrls.has(font.rel)) {
+      const { error } = await storage.storage
+        .from(SITE_ASSETS_BUCKET)
+        .upload(storagePath, font.bytes, { contentType: FONT_TYPES[font.ext], upsert: true });
+      if (error) throw new NetworkError(`failed to upload font ${font.rel}: ${error.message}`);
+      fontUrls.set(font.rel, storage.storage.from(SITE_ASSETS_BUCKET).getPublicUrl(storagePath).data.publicUrl);
+    }
+  }
+  const css = data.theme ? themeCss(data.theme, fonts, (file) => fontUrls.get(file.rel)!) : "";
+
   await sql`
     insert into site_setting (
       id, site_title, hero_headline, hero_subheadline, nav, footer, bio_md, bio_html,
       description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url,
-      content_hash
+      theme_css, content_hash
     )
     values (
       1, ${data.site_title}, ${data.hero.headline}, ${data.hero.subheadline}, ${sql.json(data.nav)}, ${sql.json(data.footer ?? {})}, ${data.bio}, ${bioHtml},
       ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.empty_state ?? null},
       ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon},
-      ${contentHash}
+      ${css || null}, ${contentHash}
     )
     on conflict (id) do update set
       site_title = excluded.site_title,
@@ -197,7 +219,7 @@ export async function syncSite(
       description = excluded.description, author = excluded.author, home_label = excluded.home_label,
       subscribe_url = excluded.subscribe_url, empty_state = excluded.empty_state,
       logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url,
-      content_hash = excluded.content_hash, updated_at = now()
+      theme_css = excluded.theme_css, content_hash = excluded.content_hash, updated_at = now()
   `;
 
   return { action: "synced", slug: "site" };

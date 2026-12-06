@@ -90,25 +90,33 @@ function spliceChanges(fmText: string, changes: FrontmatterChanges, options: Str
   return next;
 }
 
-export function rebuildPost(raw: string, changes: FrontmatterChanges, body: string): string {
-  const m = match(raw);
-  const keys = Object.keys(changes);
-  if (keys.length === 0) return m[0] + body;
-
-  const eol = raw.includes("\r\n") ? "\r\n" : "\n";
-  const fmText = m[1].replace(/\r\n/g, "\n");
+// Applies changes to a whole YAML document (frontmatter text or a .yml file),
+// rewriting only the lines of changed top-level keys. Keeps CRLF line endings.
+export function editYaml(text: string, changes: FrontmatterChanges): string {
+  if (Object.keys(changes).length === 0) return text;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lf = text.replace(/\r\n/g, "\n");
+  const trailing = lf.match(/\n*$/)![0];
+  const yamlText = lf.slice(0, lf.length - trailing.length);
   const options: StringifyOptions = {
     lineWidth: 0, // never fold long strings
     flowCollectionPadding: false, // keep [a, b], not [ a, b ]
-    indentSeq: !/^- /m.test(fmText), // match the file's list indentation
+    indentSeq: !/^- /m.test(yamlText), // match the file's list indentation
   };
-  const fallback = rebuildAll(fmText, changes, options);
-  const spliced = spliceChanges(fmText, changes, options);
+  const fallback = rebuildAll(yamlText, changes, options);
+  const spliced = spliceChanges(yamlText, changes, options);
   // Use the splice only if it parses to exactly the values the full rewrite gives.
   const same = (a: string, b: string) => {
     const x = parseDocument(a);
     return x.errors.length === 0 && JSON.stringify(x.toJS()) === JSON.stringify(parseDocument(b).toJS());
   };
-  const next = (spliced !== null && same(spliced, fallback) ? spliced : fallback).replace(/\n/g, eol);
-  return `---${eol}${next}${eol}---${eol}${body}`;
+  const next = spliced !== null && same(spliced, fallback) ? spliced : fallback;
+  return (next + trailing).replace(/\n/g, eol);
+}
+
+export function rebuildPost(raw: string, changes: FrontmatterChanges, body: string): string {
+  const m = match(raw);
+  if (Object.keys(changes).length === 0) return m[0] + body;
+  const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+  return `---${eol}${editYaml(m[1], changes)}${eol}---${eol}${body}`;
 }

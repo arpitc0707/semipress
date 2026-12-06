@@ -32,6 +32,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en" className={`${sourceSerif.variable} ${inter.variable}`}>
+      {settings?.themeCss ? (
+        <head>
+          {/* The theme from site.yml, built by `semi publish` from validated
+              values only. Unlayered, so it overrides the defaults in globals.css. */}
+          <style id="theme" dangerouslySetInnerHTML={{ __html: settings.themeCss.replace(/</g, "\\3c ") }} />
+        </head>
+      ) : null}
       <body className="flex min-h-screen flex-col">
         <Navbar
           siteTitle={settings?.siteTitle ?? null}

@@ -182,3 +182,47 @@ test("won't delete a published post", async ({ page }) => {
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(fs.access(path.join(dir, "post.md"))).resolves.toBeUndefined();
 });
+
+test("edits the theme: live sample, contrast warning, save, and the post preview", async ({ page }) => {
+  const SITE = path.join(CONTENT_DIR, "site.yml");
+  const before = await fs.readFile(SITE, "utf8");
+  await signIn(page);
+  await page.getByRole("link", { name: "Site" }).click();
+  await expect(page).toHaveURL(/\/site$/);
+  await expect(page.getByRole("heading", { name: "Theme" })).toBeVisible();
+
+  const sample = page.frameLocator('iframe[title="Theme sample"]');
+  await page.getByLabel("Accent colour", { exact: true }).fill("#aa0000");
+  await expect.poll(() => sample.locator("a").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(170, 0, 0)");
+
+  await page.getByLabel("Body font", { exact: true }).fill("Studio Test Sans");
+  await page.getByRole("group", { name: "Body font files" }).getByRole("checkbox", { name: /assets\/fonts\/inter\.woff2/ }).check();
+  await expect(page.getByText("weights 100–900, normal").first()).toBeVisible();
+  await expect
+    .poll(() =>
+      sample.locator("body").evaluate(async () => {
+        await document.fonts.ready;
+        return document.fonts.check('16px "Studio Test Sans"') && getComputedStyle(document.querySelector(".prose p")!).fontFamily;
+      }),
+    )
+    .toMatch(/^"Studio Test Sans"/);
+
+  await page.getByLabel("Text colour", { exact: true }).fill("#dddddd");
+  await expect(page.getByText(/contrast ratio of [\d.]+:1/)).toBeVisible();
+  await page.getByLabel("Text colour", { exact: true }).fill("");
+  await expect(page.getByText(/contrast ratio of/)).toBeHidden();
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+  const after = await fs.readFile(SITE, "utf8");
+  expect(after.startsWith(before.replace(/\n*$/, "\n"))).toBe(true);
+  expect(after).toContain('accent: "#aa0000"');
+  expect(after).toContain("name: Studio Test Sans");
+
+  // The post preview uses the saved theme.
+  await page.goto("/posts/hello-world");
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  await expect
+    .poll(() => preview.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim()))
+    .toBe("#aa0000");
+});

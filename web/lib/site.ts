@@ -19,6 +19,7 @@ export type SiteSettings = {
   logoUrl: string | null;
   iconUrl: string | null;
   faviconUrl: string | null;
+  themeCss: string | null; // from site.yml's theme; null keeps the built-in look
 };
 
 // Neutral fallbacks used when site.yml leaves a field out. They never name a
@@ -31,7 +32,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
   const { data, error } = await supabase
     .from("site_setting")
     .select(
-      "site_title, hero_headline, nav, footer, bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url",
+      "site_title, hero_headline, nav, footer, bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -51,6 +52,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     logo_url: string | null;
     icon_url: string | null;
     favicon_url: string | null;
+    theme_css: string | null;
   };
   return {
     siteTitle: row.site_title,
@@ -66,5 +68,6 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     logoUrl: row.logo_url,
     iconUrl: row.icon_url,
     faviconUrl: row.favicon_url,
+    themeCss: row.theme_css || null,
   };
 });

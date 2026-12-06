@@ -50,8 +50,9 @@ enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
 `site_title`, `0005` `footer` (jsonb, default `{}`), `0006` the branding columns
 (`description`, `author`, `home_label`, `subscribe_url`, `empty_state`,
 `logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
-public Storage buckets. All six are applied to the hosted Supabase
-project. There is no local
+public Storage buckets, `0007` `theme_css` (the theme from `site.yml`). Apply
+`0007` before deploying a `web/` or running a `semi publish` that includes the
+theme work: both read or write `theme_css` and fail without it. There is no local
 Supabase, so tests run against the real database.
 
 ### Public site (`web/`)
@@ -83,8 +84,11 @@ Next.js 15 App Router, server components, ISR (`revalidate = 300`).
   description text).
 - **`<main>` landmark** lives in the root layout; the post page's content
   wrapper is an `<article>`.
-- **Tokens** — colours/fonts are defined once in `app/globals.css`
-  (`ink`, `paper`, `accent`, `muted`; Source Serif 4 + Inter).
+- **Tokens** — the default colours and fonts are defined once in
+  `app/globals.css` (`ink`, `paper`, `accent`, `muted`; Source Serif 4 +
+  Inter). A publication's `theme` in `site.yml` overrides them: the root
+  layout adds `site_setting.theme_css` as an unlayered `<style>` block, which
+  wins over Tailwind's layered styles. No theme, no block.
 
 ### Navbar behaviour (`components/nav/`)
 
@@ -295,8 +299,14 @@ link without opening the browser. Stop it with Ctrl+C.
   files you've changed or staged stay out of that commit. **Push** sends
   those commits to your remote; the Studio never pulls or force-pushes.
   Publishing uses the same credentials as `semi publish` (`cli/.env`).
+- **Site → Theme:** the fonts and colours of the whole site (see *Theme* below).
+  Four colour pickers, a heading and a body font picked from font files in
+  `assets/`, and a live sample of your unsaved choices. It warns when text on
+  the background is hard to read (contrast below 4.5:1) and when no bold file
+  is chosen. **Save** rewrites only the `theme:` block of `site.yml`. The post
+  preview uses the saved theme.
 
-Slice 1 edits posts only. Edit pages, series and `site.yml` in a text editor
+The Studio doesn't edit pages, series or the rest of `site.yml` yet. Edit them in a text editor
 or with Claude Code; Publish still publishes them. Design and plan:
 `docs/specs/2026-12-05-studio-slice-1-design.md` and
 `docs/specs/2026-12-05-studio-slice-1-plan.md`.
@@ -311,10 +321,10 @@ fake `claude`, never a real database).
 (`<content-folder>/site.yml`). It holds `site_title`,
 the homepage hero (`headline`, `subheadline`), `nav`, `bio`, and optional
 `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
-`subscribe_url`, `empty_state` and `images` (`logo`, `icon`, `favicon`,
-`watermark`) — run `semi schema` for every field, or see
+`subscribe_url`, `empty_state`, `images` (`logo`, `icon`, `favicon`,
+`watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
 `CLAUDE.md`'s Content folder section for the shape. Edit the file
-directly with any editor; there's no UI for this yet.
+directly with any editor; the Studio edits only its `theme` so far.
 
 **Run `semi publish` from the branch/worktree that actually has the
 `site.yml` sync wired up.** `walkContent`/`syncSite` in
@@ -337,6 +347,43 @@ changed image gets a new URL. Editing only an image re-syncs `site.yml`.
 reads it locally, and its bytes feed every diagram's hash, so swapping it
 re-renders all diagrams on the next publish. With no watermark, diagrams get
 none. `--dry-run` checks that every image exists and has a supported type.
+
+### Theme
+
+The optional `theme` section sets the site's fonts and colours:
+
+```yaml
+theme:
+  fonts:
+    heading:              # titles and headings
+      name: Fraunces      # the CSS family name
+      files: [assets/fonts/fraunces.woff2, assets/fonts/fraunces-italic.woff2]
+    body:                 # post text and everything else
+      name: Inter
+      files: [assets/fonts/inter.woff2]
+  colors:                 # hex
+    text: "#1a1a1a"
+    background: "#fdfcfa"
+    accent: "#2f6e57"     # links, quote borders, new diagrams
+    muted: "#6b6b6b"      # captions, dates, secondary text
+```
+
+- Every key is optional; anything left out keeps the default (Source Serif 4,
+  Inter and the colours shown).
+- Font files are `.woff2`, `.woff`, `.ttf` or `.otf` inside the content folder.
+  One variable font file covers every weight; static fonts need a file per
+  weight and style. Semipress reads each file's weight and style itself. Fonts
+  from Google Fonts work: download them into `assets/fonts/`. A paid font needs a
+  licence that allows embedding on a website; that's your responsibility.
+- `semi publish` (and `--dry-run`) fails with the field named when a colour
+  isn't hex or a font file is missing, outside the folder, of another type or
+  unreadable. It uploads font files to `site-assets` under hash-based names
+  (`font-3fa9c1d2.woff2`) and stores the generated CSS in
+  `site_setting.theme_css`. Changing a font file re-syncs `site.yml`.
+- On the site, each theme font comes first in its stack, then the built-in
+  font, then system fonts, so a font that fails to load falls back cleanly.
+- The theme also sets new diagrams' text colour, accent and font (see the
+  diagram *Style guide*). Existing diagrams keep the colours in their files.
 
 ### Publishing notes
 
@@ -520,15 +567,21 @@ watermark, upload) picks it up like any hand-authored diagram.
 
 ### Style guide
 
-The style brief in step 2 comes from `diagram-style.yml`, in the
-content repo. Finalized values:
+The style brief in step 2 comes from two places in the content folder:
 
-- **Font:** Inter
-- **Palette:** ink `#1f1f1f`, cream `#fbeedb`, and two accents — green
-  (`#2f6e57` full / `#cbdbd5` tint), the default, matching the site's own
-  accent color; gold (`#c9892f` full / `#f2e2cb` tint), a warm complement
-  for telling groups apart. No third accent hue — a diagram with 3+ groups
-  varies shade within one hue instead.
+- **From `site.yml`'s `theme`** (shared with the site): the font (the body
+  font), the text colour and the main accent. Each colour's light **tint** for
+  fills is worked out as 25% colour, 75% white (which turns `#2f6e57` into
+  `#cbdbd5`). With no theme, the site's defaults apply.
+- **From `diagram-style.yml`** (diagrams only): the diagram background, an
+  optional second accent for telling two groups apart (its tint is worked out
+  the same way), the canvas and the watermark clearance. No third accent hue:
+  a diagram with 3+ groups varies shade within one hue instead.
+
+Changing the theme affects diagrams generated afterwards. A diagram's colours
+are written into its own HTML or SVG, so existing diagrams keep theirs until
+they're regenerated or edited.
+
 - **Canvas** (fixed-canvas Design-style diagrams only — mermaid ERDs
   and other naturally-sized SVGs are exempt): 1600px logical width,
   16:9/4:3/1:1, 64px padding, exported at 2x, flat style

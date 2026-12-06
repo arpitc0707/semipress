@@ -35,11 +35,24 @@ export function patchChildren(container: Element, html: string): void {
   for (const node of next.slice(start, endNext)) container.insertBefore(node, anchor);
 }
 
-function shell(styles: string): string {
+// The Studio page's stylesheets, and the classes on its <html> that define the
+// built-in font variables (--font-inter, --font-source-serif), for copying
+// into a preview frame.
+export function pageStyles(): { styles: string; htmlClass: string } {
+  return {
+    styles: Array.from(document.querySelectorAll("link[rel=stylesheet], style"))
+      .map((node) => node.outerHTML)
+      .join("\n"),
+    htmlClass: document.documentElement.className.replace(/"/g, ""),
+  };
+}
+
+function shell({ styles, htmlClass }: { styles: string; htmlClass: string }, themeCss: string): string {
   return (
     // target="_blank": a clicked link would open a popup, which the sandbox
     // blocks, instead of navigating the preview away.
-    `<!doctype html><html><head><meta charset="utf-8"><base href="${window.location.origin}/" target="_blank">${styles}</head>` +
+    `<!doctype html><html class="${htmlClass}"><head><meta charset="utf-8"><base href="${window.location.origin}/" target="_blank">${styles}` +
+    `<style>${themeCss.replace(/</g, "\\3c ")}</style></head>` +
     `<body class="bg-paper p-6"><article class="mx-auto max-w-[680px]">` +
     `<h1 id="title" class="font-serif text-4xl font-semibold leading-tight"></h1>` +
     `<p id="subtitle" class="mt-3 text-xl text-muted"></p>` +
@@ -48,7 +61,7 @@ function shell(styles: string): string {
   );
 }
 
-export function Preview({ title, subtitle, body }: { title: string; subtitle: string; body: string }) {
+export function Preview({ title, subtitle, body, themeCss }: { title: string; subtitle: string; body: string; themeCss: string | null }) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
@@ -69,14 +82,12 @@ export function Preview({ title, subtitle, body }: { title: string; subtitle: st
     return () => clearTimeout(timer);
   }, [body]);
 
-  // The frame's document is built once, with the site's CSS copied in.
+  // The frame's document is built once the theme is known, with the site's
+  // CSS and the theme from site.yml copied in.
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   useEffect(() => {
-    const styles = Array.from(document.querySelectorAll("link[rel=stylesheet], style"))
-      .map((node) => node.outerHTML)
-      .join("\n");
-    setSrcDoc(shell(styles));
-  }, []);
+    if (themeCss !== null) setSrcDoc(shell(pageStyles(), themeCss));
+  }, [themeCss]);
 
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);

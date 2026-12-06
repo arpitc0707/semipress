@@ -9,6 +9,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 rmSync(path.dirname(CONTENT_DIR), { recursive: true, force: true });
 mkdirSync(path.dirname(CONTENT_DIR), { recursive: true });
 cpSync(path.join(here, "fixtures", "content"), CONTENT_DIR, { recursive: true });
+// A real font for the theme tests, shared with the CLI's tests (OFL-licensed).
+mkdirSync(path.join(CONTENT_DIR, "assets", "fonts"), { recursive: true });
+cpSync(
+  path.join(here, "..", "..", "cli", "test", "fixtures", "fonts", "inter-variable.woff2"),
+  path.join(CONTENT_DIR, "assets", "fonts", "inter.woff2"),
+);
 chmodSync(path.join(here, "..", "test", "fixtures", "fake-claude.mjs"), 0o755);
 
 const git = (...args) => execFileSync("git", args, { cwd: CONTENT_DIR, stdio: "ignore" });
