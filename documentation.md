@@ -269,7 +269,11 @@ on your machine (`127.0.0.1`), and only that link can use it. Add
 link without opening the browser. Stop it with Ctrl+C.
 
 - **Posts:** every post with its status and series. **New post** creates
-  `posts/<slug>/post.md` as a draft.
+  `posts/<slug>/post.md` as a draft. **Delete** (in the editor) removes a
+  draft's folder and commits the deletion to your content repo, so you can
+  restore it from Git history (a draft never committed is gone for good).
+  Publishing never removes a post from the site, so the Studio won't delete a
+  published or scheduled post: set it to draft and publish first, then delete.
 - **Editor:** **Details** is a form for the frontmatter, built from
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
   styles and shows diagrams as they'll be published. Drag the divider between

@@ -125,3 +125,31 @@ test("publishes after a dry run and commits the published files", async ({ page 
   const subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
   expect(subject).toMatch(/^Publish: /);
 });
+
+test("deletes a draft and commits the deletion", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/posts/second-post");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete post" });
+  await expect(dialog).toContainText("posts/second-post/");
+  await dialog.getByRole("button", { name: "Delete post" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Second post" })).toHaveCount(0);
+  await expect(fs.access(path.join(CONTENT_DIR, "posts", "second-post"))).rejects.toThrow();
+  const subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
+  expect(subject).toBe("Delete post: second-post");
+});
+
+test("won't delete a published post", async ({ page }) => {
+  const dir = path.join(CONTENT_DIR, "posts", "live-one");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, "post.md"), "---\ntitle: Live one\nslug: live-one\nstatus: published\n---\n\nLive.\n");
+  await signIn(page);
+  await page.goto("/posts/live-one");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete post" });
+  await expect(dialog).toContainText("Publishing never removes posts from the site");
+  await expect(dialog.getByRole("button", { name: "Delete post" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(fs.access(path.join(dir, "post.md"))).resolves.toBeUndefined();
+});

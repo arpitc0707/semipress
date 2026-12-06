@@ -13,6 +13,7 @@ import { DetailsForm } from "./DetailsForm";
 import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
 import { SplitPane } from "./SplitPane";
+import { DeletePostButton } from "./DeletePostButton";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
 
@@ -152,10 +153,17 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
         </Link>
         <span className="truncate font-medium">{String(data.title ?? folder)}</span>
         {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
+        <DeletePostButton
+          folder={folder}
+          title={String(data.title ?? folder)}
+          hash={loaded.hash}
+          savedStatus={String(loaded.data.status ?? "draft")}
+          dirty={dirty}
+        />
         <button
           onClick={() => save()}
           disabled={!dirty || saving}
-          className="ml-auto rounded bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40"
+          className="rounded bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40"
         >
           {saving ? "Saving…" : "Save"}
         </button>

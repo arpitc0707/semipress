@@ -65,7 +65,8 @@ async function commitItems(contentDir: string, items: PublishItem[]): Promise<Co
 // On globalThis so Next dev's duplicated modules still share one lock.
 const lock = globalThis as unknown as { __semipressPublishBusy?: boolean };
 
-async function withLock<T>(fn: () => Promise<T>): Promise<T> {
+// Also used by Delete, so a post can't vanish mid-publish.
+export async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   if (lock.__semipressPublishBusy) throw new StudioError("A publish is already running", 409);
   lock.__semipressPublishBusy = true;
   try {

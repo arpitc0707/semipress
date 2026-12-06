@@ -139,6 +139,11 @@ is built, per `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
   nav, bio, footer, subscribe URL, images), built from `semi schema` like the
   post form. Keep comments and key order when saving, as for frontmatter.
   Overlaps with the design-system item above.
+- **Remove a post from the site.** Sync never deletes rows, so a post whose
+  file is gone stays in the database, and the Studio only deletes drafts.
+  Decide how a removed post should behave (hidden, or deleted along with its
+  comments and reactions) and add it to `semi publish`, then let the Studio
+  delete published posts.
 - **Exact line-level frontmatter edits.** Saving a changed field re-serializes
   the whole frontmatter block, which keeps values, comments and key order but
   can tidy formatting the author didn't touch (spacing before a trailing
