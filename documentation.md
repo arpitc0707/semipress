@@ -278,7 +278,8 @@ link without opening the browser. Stop it with Ctrl+C.
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
   styles and shows diagrams as they'll be published. Drag the divider between
   the editor and the preview to resize them (double-click it to reset); the
-  Studio remembers the width. **Save** keeps every
+  Studio remembers the width. The top bar shows a live word count of the
+  body (link text counts, URLs, images, directives and HTML tags don't). **Save** keeps every
   value, comment and the key order in the frontmatter, and writes the body
   exactly as typed; the frontmatter's formatting (spacing, indentation, long
   folded text) may be tidied when you change a field. If the file changes elsewhere (another editor, Claude

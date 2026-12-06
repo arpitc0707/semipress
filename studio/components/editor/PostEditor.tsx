@@ -14,6 +14,7 @@ import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
 import { SplitPane } from "./SplitPane";
 import { DeletePostButton } from "./DeletePostButton";
+import { countWords } from "@/lib/word-count";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
 
@@ -53,6 +54,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
   }, [load]);
 
   const changes = useMemo(() => (loaded ? diffFrontmatter(loaded.data, data) : {}), [loaded, data]);
+  const words = useMemo(() => countWords(body), [body]);
   const dirty = !!loaded && (Object.keys(changes).length > 0 || body !== loaded.body);
 
   const reload = useCallback(() => {
@@ -153,6 +155,9 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
         </Link>
         <span className="truncate font-medium">{String(data.title ?? folder)}</span>
         {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
+        <span className="shrink-0 text-sm text-muted" aria-live="polite">
+          {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}
+        </span>
         <DeletePostButton
           folder={folder}
           title={String(data.title ?? folder)}

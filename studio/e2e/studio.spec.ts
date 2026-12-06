@@ -39,6 +39,17 @@ test("creates a post", async ({ page }) => {
   expect(raw).toContain("status: draft");
 });
 
+test("shows a live word count", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/posts/second-post");
+  await expect(page.getByText("0 words")).toBeVisible();
+  await page.getByRole("tab", { name: "Write" }).click();
+  await page.getByLabel("Post body (Markdown)").fill("One [linked](https://example.com) word.");
+  await expect(page.getByText("3 words")).toBeVisible();
+  await page.getByLabel("Post body (Markdown)").fill("");
+  await expect(page.getByText("0 words")).toBeVisible();
+});
+
 test("edits, previews and saves without touching other lines", async ({ page }) => {
   await signIn(page);
   await page.goto("/posts/hello-world");
