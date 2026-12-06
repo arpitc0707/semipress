@@ -305,7 +305,8 @@ link without opening the browser. Stop it with Ctrl+C.
   `assets/`, and a live sample of your unsaved choices. It warns when text on
   the background is hard to read (contrast below 4.5:1) and when no bold file
   is chosen. **Save** rewrites only the `theme:` block of `site.yml`. The post
-  preview uses the saved theme.
+  preview uses the saved theme. Saving doesn't change the live site; see
+  *Making a theme change live* below.
 
 The Studio doesn't edit pages, series or the rest of `site.yml` yet. Edit them in a text editor
 or with Claude Code; Publish still publishes them. Design and plan:
@@ -385,6 +386,22 @@ theme:
   font, then system fonts, so a font that fails to load falls back cleanly.
 - The theme also sets new diagrams' text colour, accent and font (see the
   diagram *Style guide*). Existing diagrams keep the colours in their files.
+
+#### Making a theme change live
+
+1. **Save** (in the Studio's Site tab) or edit `site.yml` by hand. This only
+   changes the file on your machine.
+2. **Publish** (in the Studio, or `semi publish`). This uploads any new font
+   files and stores the theme in the database. If the Studio has unsaved theme
+   edits, Publish offers to save them first.
+3. **Commit and push** the content repo (the Studio commits on Publish; Push
+   sends it), so GitHub matches what's live.
+4. **Wait up to 5 minutes.** The site refreshes each page from the database
+   every 5 minutes, so the new fonts and colours appear on the next refresh.
+
+The deployed site must be running a version of `web/` that includes the theme
+(and the database needs migration `0007`). If your host deploys automatically
+when `main` changes, it already does; otherwise deploy first.
 
 ### Publishing notes
 
