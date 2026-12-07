@@ -26,7 +26,21 @@ function Banner({ children }: { children: ReactNode }) {
   );
 }
 
-export function PostEditor({ folder, fields, seriesOptions }: { folder: string; fields: FrontmatterField[]; seriesOptions: SeriesOption[] }) {
+// Edits a post (posts/<folder>/post.md) or a page (pages/<folder>.md). Pages
+// use the same editor without Delete, Suggest metadata or a subtitle.
+export function PostEditor({
+  folder,
+  fields,
+  seriesOptions,
+  kind = "post",
+}: {
+  folder: string;
+  fields: FrontmatterField[];
+  seriesOptions: SeriesOption[];
+  kind?: "post" | "page";
+}) {
+  const isPost = kind === "post";
+  const apiBase = isPost ? "/api/posts" : "/api/pages";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [data, setData] = useState<Record<string, unknown>>({});
   const [body, setBody] = useState("");
@@ -48,8 +62,15 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       .catch(() => setThemeCss(""));
   }, []);
 
-  const load = useCallback(async () => {
-    const r = await api<Loaded>(`/api/posts/${folder}`);
+  const loadSeq = useRef(0);
+  // `fresh` loads always replace the editor (Reload, after a save). Otherwise
+  // a load of the same unchanged file is ignored, so a duplicate request
+  // (React runs mount effects twice in development) can't wipe your typing.
+  const load = useCallback(async (fresh = true) => {
+    const mine = ++loadSeq.current;
+    const r = await api<Loaded>(`${apiBase}/${folder}`);
+    if (mine !== loadSeq.current) return;
+    if (!fresh && baselineHash.current === r.hash) return;
     baselineHash.current = r.hash;
     setLoaded(r);
     setData(r.data);
@@ -57,10 +78,10 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
     setConflict(false);
     setExternalChange(false);
     setError(null);
-  }, [folder]);
+  }, [apiBase, folder]);
 
   useEffect(() => {
-    load().catch((err) => setError(err.message));
+    load(false).catch((err) => setError(err.message));
   }, [load]);
 
   const changes = useMemo(() => (loaded ? diffFrontmatter(loaded.data, data) : {}), [loaded, data]);
@@ -87,7 +108,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       setSaving(true);
       setError(null);
       try {
-        await api<{ hash: string }>(`/api/posts/${folder}`, {
+        await api<{ hash: string }>(`${apiBase}/${folder}`, {
           method: "PUT",
           body: JSON.stringify({ baseRaw: loaded.raw, changes, body, force }),
         });
@@ -102,7 +123,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
         setSaving(false);
       }
     },
-    [loaded, folder, changes, body, load, suggestions],
+    [loaded, apiBase, folder, changes, body, load, suggestions],
   );
 
   // Warn early when another editor (or Claude Code) changes the file.
@@ -111,7 +132,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
     const timer = setInterval(async () => {
       try {
         const startedWith = loaded.hash;
-        const { hash } = await api<{ hash: string }>(`/api/posts/${folder}?hashOnly=1`);
+        const { hash } = await api<{ hash: string }>(`${apiBase}/${folder}?hashOnly=1`);
         // Ignore a response that began before the baseline changed (e.g. a save).
         if (baselineHash.current !== startedWith) return;
         if (hash !== startedWith) setExternalChange(true);
@@ -120,7 +141,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       }
     }, 5000);
     return () => clearInterval(timer);
-  }, [loaded, folder]);
+  }, [loaded, apiBase, folder]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -148,33 +169,35 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
         <PublishButton
           beforePublish={
             dirty
-              ? async () => window.confirm("This post has unsaved changes. Save them and continue to publish?") && (await save())
+              ? async () => window.confirm(`This ${kind} has unsaved changes. Save them and continue to publish?`) && (await save())
               : undefined
           }
         />
       </Header>
       <div className="flex items-center gap-3 border-b px-6 py-2">
         <Link
-          href="/"
+          href={isPost ? "/" : "/pages"}
           onClick={(e) => {
             if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) e.preventDefault();
           }}
           className="text-sm text-muted"
         >
-          ← Posts
+          {isPost ? "← Posts" : "← Pages"}
         </Link>
         <span className="truncate font-medium">{String(data.title ?? folder)}</span>
         {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
         <span className="shrink-0 text-sm text-muted" aria-live="polite">
           {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}
         </span>
-        <DeletePostButton
-          folder={folder}
-          title={String(data.title ?? folder)}
-          hash={loaded.hash}
-          savedStatus={String(loaded.data.status ?? "draft")}
-          dirty={dirty}
-        />
+        {isPost && (
+          <DeletePostButton
+            folder={folder}
+            title={String(data.title ?? folder)}
+            hash={loaded.hash}
+            savedStatus={String(loaded.data.status ?? "draft")}
+            dirty={dirty}
+          />
+        )}
         <button
           onClick={() => save()}
           disabled={!dirty || saving}
@@ -207,7 +230,15 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
       )}
       {slug && slug !== folder && (
         <Banner>
-          The slug &quot;{slug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{slug}; the folder isn&apos;t renamed.
+          {isPost ? (
+            <>
+              The slug &quot;{slug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{slug}; the folder isn&apos;t renamed.
+            </>
+          ) : (
+            <>
+              The slug &quot;{slug}&quot; doesn&apos;t match the file name &quot;{folder}.md&quot;. The page publishes at /{slug}; the file isn&apos;t renamed.
+            </>
+          )}
         </Banner>
       )}
       {error && (
@@ -239,12 +270,12 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
                 data={data}
                 onChange={editField}
                 seriesOptions={seriesOptions}
-                top={suggestions.panel}
-                renderAfterField={suggestions.renderAfterField}
+                top={isPost ? suggestions.panel : undefined}
+                renderAfterField={isPost ? suggestions.renderAfterField : undefined}
               />
             ) : (
               <textarea
-                aria-label="Post body (Markdown)"
+                aria-label={isPost ? "Post body (Markdown)" : "Page body (Markdown)"}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 className="h-full min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
@@ -254,7 +285,7 @@ export function PostEditor({ folder, fields, seriesOptions }: { folder: string; 
           </div>
         </>
         }
-        right={<Preview title={String(data.title ?? "")} subtitle={typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
+        right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
       />
     </div>
   );

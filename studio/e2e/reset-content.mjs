@@ -1,5 +1,5 @@
 // Copies the fixture content to a fresh Git repository before the server starts.
-import { chmodSync, cpSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,11 @@ mkdirSync(path.join(CONTENT_DIR, "assets", "fonts"), { recursive: true });
 cpSync(
   path.join(here, "..", "..", "cli", "test", "fixtures", "fonts", "inter-variable.woff2"),
   path.join(CONTENT_DIR, "assets", "fonts", "inter.woff2"),
+);
+// A 1×1 PNG for the logo picker test.
+writeFileSync(
+  path.join(CONTENT_DIR, "assets", "logo.png"),
+  Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
 );
 chmodSync(path.join(here, "..", "test", "fixtures", "fake-claude.mjs"), 0o755);
 

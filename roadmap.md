@@ -102,11 +102,10 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
   newsletter blurb if wanted.
 - **Navbar right-hand slot.** Reserved but empty (desktop only) — becomes
   the auth/user-settings area in Phase 5.
-- **Hidden-for-now copy.** The hero subheadline and post-list subtitles are
-  still authored and synced to the DB but the web app no longer fetches or
-  renders them. Re-enable by selecting the column again and rendering it. If
-  they stay unused, consider dropping `hero_subheadline` from the sync
-  validation and schema.
+- **Hidden-for-now copy.** The hero subheadline (now optional) and post-list
+  subtitles are still authored and synced to the DB but the web app no longer
+  fetches or renders them. Re-enable by selecting the column again and
+  rendering it, or drop `hero.subheadline` if it stays unused.
 - **Series nav link is hidden for now** (removed from `site.yml`'s nav and
   footer; the route still works). When re-added, note the nav active state is
   exact-match only and the link points at one specific series, so it won't
@@ -125,19 +124,13 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 
 ## Studio (Phase 4)
 
-Slice 1 (post list, post editor, Suggest metadata, publish, commit and push)
-is built, per `docs/specs/2026-12-05-studio-slice-1-design.md`. Left out of it:
+Built: slice 1 (post list, post editor, Suggest metadata, publish, commit and
+push), the theme, and slice 2 (pages, series, site settings); see
+`docs/specs/`. Still to do:
 
-- **Edit pages.** `pages/*.md` (About, Privacy, Terms) are a smaller version
-  of a post: `slug`, `title`, `description`, `comments` and a Markdown body.
-  The slice 1 editor works with the page schema; add a Pages tab to the list.
-  Cheap, so a good first follow-up.
-- **Edit series.** A form-only editor for `series/*.yml` (`slug`, `title`,
-  `blurb`), plus creating a series from the post editor's series dropdown.
-- **Edit `site.yml`.** A form-only editor for the site settings (title, hero,
-  nav, bio, footer, subscribe URL, images), built from `semi schema` like the
-  post form. Keep comments and key order when saving, as for frontmatter.
-  Overlaps with the design-system item above.
+- **Create a series from the post editor, and delete pages or series in the
+  Studio.** Left out of slice 2: deleting needs the same "remove from the
+  site" decision as posts (below).
 - **Remove a post from the site.** Sync never deletes rows, so a post whose
   file is gone stays in the database, and the Studio only deletes drafts.
   Decide how a removed post should behave (hidden, or deleted along with its

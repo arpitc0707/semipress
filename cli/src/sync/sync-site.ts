@@ -32,9 +32,9 @@ const SITE_ASSETS_BUCKET = "site-assets";
 
 type SiteYml = {
   site_title: string;
-  hero: { headline: string; subheadline: string };
-  nav: NavItem[];
-  bio: string;
+  hero: { headline: string; subheadline?: string };
+  nav?: NavItem[];
+  bio?: string;
   footer?: { copyright?: string; links?: NavItem[] };
   description?: string;
   author?: string;
@@ -58,9 +58,11 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
   if (!data || typeof data !== "object") throw invalid("site.yml (expected a YAML mapping)");
   if (typeof data.site_title !== "string" || !data.site_title) throw invalid('"site_title" (required string)');
   if (typeof data.hero?.headline !== "string") throw invalid('"hero.headline" (required string)');
-  if (typeof data.hero?.subheadline !== "string") throw invalid('"hero.subheadline" (required string)');
-  if (typeof data.bio !== "string") throw invalid('"bio" (required string)');
-  if (!isNavItems(data.nav)) throw invalid('"nav" (required list of { label, href })');
+  if (data.hero.subheadline !== undefined && data.hero.subheadline !== null && typeof data.hero.subheadline !== "string") {
+    throw invalid('"hero.subheadline" (string)');
+  }
+  if (data.bio !== undefined && data.bio !== null && typeof data.bio !== "string") throw invalid('"bio" (string)');
+  if (data.nav !== undefined && data.nav !== null && !isNavItems(data.nav)) throw invalid('"nav" (list of { label, href })');
   if (data.footer !== undefined) {
     const { footer } = data;
     if (!footer || typeof footer !== "object" || Array.isArray(footer)) {
@@ -164,7 +166,11 @@ export async function syncSite(
     return { action: "would-sync", slug: "site" };
   }
 
-  const tree = parseBody(data.bio);
+  // hero.subheadline, nav and bio are optional; their columns store an empty value.
+  const bio = data.bio ?? "";
+  const subheadline = data.hero.subheadline ?? "";
+  const nav = data.nav ?? [];
+  const tree = parseBody(bio);
   const bioHtml = renderHtml(tree, new Map());
 
   // Uploaded under a content-hashed name so a changed image gets a new URL
@@ -207,7 +213,7 @@ export async function syncSite(
       theme_css, content_hash
     )
     values (
-      1, ${data.site_title}, ${data.hero.headline}, ${data.hero.subheadline}, ${sql.json(data.nav)}, ${sql.json(data.footer ?? {})}, ${data.bio}, ${bioHtml},
+      1, ${data.site_title}, ${data.hero.headline}, ${subheadline}, ${sql.json(nav)}, ${sql.json(data.footer ?? {})}, ${bio}, ${bioHtml},
       ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.empty_state ?? null},
       ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon},
       ${css || null}, ${contentHash}

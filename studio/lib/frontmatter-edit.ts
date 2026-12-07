@@ -1,7 +1,7 @@
 // Edits frontmatter line by line: only the lines of fields that changed are
 // rewritten, so every other line keeps its exact bytes (comments, spacing,
 // hand-wrapped text). With no changes, the original bytes are reused exactly.
-import { Document, isCollection, isMap, isNode, isScalar, parseDocument, type Scalar, type YAMLMap } from "yaml";
+import { Document, isCollection, isMap, isNode, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
 import { isEmptyValue, type FrontmatterChanges } from "./diff";
 
 const FM_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -33,13 +33,31 @@ function rebuildAll(fmText: string, changes: FrontmatterChanges, options: String
   return doc.toString(options).replace(/\n$/, "");
 }
 
-// One "key: value" entry, styled like the field it replaces: a [flow] list
-// stays flow, a quoted string keeps its quotes.
+// Copies the original's style onto the new node, all the way down: a [flow]
+// list stays flow, a quoted string keeps its quotes, and inside a rewritten
+// block (say `hero:`) the values you didn't touch keep theirs.
+function copyStyle(original: unknown, node: unknown): void {
+  if (isScalar(original) && isScalar(node)) {
+    if (typeof node.value === "string" && original.type) node.type = original.type;
+    return;
+  }
+  if (!isCollection(original) || !isCollection(node)) return;
+  if (original.flow) node.flow = true;
+  if (isMap(original) && isMap(node)) {
+    for (const pair of node.items) {
+      const key = isScalar(pair.key) ? pair.key.value : pair.key;
+      const match = original.items.find((p) => (isScalar(p.key) ? p.key.value : p.key) === key);
+      if (match) copyStyle(match.value, pair.value);
+    }
+  } else if (isSeq(original) && isSeq(node)) {
+    node.items.forEach((item, i) => copyStyle(original.items[i], item));
+  }
+}
+
+// One "key: value" entry, styled like the field it replaces.
 function serializePair(key: string, value: unknown, original: unknown, options: StringifyOptions): string {
   const doc = new Document({ [key]: value });
-  const node = (doc.contents as YAMLMap).items[0].value;
-  if (isCollection(original) && isCollection(node) && original.flow) node.flow = true;
-  if (isScalar(original) && isScalar(node) && typeof node.value === "string" && original.type) node.type = original.type;
+  copyStyle(original, (doc.contents as YAMLMap).items[0].value);
   return doc.toString(options).replace(/\n$/, "");
 }
 
@@ -53,6 +71,7 @@ function spliceChanges(fmText: string, changes: FrontmatterChanges, options: Str
 
   const edits: { start: number; end: number; text: string }[] = [];
   const additions: string[] = [];
+  let removedLast = false;
   for (const [key, value] of Object.entries(changes)) {
     const pairs = map.items.filter((p) => isScalar(p.key) && p.key.value === key);
     if (pairs.length > 1) return null;
@@ -72,9 +91,13 @@ function spliceChanges(fmText: string, changes: FrontmatterChanges, options: Str
     const lineEnd = fmText.indexOf("\n", last);
     const end = lineEnd === -1 ? fmText.length : lineEnd;
     if (isEmptyValue(value)) {
-      // Remove the entry's lines with their newline; on the last line, the newline before it.
-      if (lineEnd === -1) edits.push({ start: Math.max(0, start - 1), end, text: "" });
-      else edits.push({ start, end: end + 1, text: "" });
+      // Remove the entry's lines with their newline. The last entry has no
+      // newline after it; the one before it is trimmed once all edits are done,
+      // so removing several entries at the end can't overlap.
+      if (lineEnd === -1) {
+        edits.push({ start, end, text: "" });
+        removedLast = true;
+      } else edits.push({ start, end: end + 1, text: "" });
       continue;
     }
     let text = serializePair(key, value, valueNode, options);
@@ -86,6 +109,7 @@ function spliceChanges(fmText: string, changes: FrontmatterChanges, options: Str
 
   let next = fmText;
   for (const e of edits.sort((a, b) => b.start - a.start)) next = next.slice(0, e.start) + e.text + next.slice(e.end);
+  if (removedLast) next = next.replace(/\n+$/, "");
   if (additions.length) next = next.replace(/\n*$/, "") + (next.trim() ? "\n" : "") + additions.join("\n");
   return next;
 }

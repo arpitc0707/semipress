@@ -1,6 +1,6 @@
 # Studio slice 2: pages, series and site settings
 
-Status: design approved, not built. Date: 2026-12-07.
+Status: built (branch `studio-slice-2`). Date: 2026-12-07.
 
 ## Goal
 

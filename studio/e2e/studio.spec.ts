@@ -226,3 +226,56 @@ test("edits the theme: live sample, contrast warning, save, and the post preview
     .poll(() => preview.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim()))
     .toBe("#aa0000");
 });
+
+test("creates a page with a footer link, writes it and previews it", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Pages", exact: true }).click();
+  await page.getByRole("button", { name: "New page" }).click();
+  const dialog = page.getByRole("dialog", { name: "New page" });
+  await dialog.getByLabel("Title").fill("Now");
+  await expect(dialog.getByLabel("Slug")).toHaveValue("now");
+  await expect(dialog.getByLabel("Footer")).toBeChecked();
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/pages\/now$/);
+  expect(await fs.readFile(path.join(CONTENT_DIR, "site.yml"), "utf8")).toMatch(/footer:\n  links:\n    - label: Now\n      href: \/now\n/);
+
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+  await page.getByLabel("Page body (Markdown)").fill("What I'm doing now.\n");
+  await expect(page.frameLocator('iframe[title="Preview"]').locator("body")).toContainText("What I'm doing now.");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+  expect(await fs.readFile(path.join(CONTENT_DIR, "pages", "now.md"), "utf8")).toBe("---\ntitle: Now\nslug: now\n---\nWhat I'm doing now.\n");
+});
+
+test("creates a series and edits its blurb", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Series", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Demo Series" })).toBeVisible();
+  await page.getByRole("button", { name: "New series" }).click();
+  const dialog = page.getByRole("dialog", { name: "New series" });
+  await dialog.getByLabel("Title").fill("Deep dives");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/series\/deep-dives$/);
+  await page.getByLabel("Blurb").fill("Long reads.");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+  expect(await fs.readFile(path.join(CONTENT_DIR, "series", "deep-dives.yml"), "utf8")).toBe("slug: deep-dives\ntitle: Deep dives\nblurb: Long reads.\n");
+});
+
+test("edits site settings: reorders nav links and picks a logo", async ({ page }) => {
+  const SITE = path.join(CONTENT_DIR, "site.yml");
+  await fs.writeFile(SITE, (await fs.readFile(SITE, "utf8")).replace("nav:\n", "nav:\n  - label: Now\n    href: /now\n"));
+  await signIn(page);
+  await page.goto("/site");
+  await expect(page.getByLabel("Nav link 1 label")).toHaveValue("Now");
+  await page.getByRole("button", { name: "Move nav link 1 down" }).click();
+  await expect(page.getByLabel("Nav link 1 label")).toHaveValue("About");
+  await page.getByLabel("Logo").selectOption("assets/logo.png");
+  await expect.poll(() => page.locator('img[src*="logo.png"]').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+  const saved = await fs.readFile(SITE, "utf8");
+  expect(saved).toContain("nav:\n  - label: About\n    href: /about\n  - label: Now\n    href: /now\n");
+  expect(saved).toContain("images:\n  logo: assets/logo.png\n");
+  expect(saved).toContain("site_title: Test Publication\n");
+});

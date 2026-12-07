@@ -6,15 +6,22 @@ import { renderHtml } from "../content/render-html.js";
 import { getSql } from "../db.js";
 import { assertNotReserved, assertValidSlug, sha256, type SyncAction } from "./shared.js";
 
+// The checks a page's frontmatter must pass to publish. Shared with the Studio,
+// which runs them before saving. Returns the slug.
+export function validatePage(data: Record<string, unknown>, filePath: string): string {
+  const slug = String(data.slug ?? "");
+  assertValidSlug(slug, filePath);
+  assertNotReserved(slug, "page", filePath);
+  return slug;
+}
+
 export async function syncPage(
   filePath: string,
   opts: { dryRun?: boolean } = {},
 ): Promise<{ action: SyncAction; slug: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
-  const slug = String(data.slug ?? "");
-  assertValidSlug(slug, filePath);
-  assertNotReserved(slug, "page", filePath);
+  const slug = validatePage(data, filePath);
 
   const contentHash = sha256(raw);
   const sql = getSql();

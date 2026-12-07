@@ -300,18 +300,33 @@ link without opening the browser. Stop it with Ctrl+C.
   files you've changed or staged stay out of that commit. **Push** sends
   those commits to your remote; the Studio never pulls or force-pushes.
   Publishing uses the same credentials as `semi publish` (`cli/.env`).
-- **Site → Theme:** the fonts and colours of the whole site (see *Theme* below).
-  Four colour pickers, a heading and a body font picked from font files in
-  `assets/`, and a live sample of your unsaved choices. It warns when text on
-  the background is hard to read (contrast below 4.5:1) and when no bold file
-  is chosen. **Save** rewrites only the `theme:` block of `site.yml`. The post
-  preview uses the saved theme. Saving doesn't change the live site; see
-  *Making a theme change live* below.
+- **Pages:** every page in `pages/` with its address. **New page** creates
+  `pages/<slug>.md` (refusing reserved slugs and ones another page uses) and
+  can add a link to it in the nav or the footer (Footer by default). A page
+  opens in the same editor as a post, without Delete, Suggest metadata or a
+  subtitle. The file name stays fixed if you change the slug.
+- **Series:** every series with how many posts use it. **New series** creates
+  `series/<slug>.yml`. A series has a title and a blurb; its slug can't change
+  in the Studio, because posts point at it.
+- **Site:** every `site.yml` setting in sections (General, Homepage,
+  Navigation, Footer, About, Newsletter, Images, Theme), with one **Save**.
+  Nav and footer links are rows you can reorder; images are picked from the
+  files in `assets/`. The Theme section has four colour pickers, a heading and
+  a body font picked from font files in `assets/`, and a live sample of your
+  unsaved choices; it warns when text on the background is hard to read
+  (contrast below 4.5:1) and when no bold file is chosen (see *Theme* below).
+  The post preview uses the saved theme.
+- **Saving pages, series and `site.yml`** rewrites only the changed fields'
+  lines. A changed nested field (say the hero headline) rewrites its small
+  block, and the values in it you didn't touch keep their quoting. Before
+  writing, the Studio runs the same checks `semi publish` does and refuses a
+  file that publishing would reject. Saving never changes the live site;
+  Publish does (see *Making a theme change live* below for the steps).
 
-The Studio doesn't edit pages, series or the rest of `site.yml` yet. Edit them in a text editor
-or with Claude Code; Publish still publishes them. Design and plan:
-`docs/specs/2026-12-05-studio-slice-1-design.md` and
-`docs/specs/2026-12-05-studio-slice-1-plan.md`.
+Designs: `docs/specs/2026-12-05-studio-slice-1-design.md` (with its plan,
+`docs/specs/2026-12-05-studio-slice-1-plan.md`),
+`docs/specs/2026-12-06-theme-design.md` and
+`docs/specs/2026-12-07-studio-slice-2-design.md`.
 
 Tests: `npm test --workspace studio` (unit) and
 `npm run test:e2e --workspace studio` (Playwright, with a fake publisher and a
@@ -321,12 +336,13 @@ fake `claude`, never a real database).
 
 `site.yml` lives in the content repo, not in this codebase
 (`<content-folder>/site.yml`). It holds `site_title`,
-the homepage hero (`headline`, `subheadline`), `nav`, `bio`, and optional
-`footer` (`copyright`, `links`), `description`, `author`, `home_label`,
+the homepage hero `headline`, and optional `hero.subheadline`, `nav`
+(links after Home; the navbar itself always shows), `bio` (hidden on the
+homepage when empty), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
 `subscribe_url`, `empty_state`, `images` (`logo`, `icon`, `favicon`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
-`CLAUDE.md`'s Content folder section for the shape. Edit the file
-directly with any editor; the Studio edits only its `theme` so far.
+`CLAUDE.md`'s Content folder section for the shape. Edit it in the
+Studio's Site tab, or directly with any editor.
 
 **Run `semi publish` from the branch/worktree that actually has the
 `site.yml` sync wired up.** `walkContent`/`syncSite` in

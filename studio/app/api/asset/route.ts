@@ -1,17 +1,26 @@
 import { getContentDir } from "@/lib/config";
-import { readFontAsset } from "@/lib/site-file";
+import { readAsset } from "@/lib/site-file";
 import { toErrorResponse } from "@/lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Font files from assets/, so the theme sample and the preview use the real
-// fonts before anything is published.
+// Fonts and images from assets/, so the theme sample, the preview and the
+// image pickers show the real files before anything is published. The
+// sandbox policy stops scripts inside an SVG from running if it's opened
+// directly.
 export async function GET(request: Request) {
   try {
     const rel = new URL(request.url).searchParams.get("path") ?? "";
-    const { bytes, type } = await readFontAsset(getContentDir(), rel);
-    return new Response(new Uint8Array(bytes), { headers: { "content-type": type, "cache-control": "no-store" } });
+    const { bytes, type } = await readAsset(getContentDir(), rel);
+    return new Response(new Uint8Array(bytes), {
+      headers: {
+        "content-type": type,
+        "cache-control": "no-store",
+        "content-security-policy": "sandbox",
+        "x-content-type-options": "nosniff",
+      },
+    });
   } catch (err) {
     return toErrorResponse(err);
   }

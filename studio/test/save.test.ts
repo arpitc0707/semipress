@@ -182,3 +182,16 @@ test("savePost refuses when the file changed on disk, unless forced", async () =
   assert.match(saved, /Mine\./);
   assert.doesNotMatch(saved, /Edited elsewhere/);
 });
+
+test("inside a rewritten block, untouched values keep their quoting", async () => {
+  const { editYaml } = await import("../lib/frontmatter-edit.ts");
+  const yml = "hero:\n  headline: \"Old\"\n  subheadline: 'Keep: quotes'\nnav:\n  - label: \"About\"\n    href: \"/about\"\n";
+  assert.equal(
+    editYaml(yml, { hero: { headline: "New", subheadline: "Keep: quotes" } }),
+    yml.replace('"Old"', '"New"'),
+  );
+  assert.equal(
+    editYaml(yml, { nav: [{ label: "About", href: "/about" }, { label: "Now", href: "/now" }] }),
+    yml + "  - label: Now\n    href: /now\n",
+  );
+});
