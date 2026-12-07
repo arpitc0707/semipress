@@ -1,0 +1,104 @@
+// cli/src/content/render-email.ts
+// The email version of a post, for pasting into a newsletter provider's
+// editor (Substack's, for example). Those editors keep only plain semantic
+// HTML, so directives are rewritten into ordinary Markdown nodes and raw HTML
+// is dropped: nothing but headings, paragraphs, lists, emphasis, links, code,
+// quotes, rules and images reaches the output.
+import { unified } from "unified";
+import remarkRehype from "remark-rehype";
+import rehypeStringify from "rehype-stringify";
+import type { Root, RootContent } from "mdast";
+import { parseBody } from "./parse-markdown.js";
+
+export type EmailDiagram = { src: string; alt: string; caption: string };
+
+export type EmailOptions = {
+  mode: "teaser" | "full";
+  body: string; // the post's Markdown body
+  summary: string; // teaser text (Markdown); may be empty
+  diagram: string | null; // teaser: the diagram src to show, or none
+  postUrl: string; // absolute URL of the post on the site
+  siteUrl: string; // absolute site URL, for relative links
+  siteTitle: string;
+  diagramUrl: (src: string) => string; // public PNG URL of a diagram
+};
+
+const attr = (node: any, name: string): string => String(node.attributes?.[name] ?? "");
+
+// The diagrams a post uses, in order, without duplicates.
+export function listDiagrams(body: string): EmailDiagram[] {
+  const out: EmailDiagram[] = [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes) {
+      if (node.type === "leafDirective" && node.name === "diagram") {
+        const src = attr(node, "src");
+        if (src && !out.some((d) => d.src === src)) out.push({ src, alt: attr(node, "alt"), caption: attr(node, "caption") });
+      }
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(parseBody(body).children);
+  return out;
+}
+
+function diagramNodes(d: EmailDiagram, url: string): RootContent[] {
+  const nodes: RootContent[] = [{ type: "paragraph", children: [{ type: "image", url, alt: d.alt }] }];
+  if (d.caption) nodes.push({ type: "paragraph", children: [{ type: "emphasis", children: [{ type: "text", value: d.caption }] }] });
+  return nodes;
+}
+
+const linkParagraph = (text: string, url: string): RootContent => ({
+  type: "paragraph",
+  children: [{ type: "link", url, children: [{ type: "text", value: text }] }],
+});
+
+// Rewrites a list of nodes for email: prompts become quotes, diagrams become
+// images with captions, other directives and raw HTML are dropped, and
+// relative URLs become absolute.
+function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
+  const out: any[] = [];
+  for (const node of nodes) {
+    if (node.type === "containerDirective" && node.name === "prompt") {
+      const title = attr(node, "title");
+      const children = toEmailNodes(node.children ?? [], opts);
+      out.push({
+        type: "blockquote",
+        children: title ? [{ type: "paragraph", children: [{ type: "strong", children: [{ type: "text", value: title }] }] }, ...children] : children,
+      });
+      continue;
+    }
+    if (node.type === "leafDirective" && node.name === "diagram") {
+      const d = { src: attr(node, "src"), alt: attr(node, "alt"), caption: attr(node, "caption") };
+      if (d.src) out.push(...diagramNodes(d, opts.diagramUrl(d.src)));
+      continue;
+    }
+    if (node.type === "containerDirective" || node.type === "leafDirective" || node.type === "textDirective") continue;
+    if (node.type === "html") continue;
+    const copy = { ...node };
+    if ((copy.type === "link" || copy.type === "image") && typeof copy.url === "string") copy.url = absolute(copy.url, opts.siteUrl);
+    if (copy.children) copy.children = toEmailNodes(copy.children, opts);
+    out.push(copy);
+  }
+  return out;
+}
+
+function absolute(url: string, siteUrl: string): string {
+  if (url.startsWith("/") && !url.startsWith("//")) return siteUrl.replace(/\/$/, "") + url;
+  return url;
+}
+
+export function renderEmailHtml(opts: EmailOptions): string {
+  let children: RootContent[];
+  if (opts.mode === "full") {
+    children = [...toEmailNodes(parseBody(opts.body).children, opts), linkParagraph(`Read this on ${opts.siteTitle || "the site"}`, opts.postUrl)];
+  } else {
+    children = toEmailNodes(parseBody(opts.summary).children, opts);
+    const diagram = opts.diagram ? listDiagrams(opts.body).find((d) => d.src === opts.diagram) : undefined;
+    if (diagram) children.push(...diagramNodes(diagram, opts.diagramUrl(diagram.src)));
+    children.push(linkParagraph("Read the full post →", opts.postUrl));
+  }
+  const tree: Root = { type: "root", children };
+  const hast = unified().use(remarkRehype).runSync(tree);
+  return unified().use(rehypeStringify).stringify(hast as any);
+}
+

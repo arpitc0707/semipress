@@ -1,0 +1,168 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/client";
+import { INPUT } from "@/lib/ui";
+import type { Newsletter, NewsletterMode } from "@/lib/newsletter";
+
+// Plain styling close to how a newsletter editor shows pasted content. The
+// copied HTML itself carries no styles.
+const FRAME_CSS =
+  "body{font:17px/1.6 Georgia,serif;color:#222;margin:0;padding:20px;max-width:640px}" +
+  "img{max-width:100%;height:auto}blockquote{border-left:3px solid #ccc;margin:1em 0;padding-left:1em;color:#444}" +
+  "pre{background:#f4f4f4;padding:12px;overflow:auto}code{font-size:.9em}a{color:#1a5fb4}";
+
+async function copyHtml(html: string, text: string) {
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    await navigator.clipboard.write([
+      new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) }),
+    ]);
+  } else {
+    await navigator.clipboard.writeText(text);
+  }
+}
+
+function CopyButton({ label, onCopy, disabled = false }: { label: string; onCopy: () => Promise<void>; disabled?: boolean }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={async () => {
+        try {
+          await onCopy();
+          setState("copied");
+        } catch {
+          setState("failed");
+        }
+        setTimeout(() => setState("idle"), 2000);
+      }}
+      className="shrink-0 rounded border border-neutral-300 px-3 py-1 text-sm disabled:opacity-40"
+    >
+      {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : label}
+    </button>
+  );
+}
+
+// Copies an email version of the saved post, to paste into a new post in the
+// newsletter provider's editor (Substack's, for example).
+export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; dirty: boolean; onClose: () => void }) {
+  const [mode, setMode] = useState<NewsletterMode>("teaser");
+  const [diagram, setDiagram] = useState<string | undefined>(undefined); // undefined: the default (first)
+  const [email, setEmail] = useState<Newsletter | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    let stale = false;
+    const query = new URLSearchParams({ mode });
+    if (diagram !== undefined) query.set("diagram", diagram || "none");
+    api<Newsletter>(`/api/posts/${folder}/newsletter?${query}`)
+      .then((r) => {
+        if (stale) return;
+        setEmail(r);
+        setError(null);
+      })
+      .catch((err) => !stale && setError(err.message));
+    return () => {
+      stale = true;
+    };
+  }, [folder, mode, diagram]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const plainText = () => frame.current?.contentDocument?.body?.innerText ?? "";
+  const warnings = [...(dirty ? ["You have unsaved edits; this copies the saved version. Save first to include them."] : []), ...(email?.warnings ?? [])];
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/30" role="dialog" aria-label="Copy for newsletter">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg bg-paper shadow-xl">
+        <div className="flex items-center justify-between border-b px-6 py-4">
+          <h2 className="font-serif text-xl font-semibold">Copy for newsletter</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="px-2 text-muted">
+            ✕
+          </button>
+        </div>
+        <div className="space-y-4 overflow-y-auto px-6 py-4">
+          <p className="text-sm text-muted">
+            Paste into a new post in your newsletter&apos;s editor (for example Substack&apos;s): the title and subtitle into their own boxes, the
+            body below them.
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <div role="radiogroup" aria-label="Version" className="flex rounded border border-neutral-300 text-sm">
+              {(["teaser", "full"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => setMode(m)}
+                  className={`px-3 py-1 ${mode === m ? "bg-ink text-white" : ""}`}
+                >
+                  {m === "teaser" ? "Teaser" : "Full post"}
+                </button>
+              ))}
+            </div>
+            {mode === "teaser" && email && (
+              <label className="flex items-center gap-2 text-sm">
+                Diagram
+                <select value={email.diagram ?? ""} onChange={(e) => setDiagram(e.target.value)} className={`${INPUT} w-auto`}>
+                  <option value="">None</option>
+                  {email.diagrams.map((d) => (
+                    <option key={d.src} value={d.src}>
+                      {d.caption || d.alt || d.src}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          {warnings.length > 0 && (
+            <ul role="status" className="space-y-1 rounded bg-amber-50 px-4 py-2 text-sm text-amber-900">
+              {warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+          {email && (
+            <>
+              <div className="space-y-2">
+                {[
+                  { label: "Title", value: email.title },
+                  { label: "Subtitle", value: email.subtitle },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex items-center gap-3">
+                    <span className="w-16 shrink-0 text-sm text-muted">{label}</span>
+                    <span className="flex-1 truncate text-sm">{value || <em className="text-muted">none</em>}</span>
+                    {value && <CopyButton label={`Copy ${label.toLowerCase()}`} onCopy={() => navigator.clipboard.writeText(value)} />}
+                  </div>
+                ))}
+              </div>
+              <iframe
+                ref={frame}
+                title="Email preview"
+                sandbox="allow-same-origin"
+                srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${email.html}</body></html>`}
+                className="h-[45vh] w-full rounded border border-neutral-200 bg-white"
+              />
+            </>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t px-6 py-4">
+          {email && (
+            <CopyButton label="Copy body" disabled={!email.siteUrl} onCopy={() => copyHtml(email.html, plainText())} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

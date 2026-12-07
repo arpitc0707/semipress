@@ -294,6 +294,18 @@ link without opening the browser. Stop it with Ctrl+C.
   stays exactly as you wrote it and Git diffs show just your edit. The body is
   written exactly as typed. If the file changes elsewhere (another editor, Claude
   Code), the Studio warns you and won't overwrite it without asking.
+- **Copy for newsletter** (post editor): copies an email version of the saved
+  post to paste into a new post in your newsletter's editor (for example
+  Substack's). **Teaser** (default) is the Summary, a diagram you pick (the
+  first by default) and a "Read the full post →" link; **Full post** is the
+  whole body, ending with "Read this on <site title>". Title and subtitle have
+  their own Copy buttons, for the editor's separate boxes. The body is plain
+  semantic HTML: prompts become quotes with a bold title, diagrams become their
+  published PNG with the caption in italics, links to your own pages become
+  full addresses, and site-only blocks and raw HTML are left out. The dialog
+  warns when the post isn't published, a diagram's image isn't online yet,
+  there are unsaved edits, or there's no Summary; it needs **Site address**
+  (`site_url`) set on the Site tab before it can copy.
 - **Suggest metadata:** drafts the search description, summary, questions it
   answers, FAQ and topics with Claude Code on your machine, using your own
   Claude plan. Needs Claude Code installed and signed in. Each click is a
@@ -333,7 +345,8 @@ link without opening the browser. Stop it with Ctrl+C.
 Designs: `docs/specs/2026-12-05-studio-slice-1-design.md` (with its plan,
 `docs/specs/2026-12-05-studio-slice-1-plan.md`),
 `docs/specs/2026-12-06-theme-design.md` and
-`docs/specs/2026-12-07-studio-slice-2-design.md`.
+`docs/specs/2026-12-07-studio-slice-2-design.md` and
+`docs/specs/2026-12-07-copy-for-newsletter-design.md`.
 
 Tests: `npm test --workspace studio` (unit) and
 `npm run test:e2e --workspace studio` (Playwright, with a fake publisher and a
@@ -347,7 +360,8 @@ the homepage hero `headline`, and optional `hero.subheadline` (the
 publication description, under the headline), `nav` (links after Home; the
 navbar itself always shows), `creator_bio` (Markdown, under the description;
 `bio` is its old name), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
-`subscribe_url`, `empty_state`, `images` (`logo`, `icon`, `favicon`,
+`subscribe_url`, `site_url` (your site's public address, used for links in
+newsletter copies; not synced yet), `empty_state`, `images` (`logo`, `icon`, `favicon`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
 `CLAUDE.md`'s Content folder section for the shape. Edit it in the
 Studio's Site tab, or directly with any editor.

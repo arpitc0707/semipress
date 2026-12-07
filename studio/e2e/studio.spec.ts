@@ -296,3 +296,42 @@ test("edits site settings: reorders nav links and picks a logo", async ({ page }
   expect(saved).toContain("creator_bio: Written by [Test](https://example.com).\n");
   expect(saved).not.toMatch(/^bio:/m);
 });
+
+test("copies a post for the newsletter, as a teaser or the full post", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+
+  // Without a site address the body can't be copied.
+  await page.goto("/posts/hello-world");
+  await page.getByRole("button", { name: "Copy for newsletter" }).click();
+  let dialog = page.getByRole("dialog", { name: "Copy for newsletter" });
+  await expect(dialog).toContainText("Add your site's address");
+  await expect(dialog.getByRole("button", { name: "Copy body" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.goto("/site");
+  await page.getByLabel("Site address").fill("https://fixture.example");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+
+  await page.goto("/posts/hello-world");
+  await page.getByRole("button", { name: "Copy for newsletter" }).click();
+  dialog = page.getByRole("dialog", { name: "Copy for newsletter" });
+  const preview = page.frameLocator('iframe[title="Email preview"]');
+  await expect(preview.getByRole("link", { name: "Read the full post →" })).toHaveAttribute("href", "https://fixture.example/p/hello-world");
+  await expect(dialog).toContainText("aren't online yet");
+
+  await dialog.getByRole("radio", { name: "Full post" }).click();
+  await expect(preview.getByRole("link", { name: "Read this on Test Publication" })).toBeVisible();
+  await expect(preview.locator("img")).toHaveAttribute("src", "http://127.0.0.1:9/storage/v1/object/public/diagrams/demo/box.svg.png");
+
+  await dialog.getByRole("button", { name: "Copy body" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  const clipboard = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return { html: await (await item.getType("text/html")).text(), text: await (await item.getType("text/plain")).text() };
+  });
+  expect(clipboard.html).toContain('<a href="https://fixture.example/p/hello-world">Read this on Test Publication</a>');
+  expect(clipboard.html).not.toMatch(/class=|<figure|<div/);
+  expect(clipboard.text).toContain("Read this on Test Publication");
+});

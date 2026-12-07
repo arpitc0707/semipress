@@ -14,6 +14,7 @@ import { useSuggestions } from "./suggestions";
 import { Preview } from "./Preview";
 import { SplitPane } from "./SplitPane";
 import { DeletePostButton } from "./DeletePostButton";
+import { NewsletterDialog } from "./NewsletterDialog";
 import { countWords } from "@/lib/word-count";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
@@ -49,6 +50,7 @@ export function PostEditor({
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [externalChange, setExternalChange] = useState(false);
+  const [newsletterOpen, setNewsletterOpen] = useState(false);
 
   const baselineHash = useRef<string | null>(null);
 
@@ -190,6 +192,11 @@ export function PostEditor({
           {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}
         </span>
         {isPost && (
+          <button type="button" onClick={() => setNewsletterOpen(true)} className="shrink-0 text-sm text-muted hover:text-ink">
+            Copy for newsletter
+          </button>
+        )}
+        {isPost && (
           <DeletePostButton
             folder={folder}
             title={String(data.title ?? folder)}
@@ -287,6 +294,7 @@ export function PostEditor({
         }
         right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
       />
+      {newsletterOpen && <NewsletterDialog folder={folder} dirty={dirty} onClose={() => setNewsletterOpen(false)} />}
     </div>
   );
 }

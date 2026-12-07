@@ -18,6 +18,9 @@ export default defineConfig({
       STUDIO_TOKEN: TOKEN,
       STUDIO_FAKE_PUBLISH: "1", // never publish to a real database from tests
       STUDIO_CLAUDE_BIN: path.resolve("test/fixtures/fake-claude.mjs"),
+      // Diagram image URLs point here; nothing listens, so diagrams read as not
+      // online yet. Never a real Supabase project.
+      SUPABASE_URL: "http://127.0.0.1:9",
     },
   },
 });

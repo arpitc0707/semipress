@@ -10,7 +10,7 @@ type Section = { title: string; fields: string[] };
 // Field names are schema names (cli/src/schema.ts); labels and hints come from
 // the schema. Theme is its own section, after these.
 export const SITE_SECTIONS: Section[] = [
-  { title: "General", fields: ["site_title", "description", "author", "home_label", "empty_state"] },
+  { title: "General", fields: ["site_title", "site_url", "description", "author", "home_label", "empty_state"] },
   { title: "Homepage", fields: ["hero.headline", "hero.subheadline", "creator_bio"] },
   { title: "Navigation", fields: ["nav"] },
   { title: "Footer", fields: ["footer.copyright", "footer.links"] },

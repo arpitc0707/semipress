@@ -1,6 +1,6 @@
 # Copy for the newsletter
 
-Status: design approved, not built. Date: 2026-12-07.
+Status: built (branch `newsletter`). Date: 2026-12-07.
 
 ## Goal
 

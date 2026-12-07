@@ -20,6 +20,7 @@ const links = (data: Record<string, unknown>, name: string) => {
 
 // Fields that never appear on a page, and where they're used instead.
 export const OFF_PAGE_FIELDS: Record<string, string> = {
+  site_url: "Not shown on the page: it's your site's address, used for links in newsletter copies (and later the RSS feed and sitemap).",
   description: "Not shown on the page: search engines and link previews (Slack, LinkedIn, X) show it under your site's title.",
   "images.favicon": "Not shown on the page: it's the icon in the browser tab.",
   "images.watermark": "Not shown on the page: it's stamped in the bottom-right corner of every diagram.",

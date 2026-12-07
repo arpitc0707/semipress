@@ -41,10 +41,21 @@ type SiteYml = {
   author?: string;
   home_label?: string;
   subscribe_url?: string;
+  site_url?: string;
   empty_state?: string;
   images?: Partial<Record<ImageKey, string>>;
   theme?: Theme;
 };
+
+// An http(s) address with no path, query or fragment beyond a trailing "/".
+export function isSiteUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.pathname === "/" && !url.search && !url.hash && !url.username;
+  } catch {
+    return false;
+  }
+}
 
 const isNavItems = (value: unknown): value is NavItem[] =>
   Array.isArray(value) &&
@@ -81,8 +92,11 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
       throw invalid('"footer.links" (list of { label, href })');
     }
   }
-  for (const key of ["description", "author", "home_label", "subscribe_url", "empty_state"] as const) {
+  for (const key of ["description", "author", "home_label", "subscribe_url", "empty_state", "site_url"] as const) {
     if (data[key] !== undefined && typeof data[key] !== "string") throw invalid(`"${key}" (string)`);
+  }
+  if (data.site_url !== undefined && !isSiteUrl(data.site_url)) {
+    throw invalid('"site_url" (the site\'s address, such as "https://example.com", with no path)');
   }
   if (data.images !== undefined) {
     const { images } = data;
