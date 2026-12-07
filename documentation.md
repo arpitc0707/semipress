@@ -296,10 +296,11 @@ link without opening the browser. Stop it with Ctrl+C.
   Code), the Studio warns you and won't overwrite it without asking.
 - **Copy for newsletter** (post editor): copies an email version of the saved
   post to paste into a new post in your newsletter's editor (for example
-  Substack's). **Teaser** (default) is the Summary, a diagram you pick (the
-  first by default) and a "Read the full post →" link; **Full post** is the
-  whole body, ending with "Read this on <site title>". Title and subtitle have
-  their own Copy buttons, for the editor's separate boxes. The body is plain
+  Substack's). **Full post** (default) is the whole body, ending with "Read
+  this on <site title>"; the title and subtitle have their own Copy buttons,
+  for the editor's separate boxes. **Teaser** is a short blurb for mentioning
+  the post inside another issue: the Summary, a diagram you pick (the first by
+  default) and a "Read the full post →" link, with no title or subtitle. The body is plain
   semantic HTML: prompts become quotes with a bold title, diagrams become their
   published PNG with the caption in italics, links to your own pages become
   full addresses, and site-only blocks and raw HTML are left out. The dialog

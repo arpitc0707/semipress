@@ -47,7 +47,7 @@ function CopyButton({ label, onCopy, disabled = false }: { label: string; onCopy
 // Copies an email version of the saved post, to paste into a new post in the
 // newsletter provider's editor (Substack's, for example).
 export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; dirty: boolean; onClose: () => void }) {
-  const [mode, setMode] = useState<NewsletterMode>("teaser");
+  const [mode, setMode] = useState<NewsletterMode>("full");
   const [diagram, setDiagram] = useState<string | undefined>(undefined); // undefined: the default (first)
   const [email, setEmail] = useState<Newsletter | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,12 +89,13 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
         </div>
         <div className="space-y-4 overflow-y-auto px-6 py-4">
           <p className="text-sm text-muted">
-            Paste into a new post in your newsletter&apos;s editor (for example Substack&apos;s): the title and subtitle into their own boxes, the
-            body below them.
+            {mode === "full"
+              ? "Paste into a new post in your newsletter's editor (for example Substack's): the title and subtitle into their own boxes, the body below them."
+              : "A short blurb about this post (summary, a diagram and a link) to add to another newsletter issue."}
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <div role="radiogroup" aria-label="Version" className="flex rounded border border-neutral-300 text-sm">
-              {(["teaser", "full"] as const).map((m) => (
+              {(["full", "teaser"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -135,6 +136,7 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
           )}
           {email && (
             <>
+              {mode === "full" && (
               <div className="space-y-2">
                 {[
                   { label: "Title", value: email.title },
@@ -147,6 +149,7 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
                   </div>
                 ))}
               </div>
+              )}
               <iframe
                 ref={frame}
                 title="Email preview"

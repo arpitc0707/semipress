@@ -317,11 +317,17 @@ test("copies a post for the newsletter, as a teaser or the full post", async ({ 
   await page.goto("/posts/hello-world");
   await page.getByRole("button", { name: "Copy for newsletter" }).click();
   dialog = page.getByRole("dialog", { name: "Copy for newsletter" });
+  await expect(dialog.getByRole("radio", { name: "Full post" })).toHaveAttribute("aria-checked", "true");
   const preview = page.frameLocator('iframe[title="Email preview"]');
+  // The teaser is a blurb for another issue: no title or subtitle to copy.
+  await dialog.getByRole("radio", { name: "Teaser" }).click();
   await expect(preview.getByRole("link", { name: "Read the full post →" })).toHaveAttribute("href", "https://fixture.example/p/hello-world");
+  await expect(dialog.getByRole("button", { name: "Copy title" })).toHaveCount(0);
   await expect(dialog).toContainText("aren't online yet");
 
+  // Full post is the default, with the title to copy separately.
   await dialog.getByRole("radio", { name: "Full post" }).click();
+  await expect(dialog.getByRole("button", { name: "Copy title" })).toBeVisible();
   await expect(preview.getByRole("link", { name: "Read this on Test Publication" })).toBeVisible();
   await expect(preview.locator("img")).toHaveAttribute("src", "http://127.0.0.1:9/storage/v1/object/public/diagrams/demo/box.svg.png");
 

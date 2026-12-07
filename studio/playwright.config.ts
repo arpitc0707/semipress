@@ -7,6 +7,9 @@ const PORT = 4100;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
+  // The Studio runs on Next's dev server, which compiles each page on its first
+  // visit; that first compile can outlast the default 5 s wait.
+  expect: { timeout: 15_000 },
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
     command: `node e2e/reset-content.mjs && next dev -H 127.0.0.1 -p ${PORT}`,

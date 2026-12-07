@@ -32,11 +32,14 @@ the post).
 
 A **Copy for newsletter** button in the post editor's top bar opens a dialog:
 
-- **Teaser / Full post** switch, Teaser by default.
+- **Full post / Teaser** switch, Full post by default. The full post is the
+  newsletter itself; the teaser is a short blurb for mentioning the post
+  inside another issue.
 - **Diagram** (teaser only): the post's diagrams and "None", defaulting to
   the first.
-- **Title** and **Subtitle**, each with its own Copy button (Substack's editor
-  has separate boxes for them, so they're not in the body).
+- **Title** and **Subtitle** (full post only), each with its own Copy button
+  (Substack's editor has separate boxes for them, so they're not in the body).
+  The teaser has neither: it isn't the email's own title.
 - A preview of the email body.
 - **Copy body**: writes the email as `text/html` plus a `text/plain` version
   through the Clipboard API, then confirms "Copied".
