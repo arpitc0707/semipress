@@ -36,7 +36,8 @@ get lost.
   Add it, sync it from frontmatter, then build `/topics/<slug>` pages and
   topic chips on the post page.
 - **Per-post `author`.** The byline is a single site-wide `author` from
-  `site.yml`. The post frontmatter `author` is parsed but not persisted. Add a
+  `site.yml`, guest posts included (the Site tab's Author hint says so). The
+  post frontmatter `author` is parsed but not persisted. Add a
   real per-post `author` column + sync it once guest posts are a real need.
 - **Folder/slug mismatch warning.** Posts stay at `posts/<folder>/post.md`
   (the folder holds per-post promo material and video assets). Name the
@@ -127,8 +128,22 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 ## Studio (Phase 4)
 
 Built: slice 1 (post list, post editor, Suggest metadata, publish, commit and
-push), the theme, and slice 2 (pages, series, site settings); see
-`docs/specs/`. Still to do:
+push), the theme, slice 2 (pages, series, site settings with a live preview)
+and Copy for the newsletter; see `docs/specs/`. Still to do:
+
+- **Make diagram.** Select text, run headless Claude Code with the selection,
+  the post and the style brief, write a flat SVG to `diagrams/<topic>/`,
+  insert the `::diagram` line, refine with follow-up prompts and keep versions;
+  "Open in Claude Design" as the fallback (CLAUDE.md, Key behaviours). The
+  brief takes the font, text colour and accent from `site.yml`'s `theme`
+  (tints 25% colour, 75% white) and the rest from `diagram-style.yml`.
+- **Rich editor (Tiptap).** The round-trip spike collapsed `:::prompt` blocks
+  onto one line, so it needs custom nodes for the directives first.
+- **Rename a post's folder** to match a changed slug (the editor only warns
+  today).
+- **Approve testimonials** (Phase 5, once readers can submit them) and
+  **import a Google Doc** into a post (see documentation.md's writing
+  workflow).
 
 - **Create a series from the post editor, and delete pages or series in the
   Studio.** Left out of slice 2: deleting needs the same "remove from the
@@ -138,6 +153,26 @@ push), the theme, and slice 2 (pages, series, site settings); see
   Decide how a removed post should behave (hidden, or deleted along with its
   comments and reactions) and add it to `semi publish`, then let the Studio
   delete published posts.
+
+## Newsletter copy (Phase 6)
+
+Copy for the newsletter is built (`docs/specs/2026-12-07-copy-for-newsletter-design.md`).
+Decided against or left for later:
+
+- **Check a real paste in Substack's editor.** The build order's email spike:
+  paste one Full post copy into a Substack draft and confirm quotes, images,
+  captions and code blocks survive. Adjust `renderEmailHtml` if they don't.
+- **An issue that wraps posts.** A newsletter email with its own subject and a
+  personal note, then one or more posts. It needs its own editor; only if the
+  need shows up.
+- **"Opening + keep reading" teaser.** Considered as a replacement for the
+  summary teaser (the post up to its first `##` heading, then a link); not
+  chosen. The teaser stays a short blurb for mentioning a post in another
+  issue, and Full post is the default.
+- **Videos in the email.** When the site renders `::video`, an email shows its
+  thumbnail linking to the post (CLAUDE.md).
+- **Sync `site_url`.** It's only read by the Studio today; add a column when
+  the RSS feed, sitemap or social previews need it.
 
 ## Readers & comments (Phase 5)
 

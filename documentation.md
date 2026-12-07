@@ -7,11 +7,13 @@ plan link before making structural changes.
 
 ## What's built so far
 
-Status as of the navbar/homepage/series work (PR #2). Phases from
-`CLAUDE.md`'s build order: spikes (1), content pipeline + schema (2) and the
-public site (3) are built; the Studio (4) has its first slice (posts, see
-[The Studio](#the-studio)); readers/comments (5), email tooling (6) and
-launch (7) are not built.
+Status as of 2026-12-07. Phases from `CLAUDE.md`'s build order: spikes (1),
+content pipeline + schema (2) and the public site (3) are built. The Studio
+(4) edits posts, pages, series and every `site.yml` setting including the
+theme, publishes, commits and pushes (see [The Studio](#the-studio)); Make
+diagram and the rich editor are still to come. Of email tooling (6), Copy for
+the newsletter is built; the pasted output still needs checking in Substack's
+editor by hand. Readers/comments (5) and launch (7) are not built.
 
 ### Content pipeline (`cli/`)
 
@@ -155,8 +157,10 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 51 unit tests (parsing, rendering, diagrams, sync modules; DB-gated
-ones need `SUPABASE_DB_URL`). `web`: 22 unit tests (helpers and data layer;
+`cli`: 81 unit tests plus 12 DB-gated ones that run only with
+`SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
+modules). `studio`: 114 unit tests and 17 Playwright e2e tests (see
+[The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
@@ -265,8 +269,9 @@ re-run; don't retry blindly.
 
 ## The Studio
 
-A local app for writing and publishing posts without editing Markdown or
-frontmatter by hand. Start it from the repo root:
+A local app for writing and publishing without editing Markdown, frontmatter
+or YAML by hand: posts, pages, series and the site's settings and theme. Start
+it from the repo root:
 
 ```bash
 npm run semi -- studio --content-dir ~/my-publication
@@ -294,7 +299,8 @@ link without opening the browser. Stop it with Ctrl+C.
   stays exactly as you wrote it and Git diffs show just your edit. The body is
   written exactly as typed. If the file changes elsewhere (another editor, Claude
   Code), the Studio warns you and won't overwrite it without asking.
-- **Copy for newsletter** (post editor): copies an email version of the saved
+- **Copy for newsletter** (the outlined button beside Delete and Save in the
+  post editor): copies an email version of the saved
   post to paste into a new post in your newsletter's editor (for example
   Substack's). **Full post** (default) is the whole body, ending with "Read
   this on <site title>"; the title and subtitle have their own Copy buttons,
@@ -306,7 +312,9 @@ link without opening the browser. Stop it with Ctrl+C.
   full addresses, and site-only blocks and raw HTML are left out. The dialog
   warns when the post isn't published, a diagram's image isn't online yet,
   there are unsaved edits, or there's no Summary; it needs **Site address**
-  (`site_url`) set on the Site tab before it can copy.
+  (`site_url`) set on the Site tab before it can copy. A spinner shows while
+  it prepares the email; most of that time is checking each diagram's image
+  is online, and images found online are remembered for five minutes.
 - **Suggest metadata:** drafts the search description, summary, questions it
   answers, FAQ and topics with Claude Code on your machine, using your own
   Claude plan. Needs Claude Code installed and signed in. Each click is a
@@ -351,7 +359,21 @@ Designs: `docs/specs/2026-12-05-studio-slice-1-design.md` (with its plan,
 
 Tests: `npm test --workspace studio` (unit) and
 `npm run test:e2e --workspace studio` (Playwright, with a fake publisher and a
-fake `claude`, never a real database).
+fake `claude`, never a real database; run it through the workspace script,
+since paths in its config are relative to `studio/`).
+
+Two things about running on Next's dev server, which `semi studio` uses:
+
+- Next keeps only the 5 most recently used routes compiled by default and
+  disposes of the rest, and a request that arrives while a route recompiles
+  gets a bare 404. `studio/next.config.ts` keeps every route compiled for the
+  session (`onDemandEntries`).
+- Each page compiles on its first visit, which can take several seconds, so
+  the e2e checks wait up to 15 s (`expect.timeout` in
+  `studio/playwright.config.ts`).
+
+Editors ignore a repeat load of the same unchanged file (React runs mount
+effects twice in development), so a second load can't wipe what you've typed.
 
 ## Editing site-wide copy (site.yml) and publishing changes
 
