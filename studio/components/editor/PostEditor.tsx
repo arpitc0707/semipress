@@ -191,8 +191,18 @@ export function PostEditor({
         <span className="shrink-0 text-sm text-muted" aria-live="polite">
           {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}
         </span>
+        {/* Pushes the actions to the right. */}
+        <span className="ml-auto" />
         {isPost && (
-          <button type="button" onClick={() => setNewsletterOpen(true)} className="shrink-0 text-sm text-muted hover:text-ink">
+          <button
+            type="button"
+            onClick={() => setNewsletterOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm hover:border-ink"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
+              <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
+              <path d="M3 5.5l7 5.5 7-5.5" />
+            </svg>
             Copy for newsletter
           </button>
         )}

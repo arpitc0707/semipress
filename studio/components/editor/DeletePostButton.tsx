@@ -41,7 +41,7 @@ export function DeletePostButton({
 
   return (
     <>
-      <button onClick={() => setState({ step: "confirm" })} className="ml-auto text-sm text-red-700 hover:underline">
+      <button onClick={() => setState({ step: "confirm" })} className="text-sm text-red-700 hover:underline">
         Delete
       </button>
       {state.step !== "closed" && (

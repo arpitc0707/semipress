@@ -51,10 +51,12 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
   const [diagram, setDiagram] = useState<string | undefined>(undefined); // undefined: the default (first)
   const [email, setEmail] = useState<Newsletter | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     let stale = false;
+    setLoading(true);
     const query = new URLSearchParams({ mode });
     if (diagram !== undefined) query.set("diagram", diagram || "none");
     api<Newsletter>(`/api/posts/${folder}/newsletter?${query}`)
@@ -63,7 +65,8 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
         setEmail(r);
         setError(null);
       })
-      .catch((err) => !stale && setError(err.message));
+      .catch((err) => !stale && setError(err.message))
+      .finally(() => !stale && setLoading(false));
     return () => {
       stale = true;
     };
@@ -127,6 +130,12 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
               {error}
             </p>
           )}
+          {loading && (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted">
+              <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-ink" />
+              Preparing the email and checking its diagrams are online…
+            </p>
+          )}
           {warnings.length > 0 && (
             <ul role="status" className="space-y-1 rounded bg-amber-50 px-4 py-2 text-sm text-amber-900">
               {warnings.map((w) => (
@@ -153,17 +162,16 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
               <iframe
                 ref={frame}
                 title="Email preview"
+                aria-busy={loading}
                 sandbox="allow-same-origin"
                 srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${email.html}</body></html>`}
-                className="h-[45vh] w-full rounded border border-neutral-200 bg-white"
+                className={`h-[45vh] w-full rounded border border-neutral-200 bg-white transition-opacity ${loading ? "opacity-40" : ""}`}
               />
             </>
           )}
         </div>
         <div className="flex justify-end gap-2 border-t px-6 py-4">
-          {email && (
-            <CopyButton label="Copy body" disabled={!email.siteUrl} onCopy={() => copyHtml(email.html, plainText())} />
-          )}
+          <CopyButton label="Copy body" disabled={!email?.siteUrl || loading} onCopy={() => copyHtml(email!.html, plainText())} />
         </div>
       </div>
     </div>

@@ -25,10 +25,19 @@ export function diagramPngUrl(supabaseUrl: string, src: string): string {
   return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/diagrams/${storagePath.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// URLs found online recently, so switching between Full post and Teaser
+// doesn't check them again. Only hits are kept: a diagram you've just
+// published is picked up on the next check.
+const onlineCache = new Map<string, number>();
+const ONLINE_TTL_MS = 5 * 60 * 1000;
+
 // True when the URL answers 2xx. Used to warn about diagrams not published yet.
 async function isOnline(url: string): Promise<boolean> {
+  const seen = onlineCache.get(url);
+  if (seen && Date.now() - seen < ONLINE_TTL_MS) return true;
   try {
     const response = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+    if (response.ok) onlineCache.set(url, Date.now());
     return response.ok;
   } catch {
     return false;
