@@ -38,12 +38,12 @@ anything below is unclear or might be out of date.
 ### `semi publish --content-dir <path> [--dry-run] [--json]`
 
 Syncs every post, page, and series under `<path>`, plus the site-wide
-`site.yml` (site title, hero copy, nav, bio, footer, branding fields and the
+`site.yml` (site title, hero copy, nav, creator bio, footer, branding fields and the
 logo/icon/favicon images it points at), into Supabase. Only changed files are
 written (content-hash gated) — re-running on unchanged files is a no-op.
 
 `site.yml` syncs into a singleton `site_setting` row (there is only ever
-one). Its `bio` field is Markdown and gets rendered to HTML on sync, the
+one). Its `creator_bio` field (old name `bio`, still accepted) is Markdown and gets rendered to HTML on sync, the
 same as post/page bodies.
 
 - `--dry-run` — validates everything (including DB-dependent checks, like

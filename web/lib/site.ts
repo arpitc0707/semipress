@@ -8,9 +8,10 @@ export type SiteFooter = { copyright: string | null; links: NavItem[] };
 export type SiteSettings = {
   siteTitle: string;
   heroHeadline: string;
+  publicationDescription: string | null; // site.yml hero.subheadline
   nav: NavItem[];
   footer: SiteFooter;
-  bioHtml: string;
+  creatorBioHtml: string;
   description: string | null;
   author: string | null;
   homeLabel: string;
@@ -32,7 +33,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
   const { data, error } = await supabase
     .from("site_setting")
     .select(
-      "site_title, hero_headline, nav, footer, bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
+      "site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -41,9 +42,10 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
   const row = data as {
     site_title: string;
     hero_headline: string;
+    hero_subheadline: string | null;
     nav: NavItem[];
     footer: { copyright?: string; links?: NavItem[] } | null;
-    bio_html: string;
+    creator_bio_html: string;
     description: string | null;
     author: string | null;
     home_label: string | null;
@@ -59,7 +61,8 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     heroHeadline: row.hero_headline,
     nav: row.nav,
     footer: { copyright: row.footer?.copyright ?? null, links: row.footer?.links ?? [] },
-    bioHtml: row.bio_html,
+    publicationDescription: row.hero_subheadline || null,
+    creatorBioHtml: row.creator_bio_html,
     description: row.description || null,
     author: row.author || null,
     homeLabel: row.home_label || DEFAULT_HOME_LABEL,

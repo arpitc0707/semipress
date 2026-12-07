@@ -1,50 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import type { ColorKey, FontFace, FontRole } from "@semipress/cli/lib";
-import { api } from "@/lib/client";
 import { INPUT } from "@/lib/ui";
-import { COLOR_FIELDS, describeFace, FONT_FIELDS, fromForm, missingBold, toHex6, type ThemeForm } from "@/lib/theme-form";
+import { COLOR_FIELDS, describeFace, FONT_FIELDS, missingBold, toHex6, type ThemeForm } from "@/lib/theme-form";
 import { ThemeSample } from "./ThemeSample";
 
 export type FontFileInfo = { path: string; face: FontFace | null };
 
+export type ThemePreview = { css: string; contrast: number };
+
 // Colours and fonts, with a live sample of the unsaved choices. Saved with the
-// rest of the Site tab.
+// rest of the Site tab, which builds the theme CSS (`preview`) and shares it
+// with the site preview.
 export function ThemeSection({
   form,
   setForm,
   fontFiles,
   defaultColors,
   defaultFonts,
+  preview,
+  previewError,
 }: {
   form: ThemeForm;
   setForm: (update: (f: ThemeForm) => ThemeForm) => void;
   fontFiles: FontFileInfo[];
   defaultColors: Record<ColorKey, string>;
   defaultFonts: Record<FontRole, string>;
+  preview: ThemePreview | null;
+  previewError: string | null;
 }) {
-  const [preview, setPreview] = useState<{ css: string; contrast: number } | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const themeJson = JSON.stringify(fromForm(form));
-
-  // Rebuild the sample's CSS from the unsaved choices.
-  useEffect(() => {
-    let stale = false;
-    const timer = setTimeout(() => {
-      api<{ css: string; contrast: number }>("/api/site/preview", { method: "POST", body: JSON.stringify({ theme: JSON.parse(themeJson) }) })
-        .then((r) => {
-          if (stale) return;
-          setPreview(r);
-          setPreviewError(null);
-        })
-        .catch((err) => !stale && setPreviewError(err.message));
-    }, 300);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [themeJson]);
 
   const setColor = (key: ColorKey, value: string) => setForm((f) => ({ ...f, colors: { ...f.colors, [key]: value } }));
   const setFont = (role: FontRole, patch: Partial<ThemeForm["fonts"][FontRole]>) =>

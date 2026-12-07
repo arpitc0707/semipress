@@ -14,7 +14,8 @@ export default async function Home() {
       {settings && (
         <Hero
           headline={settings.heroHeadline}
-          bioHtml={settings.bioHtml}
+          description={settings.publicationDescription}
+          creatorBioHtml={settings.creatorBioHtml}
         />
       )}
       {settings?.subscribeUrl && (

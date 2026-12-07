@@ -34,7 +34,8 @@ type SiteYml = {
   site_title: string;
   hero: { headline: string; subheadline?: string };
   nav?: NavItem[];
-  bio?: string;
+  creator_bio?: string;
+  bio?: string; // the old name of creator_bio, still accepted
   footer?: { copyright?: string; links?: NavItem[] };
   description?: string;
   author?: string;
@@ -61,7 +62,12 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
   if (data.hero.subheadline !== undefined && data.hero.subheadline !== null && typeof data.hero.subheadline !== "string") {
     throw invalid('"hero.subheadline" (string)');
   }
-  if (data.bio !== undefined && data.bio !== null && typeof data.bio !== "string") throw invalid('"bio" (string)');
+  for (const key of ["creator_bio", "bio"] as const) {
+    if (data[key] !== undefined && data[key] !== null && typeof data[key] !== "string") throw invalid(`"${key}" (string)`);
+  }
+  if (typeof data.creator_bio === "string" && typeof data.bio === "string") {
+    throw invalid('"bio" (renamed to "creator_bio"; keep only "creator_bio")');
+  }
   if (data.nav !== undefined && data.nav !== null && !isNavItems(data.nav)) throw invalid('"nav" (list of { label, href })');
   if (data.footer !== undefined) {
     const { footer } = data;
@@ -166,8 +172,9 @@ export async function syncSite(
     return { action: "would-sync", slug: "site" };
   }
 
-  // hero.subheadline, nav and bio are optional; their columns store an empty value.
-  const bio = data.bio ?? "";
+  // hero.subheadline, nav and creator_bio are optional; their columns store an
+  // empty value. `bio` is creator_bio's old name.
+  const bio = data.creator_bio ?? data.bio ?? "";
   const subheadline = data.hero.subheadline ?? "";
   const nav = data.nav ?? [];
   const tree = parseBody(bio);
@@ -208,7 +215,7 @@ export async function syncSite(
 
   await sql`
     insert into site_setting (
-      id, site_title, hero_headline, hero_subheadline, nav, footer, bio_md, bio_html,
+      id, site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_md, creator_bio_html,
       description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url,
       theme_css, content_hash
     )
@@ -221,7 +228,8 @@ export async function syncSite(
     on conflict (id) do update set
       site_title = excluded.site_title,
       hero_headline = excluded.hero_headline, hero_subheadline = excluded.hero_subheadline,
-      nav = excluded.nav, footer = excluded.footer, bio_md = excluded.bio_md, bio_html = excluded.bio_html,
+      nav = excluded.nav, footer = excluded.footer,
+      creator_bio_md = excluded.creator_bio_md, creator_bio_html = excluded.creator_bio_html,
       description = excluded.description, author = excluded.author, home_label = excluded.home_label,
       subscribe_url = excluded.subscribe_url, empty_state = excluded.empty_state,
       logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url,

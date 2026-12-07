@@ -124,7 +124,9 @@ test("warns when the file changes outside the Studio", async ({ page }) => {
   await page.goto("/posts/hello-world");
   await expect(page.getByLabel("Post body (Markdown)")).toBeVisible();
   await fs.appendFile(POST, "\nExternal edit.\n");
-  await expect(page.getByText("This file changed outside the Studio")).toBeVisible({ timeout: 10_000 });
+  // The Studio checks every 5 s; the first check after a code change also
+  // waits for the dev server to compile the route, so allow three rounds.
+  await expect(page.getByText("This file changed outside the Studio")).toBeVisible({ timeout: 15_000 });
 });
 
 test("suggests metadata; Use all fills fields and Undo restores them", async ({ page }) => {
@@ -270,6 +272,18 @@ test("edits site settings: reorders nav links and picks a logo", async ({ page }
   await expect(page.getByLabel("Nav link 1 label")).toHaveValue("Now");
   await page.getByRole("button", { name: "Move nav link 1 down" }).click();
   await expect(page.getByLabel("Nav link 1 label")).toHaveValue("About");
+  // The live preview shows each field where it appears, highlighted while you edit it.
+  const sitePreview = page.frameLocator('iframe[title="Site preview"]');
+  await page.getByLabel("Headline").fill("A new headline");
+  const previewHeadline = sitePreview.locator('[data-field="hero.headline"]');
+  await expect(previewHeadline).toHaveText("A new headline");
+  await expect.poll(() => previewHeadline.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  await page.getByLabel("Search description").focus();
+  await expect(page.getByText(/Not shown on the page: search engines/)).toBeVisible();
+  // The fixture still uses the old `bio` key: it shows as the creator bio.
+  await expect(page.getByLabel("Creator bio")).toHaveValue("A fixture publication.");
+  await page.getByLabel("Creator bio").fill("Written by [Test](https://example.com).");
+  await expect(sitePreview.locator('[data-field="creator_bio"] a')).toHaveText("Test");
   await page.getByLabel("Logo").selectOption("assets/logo.png");
   await expect.poll(() => page.locator('img[src*="logo.png"]').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
   await page.getByRole("button", { name: "Save" }).click();
@@ -278,4 +292,7 @@ test("edits site settings: reorders nav links and picks a logo", async ({ page }
   expect(saved).toContain("nav:\n  - label: About\n    href: /about\n  - label: Now\n    href: /now\n");
   expect(saved).toContain("images:\n  logo: assets/logo.png\n");
   expect(saved).toContain("site_title: Test Publication\n");
+  expect(saved).toContain("headline: A new headline\n");
+  expect(saved).toContain("creator_bio: Written by [Test](https://example.com).\n");
+  expect(saved).not.toMatch(/^bio:/m);
 });

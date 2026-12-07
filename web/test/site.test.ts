@@ -12,7 +12,7 @@ test(
     assert.ok(settings);
     assert.ok(settings!.siteTitle.length > 0);
     assert.ok(settings!.nav.length >= 1);
-    assert.ok(settings!.bioHtml.length > 0);
+    assert.ok(settings!.creatorBioHtml.length > 0);
     assert.equal(typeof settings!.footer.copyright, "string");
     assert.ok(settings!.footer.links.length >= 1);
     // Branding comes from site.yml, with neutral fallbacks for anything omitted.

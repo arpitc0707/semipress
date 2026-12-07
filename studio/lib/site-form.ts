@@ -11,16 +11,15 @@ type Section = { title: string; fields: string[] };
 // the schema. Theme is its own section, after these.
 export const SITE_SECTIONS: Section[] = [
   { title: "General", fields: ["site_title", "description", "author", "home_label", "empty_state"] },
-  { title: "Homepage", fields: ["hero.headline", "hero.subheadline"] },
+  { title: "Homepage", fields: ["hero.headline", "hero.subheadline", "creator_bio"] },
   { title: "Navigation", fields: ["nav"] },
   { title: "Footer", fields: ["footer.copyright", "footer.links"] },
-  { title: "About", fields: ["bio"] },
   { title: "Newsletter", fields: ["subscribe_url"] },
   { title: "Images", fields: ["images.logo", "images.icon", "images.favicon", "images.watermark"] },
 ];
 
 export const LINK_FIELDS = new Set(["nav", "footer.links"]);
-export const TEXTAREA_FIELDS = new Set(["bio"]);
+export const TEXTAREA_FIELDS = new Set(["creator_bio"]);
 export const IMAGE_FIELDS = new Set(["images.logo", "images.icon", "images.favicon", "images.watermark"]);
 
 export function getPath(data: Record<string, unknown>, name: string): unknown {
@@ -67,12 +66,23 @@ export function normalizeSite(data: Record<string, unknown>, theme: Theme): Reco
   return out;
 }
 
-// Top-level keys to rewrite in site.yml (null removes a key).
+// site.yml as the form shows it: the old `bio` key appears as creator_bio.
+export function fromFile(data: Record<string, unknown>): Record<string, unknown> {
+  if (!("bio" in data) || "creator_bio" in data) return data;
+  const { bio, ...rest } = data;
+  return { ...rest, creator_bio: bio };
+}
+
+// Top-level keys to rewrite in site.yml (null removes a key). `before` is the
+// file as loaded; `after` is the form. Editing the creator bio of a file that
+// still says `bio` renames the key.
 export function siteChanges(
   before: { data: Record<string, unknown>; theme: Theme },
   after: { data: Record<string, unknown>; theme: Theme },
 ): FrontmatterChanges {
-  return diffFrontmatter(normalizeSite(before.data, before.theme), normalizeSite(after.data, after.theme));
+  const changes = diffFrontmatter(normalizeSite(fromFile(before.data), before.theme), normalizeSite(after.data, after.theme));
+  if ("creator_bio" in changes && "bio" in before.data && !("creator_bio" in before.data)) changes.bio = null;
+  return changes;
 }
 
 // Image files a field accepts: the watermark can't be an .ico.

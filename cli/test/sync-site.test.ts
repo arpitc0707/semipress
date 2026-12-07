@@ -53,10 +53,10 @@ test(
       const dryRun = await syncSite(siteFile, { dryRun: true });
       assert.equal(dryRun.action, "would-sync");
 
-      const [row] = await sql`select site_title, hero_headline, bio_html, nav, footer from site_setting where id = 1`;
+      const [row] = await sql`select site_title, hero_headline, creator_bio_html, nav, footer from site_setting where id = 1`;
       assert.equal(row.site_title, "Test Site");
       assert.equal(row.hero_headline, "Version One");
-      assert.match(row.bio_html, /<a href="https:\/\/example\.com">Test Author<\/a>/);
+      assert.match(row.creator_bio_html, /<a href="https:\/\/example\.com">Test Author<\/a>/);
       assert.deepEqual(row.nav, [{ label: "Series", href: "/series/test" }]);
       assert.deepEqual(row.footer, {
         copyright: "Test Site",
@@ -71,8 +71,8 @@ test(
             hero_subheadline = ${snapshot.hero_subheadline},
             nav = ${sql.json(snapshot.nav)},
             footer = ${sql.json(snapshot.footer)},
-            bio_md = ${snapshot.bio_md},
-            bio_html = ${snapshot.bio_html},
+            creator_bio_md = ${snapshot.creator_bio_md},
+            creator_bio_html = ${snapshot.creator_bio_html},
             description = ${snapshot.description},
             author = ${snapshot.author},
             home_label = ${snapshot.home_label},

@@ -18,7 +18,7 @@ Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), T
 ## Content folder
 ```
 <content-folder>/
-  site.yml          # site title, hero copy, nav order, bio, footer, description, byline author, subscribe URL, branding images, theme (fonts, colours) (feedback reactions: planned, not synced yet)
+  site.yml          # site title, hero copy (headline, publication description), nav order, creator bio, footer, description, byline author, subscribe URL, branding images, theme (fonts, colours) (feedback reactions: planned, not synced yet)
   assets/           # logo, icon, favicon, diagram watermark (paths set in site.yml images)
   diagram-style.yml # diagram style guide: font, colours, dimensions, watermark
   writing-style.md  # writing conventions applied when importing a Google Doc

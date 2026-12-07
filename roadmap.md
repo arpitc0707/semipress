@@ -76,7 +76,7 @@ code grows.
 - **Sanitize rendered HTML before any guest/untrusted authoring.**
   `cli/src/content/render-html.ts` sets `allowDangerousHtml: true`, so raw
   HTML in Markdown reaches `dangerouslySetInnerHTML` (post body, page body,
-  homepage bio) unsanitized. Fine while the author is the only writer; add a
+  homepage creator bio) unsanitized. Fine while the author is the only writer; add a
   sanitize step (e.g. `rehype-sanitize` with an allowlist for the custom
   directive output) before guest posts or any reader-supplied Markdown.
 - **Privacy Policy and Terms of Service.** Each publication needs its own,
@@ -102,10 +102,12 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
   newsletter blurb if wanted.
 - **Navbar right-hand slot.** Reserved but empty (desktop only) — becomes
   the auth/user-settings area in Phase 5.
-- **Hidden-for-now copy.** The hero subheadline (now optional) and post-list
-  subtitles are still authored and synced to the DB but the web app no longer
-  fetches or renders them. Re-enable by selecting the column again and
-  rendering it, or drop `hero.subheadline` if it stays unused.
+- **Hidden-for-now copy.** Post-list subtitles are still authored and synced
+  to the DB but the web app no longer fetches or renders them. Re-enable by
+  selecting the column again and rendering it.
+- **A real author bio.** `creator_bio` is a short line under the publication
+  description. A fuller author bio (photo, links, shown on posts or an author
+  page) can come later, alongside per-post authors.
 - **Series nav link is hidden for now** (removed from `site.yml`'s nav and
   footer; the route still works). When re-added, note the nav active state is
   exact-match only and the link points at one specific series, so it won't

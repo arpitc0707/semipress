@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getPath, imageChoices, normalizeSite, setPath, siteChanges } from "../lib/site-form.ts";
+import { fromFile, getPath, imageChoices, normalizeSite, setPath, siteChanges } from "../lib/site-form.ts";
 
-const DATA = { site_title: "T", hero: { headline: "H", subheadline: "S" }, nav: [{ label: "About", href: "/about" }], bio: "Hi" };
+const DATA = { site_title: "T", hero: { headline: "H", subheadline: "S" }, nav: [{ label: "About", href: "/about" }], creator_bio: "Hi" };
 
 test("reads and sets dotted paths without mutating", () => {
   assert.equal(getPath(DATA, "hero.headline"), "H");
@@ -16,8 +16,8 @@ test("no edits means no changes", () => {
 });
 
 test("changes are per top-level key; blanks and empty sections are removed", () => {
-  const after = setPath(setPath(DATA, "hero.subheadline", ""), "bio", "");
-  assert.deepEqual(siteChanges({ data: DATA, theme: {} }, { data: after, theme: {} }), { hero: { headline: "H" }, bio: null });
+  const after = setPath(setPath(DATA, "hero.subheadline", ""), "creator_bio", "");
+  assert.deepEqual(siteChanges({ data: DATA, theme: {} }, { data: after, theme: {} }), { hero: { headline: "H" }, creator_bio: null });
   const blankLinks = { ...DATA, nav: [{ label: "", href: "" }] };
   assert.deepEqual(siteChanges({ data: DATA, theme: {} }, { data: blankLinks, theme: {} }), { nav: null });
   assert.deepEqual(normalizeSite({ ...DATA, images: { logo: "" } }, {}), DATA);
@@ -29,4 +29,15 @@ test("changes are per top-level key; blanks and empty sections are removed", () 
 test("the watermark can't be an .ico", () => {
   assert.deepEqual(imageChoices("images.watermark", ["a.png", "b.ico"]), ["a.png"]);
   assert.deepEqual(imageChoices("images.favicon", ["a.png", "b.ico"]), ["a.png", "b.ico"]);
+});
+
+test("a file that still says `bio` shows it as the creator bio and renames it when edited", () => {
+  const { creator_bio, ...rest } = DATA;
+  const legacy = { ...rest, bio: creator_bio };
+  assert.deepEqual(fromFile(legacy), { ...rest, creator_bio: "Hi" });
+  assert.deepEqual(siteChanges({ data: legacy, theme: {} }, { data: fromFile(legacy), theme: {} }), {});
+  assert.deepEqual(siteChanges({ data: legacy, theme: {} }, { data: { ...fromFile(legacy), creator_bio: "Me" }, theme: {} }), {
+    creator_bio: "Me",
+    bio: null,
+  });
 });

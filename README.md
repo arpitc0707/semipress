@@ -57,11 +57,11 @@ file says where to find them. Both real files are gitignored.
 site_title: My Publication
 hero:
   headline: Notes on things I'm learning
-  subheadline: A new post every week
+  subheadline: A new post every week      # the publication description, under the headline
 nav:
   - label: About
     href: /about
-bio: I write about what I build.
+creator_bio: I write about what I build.  # optional, Markdown
 subscribe_url: https://yourname.substack.com/subscribe   # optional: shows a subscribe box
 ```
 
@@ -135,7 +135,7 @@ Claude can walk you through steps 1 to 7 above and explain anything that fails.
 ## Repo layout
 
 - `cli/` — the `semi` CLI: parses Markdown, renders diagrams to PNG, syncs
-  posts, pages, series, and `site.yml` (site title, hero, nav, bio, footer) to Supabase.
+  posts, pages, series, and `site.yml` (site title, hero, nav, creator bio, footer) to Supabase.
 - `web/` — the public Next.js site: homepage, post pages, series pages,
   generic pages, navbar, subscribe box.
 - `studio/` — the Studio: a local Next.js app for editing and publishing

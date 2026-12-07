@@ -12,7 +12,7 @@ import { ValidationError } from "../src/errors.ts";
 
 const isValidation = (pattern: RegExp) => (err: Error) => err instanceof ValidationError && pattern.test(err.message);
 
-test("hero.subheadline, nav and bio are optional but still type-checked", () => {
+test("hero.subheadline, nav and creator_bio are optional but still type-checked", () => {
   const data = parseSiteYml(yaml.dump({ site_title: "T", hero: { headline: "H" } }), "site.yml");
   assert.equal(data.nav, undefined);
   assert.equal(data.bio, undefined);
@@ -44,5 +44,13 @@ test("every page, series and site field has a form label and description", () =>
   const required = new Map(schema.site.fields.map((f) => [f.name, f.required]));
   assert.equal(required.get("hero.subheadline"), false);
   assert.equal(required.get("nav"), false);
-  assert.equal(required.get("bio"), false);
+  assert.equal(required.get("creator_bio"), false);
+});
+
+test("creator_bio is checked, and its old name bio is still accepted but not both", () => {
+  const base = { site_title: "T", hero: { headline: "H" } };
+  assert.equal(parseSiteYml(yaml.dump({ ...base, creator_bio: "Me" }), "site.yml").creator_bio, "Me");
+  assert.equal(parseSiteYml(yaml.dump({ ...base, bio: "Me" }), "site.yml").bio, "Me");
+  assert.throws(() => parseSiteYml(yaml.dump({ ...base, creator_bio: 3 }), "site.yml"), isValidation(/"creator_bio"/));
+  assert.throws(() => parseSiteYml(yaml.dump({ ...base, creator_bio: "A", bio: "B" }), "site.yml"), isValidation(/renamed to "creator_bio"/));
 });

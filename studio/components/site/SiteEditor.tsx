@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/client";
 import type { ColorKey, FontRole, FrontmatterField, Theme } from "@semipress/cli/lib";
 import { INPUT } from "@/lib/ui";
 import { assetUrl } from "@/lib/asset-url";
 import { fromForm, toForm, type ThemeForm } from "@/lib/theme-form";
 import {
+  fromFile,
   getPath,
   IMAGE_FIELDS,
   imageChoices,
@@ -21,7 +23,8 @@ import { Header } from "@/components/Header";
 import { PublishButton } from "@/components/PublishButton";
 import { Tabs } from "@/components/Tabs";
 import { EditorTitle, FileBanners, useFileEditor, useUnsavedGuard } from "@/components/useFileEditor";
-import { ThemeSection, type FontFileInfo } from "./ThemeSection";
+import { ThemeSection, type FontFileInfo, type ThemePreview } from "./ThemeSection";
+import { SitePreview } from "./SitePreview";
 
 type Loaded = {
   raw: string;
@@ -111,13 +114,36 @@ export function SiteEditor({
 }) {
   const [data, setData] = useState<Record<string, unknown>>({});
   const [themeForm, setThemeForm] = useState<ThemeForm>(() => toForm({}));
+  const [focused, setFocused] = useState<string | null>(null);
   const editor = useFileEditor<Loaded>("/api/site", (r) => {
-    setData(r.data);
+    setData(fromFile(r.data));
     setThemeForm(toForm(r.theme));
   });
   const { loaded } = editor;
 
   const theme = useMemo(() => fromForm(themeForm), [themeForm]);
+  const themeJson = JSON.stringify(theme);
+
+  // The theme's CSS for the sample and the site preview, rebuilt from the
+  // unsaved choices.
+  const [themePreview, setThemePreview] = useState<ThemePreview | null>(null);
+  const [themeError, setThemeError] = useState<string | null>(null);
+  useEffect(() => {
+    let stale = false;
+    const timer = setTimeout(() => {
+      api<ThemePreview>("/api/site/preview", { method: "POST", body: JSON.stringify({ theme: JSON.parse(themeJson) }) })
+        .then((r) => {
+          if (stale) return;
+          setThemePreview(r);
+          setThemeError(null);
+        })
+        .catch((err) => !stale && setThemeError(err.message));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [themeJson]);
   const changes = useMemo(
     () => (loaded ? siteChanges({ data: loaded.data, theme: fromForm(toForm(loaded.theme)) }, { data, theme }) : {}),
     [loaded, data, theme],
@@ -158,6 +184,8 @@ export function SiteEditor({
         <p className="-mt-4 mb-6 text-sm text-muted">Settings for the whole site, saved to site.yml. Publish to make a change live.</p>
         <FileBanners file="site.yml" dirty={dirty} editor={editor} onKeepMine={() => save(true)} />
         <fieldset disabled={editor.saving} className="space-y-10">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-10">
           {SITE_SECTIONS.map((section) => (
             <section key={section.title} aria-labelledby={`section-${section.title}`}>
               <h2 id={`section-${section.title}`} className="mb-4 font-serif text-xl font-semibold">
@@ -168,7 +196,7 @@ export function SiteEditor({
                   const field = byName.get(name);
                   const id = `site-${name.replace(/\./g, "-")}`;
                   return (
-                    <div key={name}>
+                    <div key={name} onFocus={() => setFocused(name)}>
                       <label htmlFor={id} className="block text-sm font-medium">
                         {field?.label ?? name}
                         {field?.required && <span className="text-red-700"> *</span>}
@@ -181,7 +209,14 @@ export function SiteEditor({
               </div>
             </section>
           ))}
+          </div>
+          <div className="lg:sticky lg:top-20 lg:self-start">
+            <SitePreview data={data} focused={focused} themeCss={themePreview?.css ?? ""} />
+          </div>
+          </div>
           <ThemeSection
+            preview={themePreview}
+            previewError={themeError}
             form={themeForm}
             setForm={setThemeForm}
             fontFiles={loaded.fontFiles}
