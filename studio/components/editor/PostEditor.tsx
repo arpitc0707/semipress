@@ -124,11 +124,11 @@ export function PostEditor({
           body: JSON.stringify({ baseRaw: loaded.raw, changes, body, force }),
         });
         if (r.folder && r.folder !== folder) {
-          // A new slug renamed the post's folder: open the post at its new address.
+          // A new slug renamed the file: open it at its new address.
           window.dispatchEvent(new Event("studio:git-changed"));
-          if (r.rename?.status === "failed") window.alert(`The folder was renamed, but committing the rename failed: ${r.rename.message}`);
+          if (r.rename?.status === "failed") window.alert(`The ${kind} was renamed, but committing the rename failed: ${r.rename.message}`);
           baselineHash.current = r.hash;
-          router.replace(`/posts/${r.folder}`);
+          router.replace(`${isPost ? "/posts" : "/pages"}/${r.folder}`);
           return true;
         }
         await load();
@@ -142,7 +142,7 @@ export function PostEditor({
         setSaving(false);
       }
     },
-    [loaded, apiBase, folder, changes, body, load, suggestions, router],
+    [loaded, apiBase, folder, changes, body, load, suggestions, router, isPost, kind],
   );
 
   // Warn early when another editor (or Claude Code) changes the file.
@@ -270,8 +270,9 @@ export function PostEditor({
             </button>
           </Tooltip>
         )}
-        {isPost && (
+        {(
           <DeletePostButton
+            kind={kind}
             folder={folder}
             title={String(data.title ?? folder)}
             hash={loaded.hash}
@@ -325,9 +326,15 @@ export function PostEditor({
             : " The post isn't published, so no old address needs redirecting."}
         </Banner>
       )}
-      {!isPost && slug && slug !== folder && (
+      {!isPost && slug && slug !== savedSlug && /^[a-z0-9-]+$/.test(slug) && (
         <Banner>
-          The slug &quot;{slug}&quot; doesn&apos;t match the file name &quot;{folder}.md&quot;. The page publishes at /{slug}; the file isn&apos;t renamed.
+          Saving renames this page&apos;s file to pages/{slug}.md. Once you publish, /{savedSlug} redirects to /{slug}.
+        </Banner>
+      )}
+      {!isPost && savedSlug && savedSlug !== folder && slug === savedSlug && (
+        <Banner>
+          The slug &quot;{savedSlug}&quot; doesn&apos;t match the file name &quot;{folder}.md&quot;. The page publishes at /{savedSlug}. Change and save
+          the slug to rename the file.
         </Banner>
       )}
       {error && (

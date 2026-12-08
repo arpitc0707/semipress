@@ -5,6 +5,8 @@
 // sync-page.ts, sync-series.ts, and sync-site.ts by hand — this is
 // documentation, not a derived introspection of those files.
 
+import { DEFAULT_COLORS, DEFAULT_FONT_NAMES } from "./theme.js";
+
 export interface FrontmatterField {
   name: string;
   required: boolean;
@@ -87,7 +89,8 @@ export function getSchema(): ContentSchema {
     page: {
       location: "pages/*.md",
       frontmatter: [
-        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The page's address, /<slug>. Can't be a reserved word." },
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The page's address, /<slug>. Can't be a reserved word. Changing it renames the page's file when you save; once published, the old address redirects to the new one." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this page; each redirects to /<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this page. Each one redirects to the current address. The Studio adds one when you change the slug." },
         { name: "title", required: true, type: "string", label: "Title", description: "The page's heading." },
         { name: "description", required: false, type: "string", label: "Search description", description: "Shown in search results and link previews. Under 160 characters." },
         { name: "comments", required: false, type: "boolean", default: false, notes: "defaults to false", label: "Comments", description: "Allow reader comments on this page." },
@@ -96,7 +99,8 @@ export function getSchema(): ContentSchema {
     series: {
       location: "series/*.yml",
       fields: [
-        { name: "slug", required: true, type: "string", notes: "posts refer to a series by this slug", label: "URL slug", description: "The series address, /series/<slug>. Posts point at it, so it's fixed once created." },
+        { name: "slug", required: true, type: "string", notes: "posts refer to a series by this slug", label: "URL slug", description: "The series address, /series/<slug>. Changing it renames the series file and updates every post in the series when you save; once published, the old address redirects to the new one." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this series; each redirects to /series/<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this series. Each one redirects to the current address." },
         { name: "title", required: true, type: "string", label: "Title", description: "The series name, shown on its page and on each post in it." },
         { name: "blurb", required: false, type: "string", label: "Blurb", description: "One line under the series title." },
       ],
@@ -121,12 +125,12 @@ export function getSchema(): ContentSchema {
         { name: "images.icon", required: false, type: "path", notes: "navbar square icon, relative to the content folder; no icon when absent", label: "Icon", description: "Square icon beside the logo." },
         { name: "images.favicon", required: false, type: "path", notes: "browser-tab icon, relative to the content folder; none when absent", label: "Favicon", description: "Browser-tab icon." },
         { name: "images.watermark", required: false, type: "path", notes: "stamped on diagram PNGs at render time (png/jpg/webp/svg); diagrams get no watermark when absent", label: "Diagram watermark", description: "Stamped in the corner of every diagram. None when empty." },
-        { name: "theme.fonts.heading", required: false, type: "{ name: string, files: path[] }", notes: "font for titles and headings; files are .woff2/.woff/.ttf/.otf in the content folder, weight and style read from each file; Source Serif 4 when absent", label: "Heading font", description: "Titles and headings." },
-        { name: "theme.fonts.body", required: false, type: "{ name: string, files: path[] }", notes: "font for all other text, same rules as the heading font; Inter when absent", label: "Body font", description: "Post text and everything else." },
-        { name: "theme.colors.text", required: false, type: "hex colour", notes: 'main text colour; "#1a1a1a" when absent', label: "Text colour", description: "Body text and headings." },
-        { name: "theme.colors.background", required: false, type: "hex colour", notes: 'page background; "#fdfcfa" when absent', label: "Background colour", description: "The page background." },
-        { name: "theme.colors.accent", required: false, type: "hex colour", notes: 'links, quote borders and new diagrams; "#2f6e57" when absent', label: "Accent colour", description: "Links, quote borders and new diagrams." },
-        { name: "theme.colors.muted", required: false, type: "hex colour", notes: 'captions and secondary text; "#6b6b6b" when absent', label: "Muted colour", description: "Captions, dates and other secondary text." },
+        { name: "theme.fonts.heading", required: false, type: "{ name: string, files: path[] }", notes: `font for titles and headings; files are .woff2/.woff/.ttf/.otf in the content folder, weight and style read from each file; ${DEFAULT_FONT_NAMES.heading} when absent`, label: "Heading font", description: "Titles and headings." },
+        { name: "theme.fonts.body", required: false, type: "{ name: string, files: path[] }", notes: `font for all other text, same rules as the heading font; ${DEFAULT_FONT_NAMES.body} when absent`, label: "Body font", description: "Post text and everything else." },
+        { name: "theme.colors.text", required: false, type: "hex colour", notes: `main text colour; "${DEFAULT_COLORS.text}" when absent`, label: "Text colour", description: "Body text and headings." },
+        { name: "theme.colors.background", required: false, type: "hex colour", notes: `page background; "${DEFAULT_COLORS.background}" when absent`, label: "Background colour", description: "The page background." },
+        { name: "theme.colors.accent", required: false, type: "hex colour", notes: `links, quote borders and new diagrams; "${DEFAULT_COLORS.accent}" when absent`, label: "Accent colour", description: "Links, quote borders and new diagrams." },
+        { name: "theme.colors.muted", required: false, type: "hex colour", notes: `captions and secondary text; "${DEFAULT_COLORS.muted}" when absent`, label: "Muted colour", description: "Captions, dates and other secondary text." },
       ],
     },
   };

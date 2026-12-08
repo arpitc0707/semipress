@@ -129,8 +129,8 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 
 Built: slice 1 (post list, post editor, Suggest metadata, publish, commit and
 push), the theme, slice 2 (pages, series, site settings with a live preview)
-Copy for the newsletter, renaming and removing posts, and Make diagram; see
-`docs/specs/`. Still to do:
+Copy for the newsletter, renaming and removing posts, pages and series (one
+`redirect` table), and Make diagram; see `docs/specs/`. Still to do:
 
 - **Diagram follow-ups.** Make diagram is built
   (`docs/specs/2026-12-08-make-diagram-design.md`). Still to do: a publish-time
@@ -143,14 +143,9 @@ Copy for the newsletter, renaming and removing posts, and Make diagram; see
   **import a Google Doc** into a post (see documentation.md's writing
   workflow).
 
-- **Create a series from the post editor, and delete pages or series in the
-  Studio.** Left out of slice 2: deleting needs the same "remove from the
-  site" decision as posts (below).
-- **Renaming and removing pages and series.** Posts are done
-  (`docs/specs/2026-12-08-rename-and-remove-posts-design.md`): a slug change
-  renames the folder, the old address redirects, and a post whose file is
-  gone is removed on publish. Pages and series still keep orphaned rows; give
-  them the same matching and removal. Page slugs get no redirect yet.
+- **Rewrite site.yml links when a page is renamed.** Renaming a page leaves
+  nav and footer links on the old address, which redirects; the Studio could
+  update them in the same commit.
 - **Warn before removing a post that has comments.** Removal deletes the
   row; once comments exist they go with it (cascade). The publish preview
   should say how many.

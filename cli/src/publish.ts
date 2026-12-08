@@ -11,6 +11,7 @@ import { syncSite, getWatermark, parseSiteYml } from "./sync/sync-site.js";
 import type { SyncAction } from "./sync/shared.js";
 import { ValidationError } from "./errors.js";
 import { getSql } from "./db.js";
+import { findOrphans, type ContentKind } from "./sync/identity.js";
 
 export type PublishKind = "series" | "site" | "post" | "page";
 // previousSlug: set when a post's slug changed; its old address redirects.
@@ -67,55 +68,65 @@ export async function publishContent(
     onItem?.(kind, item);
   };
 
+  const matched = { post: new Set<string>(), page: new Set<string>(), series: new Set<string>() };
+  const keep = (kind: keyof typeof matched, id: string | undefined) => id && matched[kind].add(id);
+  const item = ({ id: _id, ...rest }: Omit<PublishItem, "sources"> & { id?: string; sources?: string[] }, sources: string[]): PublishItem => ({ ...rest, sources });
+
   for (const file of series) {
-    const r = await named(() => syncSeries(file, { dryRun }));
-    report("series", result.series, { slug: String(r.slug), action: r.action, sources: [rel(file)] });
+    const r = await named(() => syncSeries(file, contentDir, { dryRun }));
+    keep("series", r.id);
+    report("series", result.series, item(r, [rel(file)]));
   }
   if (siteYml) {
     const r = await named(() => syncSite(siteYml, { dryRun }));
     report("site", result.site, { slug: r.slug, action: r.action, sources: await siteSources(siteYml, contentDir) });
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
-  const matchedPostIds = new Set<string>();
   for (const file of posts) {
-    const { id, ...r } = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
-    if (id) matchedPostIds.add(id);
-    report("post", result.posts, r);
+    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
+    keep("post", r.id);
+    report("post", result.posts, item(r, r.sources));
   }
-  await removeOrphanedPosts(contentDir, posts.length, matchedPostIds, dryRun, (item) => report("post", result.posts, item));
+  const total = posts.length + pages.length + series.length;
+  await removeOrphans("post", total, contentDir, matched.post, dryRun, (i) => report("post", result.posts, i));
   for (const file of pages) {
-    const r = await named(() => syncPage(file, { dryRun }));
-    report("page", result.pages, { slug: r.slug, action: r.action, sources: [rel(file)] });
+    const r = await named(() => syncPage(file, contentDir, { dryRun }));
+    keep("page", r.id);
+    report("page", result.pages, item(r, [rel(file)]));
   }
+  await removeOrphans("page", total, contentDir, matched.page, dryRun, (i) => report("page", result.pages, i));
+  // Last: posts may have just moved off a series that is going away.
+  await removeOrphans("series", total, contentDir, matched.series, dryRun, (i) => report("series", result.series, i));
 
   result.summary = summarize([...result.series, ...result.site, ...result.posts, ...result.pages]);
   return result;
 }
 
-// A post row that no file matched has lost its file (deleted, or renamed by
-// hand along with its slug), so it comes off the site: listed as
-// would-remove in a dry run, deleted on publish. Its diagram links and slug
-// redirects go with it (on delete cascade); the diagrams themselves stay.
-async function removeOrphanedPosts(
-  contentDir: string,
-  postFileCount: number,
+// A row that no file matched has lost its file (deleted, or renamed by hand
+// along with its slug), so it comes off the site: listed as would-remove in a
+// dry run, deleted on publish. Its redirects go with it (on delete cascade);
+// a post's diagrams stay. A series still used by a post can't go: publishing
+// stops and names the posts.
+async function removeOrphans(
+  kind: ContentKind,
+  contentFileCount: number,
+  folder: string,
   matched: Set<string>,
   dryRun: boolean,
   report: (item: PublishItem) => void,
 ): Promise<void> {
   const sql = getSql();
-  const rows = await sql`select id, slug from post order by slug`;
-  const orphans = rows.filter((r) => !matched.has(String(r.id)));
-  if (!orphans.length) return;
-  // No post files at all most likely means the wrong folder, not that every
-  // post should disappear from the site.
-  if (postFileCount === 0) {
-    throw new ValidationError(
-      `No post files found in ${path.join(contentDir, "posts")}, but the site has ${orphans.length} post(s). Publishing stopped rather than removing them all; check the content folder.`,
-    );
-  }
+  const orphans = await findOrphans(sql, kind, matched, contentFileCount, folder);
   for (const row of orphans) {
-    if (!dryRun) await sql`delete from post where id = ${row.id}`;
-    report({ slug: String(row.slug), action: dryRun ? "would-remove" : "removed", sources: [] });
+    if (kind === "series") {
+      const users = await sql`select slug from post where series_id = ${row.id} order by slug`;
+      if (users.length) {
+        throw new ValidationError(
+          `The series "${row.slug}" has no file any more, but these posts still belong to it on the site: ${users.map((u) => u.slug).join(", ")}. Move them to another series (or out of it) and publish again.`,
+        );
+      }
+    }
+    if (!dryRun) await sql`delete from ${sql(kind)} where id = ${row.id}`;
+    report({ slug: row.slug, action: dryRun ? "would-remove" : "removed", sources: [] });
   }
 }

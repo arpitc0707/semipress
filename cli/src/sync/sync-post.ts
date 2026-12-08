@@ -8,6 +8,7 @@ import { renderDiagramToPng } from "../diagrams/render-diagram.js";
 import { getSql, getStorageClient } from "../db.js";
 import { ValidationError, NetworkError } from "../errors.js";
 import { assertNotReserved, assertValidSlug, sha256, type SyncAction } from "./shared.js";
+import { findRow, readPreviousSlugs, writeRedirects } from "./identity.js";
 import type { Root } from "mdast";
 
 // Must be diagrams/<topic>/<file>, exactly one subfolder deep — same shape
@@ -34,19 +35,6 @@ function validateDiagramSrc(src: string, filePath: string): void {
   if (!DIAGRAM_SRC_RE.test(src)) {
     throw new ValidationError(`Invalid diagram src "${src}" in ${filePath}: must be diagrams/<topic>/<file>`);
   }
-}
-
-// previous_slugs: a list of valid slugs other than the post's own.
-function readPreviousSlugs(value: unknown, slug: string, filePath: string): string[] {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) throw new ValidationError(`previous_slugs in ${filePath} must be a list of slugs`);
-  const out: string[] = [];
-  for (const item of value) {
-    const old = String(item);
-    assertValidSlug(old, filePath);
-    if (old !== slug && !out.includes(old)) out.push(old);
-  }
-  return out;
 }
 
 export async function syncPost(
@@ -110,26 +98,10 @@ export async function syncPost(
 
   const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
 
-  // A post's row is found by its file, then by its slug, then by one of its
-  // previous_slugs, so a post whose slug changed, whose folder was renamed,
-  // or both (the Studio records the old slug in previous_slugs), updates its
-  // existing row and keeps its id.
-  const COLS = sql`id, slug, source_path, content_hash, published_at`;
-  const [byPath] = await sql`select ${COLS} from post where source_path = ${sourcePath}`;
-  const [bySlug] = byPath?.slug === slug ? [byPath] : await sql`select ${COLS} from post where slug = ${slug}`;
-  if (byPath && bySlug && bySlug.id !== byPath.id) {
-    throw new ValidationError(`The slug "${slug}" in ${filePath} is already used by another post (${bySlug.source_path})`);
-  }
-  let existing = byPath ?? bySlug;
-  if (!existing && previousSlugs.length) {
-    const byPrevious = await sql`select ${COLS} from post where slug = any(${previousSlugs})`;
-    if (byPrevious.length > 1) {
-      throw new ValidationError(`previous_slugs in ${filePath} match more than one post (${byPrevious.map((r) => r.slug).join(", ")})`);
-    }
-    existing = byPrevious[0];
-  }
+  // Found by file, then slug, then previous_slugs (see identity.ts).
+  const existing = await findRow(sql, "post", { sourcePath, slug, previousSlugs, filePath, columns: ["content_hash", "published_at"] });
   const previousSlug = existing && existing.slug !== slug ? String(existing.slug) : undefined;
-  const moved = Boolean(existing) && existing.source_path !== sourcePath;
+  const moved = !!existing && existing.source_path !== sourcePath;
   const base = { slug, sources, ...(previousSlug ? { previousSlug } : {}), ...(existing ? { id: String(existing.id) } : {}) };
   if (existing && existing.content_hash === contentHash && !previousSlug && !moved) {
     return { action: "unchanged", ...base };
@@ -227,20 +199,10 @@ export async function syncPost(
     }
     const post = { id: postId };
 
-    // Old addresses redirect to this post: every slug in previous_slugs, plus
-    // the slug a published post had until now (a rename made outside the
-    // Studio, without previous_slugs). Keyed by post id, so a post renamed
-    // twice sends both old addresses to its current one. Redirects are only
-    // added; one goes when its slug is used again (a new post took the
-    // address, or this post was renamed back) or when the post is deleted.
-    await tx`delete from post_slug_redirect where old_slug = ${slug}`;
+    // Old addresses redirect here: every slug in previous_slugs, plus the
+    // slug a published post had until now (a rename made outside the Studio).
     const redirectFrom = [...previousSlugs, ...(previousSlug && existing?.published_at && !previousSlugs.includes(previousSlug) ? [previousSlug] : [])];
-    for (const old of redirectFrom) {
-      await tx`
-        insert into post_slug_redirect (old_slug, post_id) values (${old}, ${postId})
-        on conflict (old_slug) do update set post_id = excluded.post_id
-      `;
-    }
+    await writeRedirects(tx, "post", postId, slug, redirectFrom);
 
     const diagramIds: string[] = [];
     for (const src of diagramSrcs) {

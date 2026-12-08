@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { DEFAULT_EMPTY_STATE, getSiteSettings } from "@/lib/site";
 import { getSeriesBySlug, getSeriesPosts } from "@/lib/series";
+import { getRedirect } from "@/lib/redirects";
 import { PostListItem } from "@/components/PostListItem";
 
 export const revalidate = 300;
@@ -26,6 +27,9 @@ export default async function SeriesPage({
   const { slug } = await params;
   const series = await getSeriesBySlug(slug);
   if (!series) {
+    // An old address of a renamed series: send readers to its current one.
+    const target = await getRedirect(`/series/${slug}`);
+    if (target) permanentRedirect(target);
     notFound();
   }
 

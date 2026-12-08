@@ -1,6 +1,6 @@
 # Rename and remove pages and series; one redirect table
 
-Status: approved, not built. Date: 2026-12-08.
+Status: built. Date: 2026-12-08.
 
 ## Goal
 
@@ -58,7 +58,8 @@ Shared by posts, pages and series:
   series, site, posts, post removal, pages, page removal, then series removal
   last (posts may have just moved off a series). A series still used by a post
   row stops publishing with a validation error naming the posts. An empty
-  folder with rows in the table refuses, per kind.
+  content folder with no posts, pages or series at all refuses (built: one
+  check across kinds, not per kind, so deleting your only page still works).
 
 `PublishItem.previousSlug` and the summary counts already cover all kinds.
 

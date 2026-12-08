@@ -23,14 +23,14 @@ test("syncs a series, reports unchanged on a repeat, and would-sync on a dry run
 
   const sql = getSql();
   await write("Version One");
-  const first = await syncSeries(seriesFile);
+  const first = await syncSeries(seriesFile, path.dirname(path.dirname(seriesFile)));
   assert.equal(first.action, "synced");
 
-  const second = await syncSeries(seriesFile);
+  const second = await syncSeries(seriesFile, path.dirname(path.dirname(seriesFile)));
   assert.equal(second.action, "unchanged");
 
   await write("Version Two");
-  const dryRun = await syncSeries(seriesFile, { dryRun: true });
+  const dryRun = await syncSeries(seriesFile, path.dirname(path.dirname(seriesFile)), { dryRun: true });
   assert.equal(dryRun.action, "would-sync");
 
   const [row] = await sql`select title from series where slug = ${"agent-test-series"}`;
@@ -43,9 +43,9 @@ test("rejects a series with an invalid slug or missing title", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-series-test-"));
   const badSlug = path.join(dir, "bad-slug.yml");
   await fs.writeFile(badSlug, yaml.dump({ slug: "Not A Slug", title: "T" }));
-  await assert.rejects(() => syncSeries(badSlug, { dryRun: true }), ValidationError);
+  await assert.rejects(() => syncSeries(badSlug, path.dirname(path.dirname(badSlug)), { dryRun: true }), ValidationError);
 
   const noTitle = path.join(dir, "no-title.yml");
   await fs.writeFile(noTitle, yaml.dump({ slug: "ok-slug" }));
-  await assert.rejects(() => syncSeries(noTitle, { dryRun: true }), ValidationError);
+  await assert.rejects(() => syncSeries(noTitle, path.dirname(path.dirname(noTitle)), { dryRun: true }), ValidationError);
 });

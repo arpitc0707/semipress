@@ -75,11 +75,53 @@ test("lists series with their post counts and saves only changed lines", async (
   );
 });
 
-test("a series slug can't change and the title can't be cleared", async () => {
+test("a series title can't be cleared, and a slug must be valid", async () => {
   const dir = await contentDir();
   const { raw } = await readSeriesFile(dir, "basics");
-  await assert.rejects(saveSeriesFile(dir, "basics", { baseRaw: raw, changes: { slug: "other" } }), refused(400));
+  await assert.rejects(saveSeriesFile(dir, "basics", { baseRaw: raw, changes: { slug: "Not Valid" } }), refused(400));
   await assert.rejects(saveSeriesFile(dir, "basics", { baseRaw: raw, changes: { title: null } }), refused(422, /title/));
+});
+
+test("renaming a series renames its file, records the old slug and moves its posts, outside Git too", async () => {
+  const dir = await contentDir();
+  const { raw, posts } = await readSeriesFile(dir, "basics");
+  assert.deepEqual(posts, ["one"]);
+  const r = await saveSeriesFile(dir, "basics", { baseRaw: raw, changes: { slug: "fundamentals" } });
+  assert.equal(r.folder, "fundamentals");
+  assert.deepEqual(r.posts, ["one"]);
+  assert.equal(r.rename?.status, "not-a-repo");
+  const renamed = await fs.readFile(path.join(dir, "series", "fundamentals.yml"), "utf8");
+  assert.match(renamed, /# working title/, "untouched lines keep their bytes");
+  assert.match(renamed, /slug: fundamentals/);
+  assert.match(renamed, /previous_slugs:\n\s*- basics/);
+  await assert.rejects(fs.access(path.join(dir, "series", "basics.yml")));
+  assert.match(await fs.readFile(path.join(dir, "posts", "one", "post.md"), "utf8"), /series: fundamentals\nseries_order: 1/);
+});
+
+test("a series with posts can't be deleted; an empty one can", async () => {
+  const { deleteSeriesFile } = await import("../lib/series-file.ts");
+  const dir = await contentDir();
+  const { hash } = await readSeriesFile(dir, "basics");
+  await assert.rejects(deleteSeriesFile(dir, "basics", hash), refused(409, /one/));
+  await createSeries(dir, { title: "Empty", slug: "empty" });
+  const empty = await readSeriesFile(dir, "empty");
+  assert.equal((await deleteSeriesFile(dir, "empty", empty.hash)).commit.status, "not-a-repo");
+  await assert.rejects(fs.access(path.join(dir, "series", "empty.yml")));
+});
+
+test("renaming a page renames its file and records the old slug; deleting removes it", async () => {
+  const { deletePage } = await import("../lib/pages.ts");
+  const dir = await contentDir();
+  const { raw } = await readPage(dir, "about");
+  const r = await savePage(dir, "about", { baseRaw: raw, changes: { slug: "about-me" }, body: splitPost(raw).body });
+  assert.equal(r.folder, "about-me");
+  const moved = await fs.readFile(path.join(dir, "pages", "about-me.md"), "utf8");
+  assert.match(moved, /slug: about-me/);
+  assert.match(moved, /previous_slugs:\n\s*- about/);
+  await assert.rejects(fs.access(path.join(dir, "pages", "about.md")));
+  const { hash } = await readPage(dir, "about-me");
+  await deletePage(dir, "about-me", hash);
+  await assert.rejects(fs.access(path.join(dir, "pages", "about-me.md")));
 });
 
 test("New series creates the file and refuses a taken slug", async () => {

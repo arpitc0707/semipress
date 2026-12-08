@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getContentDir } from "@/lib/config";
-import { readPage, savePage } from "@/lib/pages";
+import { deletePage, readPage, savePage } from "@/lib/pages";
 import { splitPost } from "@/lib/frontmatter-edit";
 import { toErrorResponse } from "@/lib/http";
 import { StudioError } from "@/lib/errors";
@@ -33,6 +33,17 @@ export async function PUT(request: Request, { params }: Context) {
     const { name } = await params;
     const input = (await request.json()) as MarkdownSaveInput;
     return NextResponse.json(await savePage(getContentDir(), name, input));
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
+
+export async function DELETE(request: Request, { params }: Context) {
+  try {
+    const { name } = await params;
+    const input = (await request.json().catch(() => ({}))) as { hash?: unknown };
+    if (typeof input.hash !== "string") throw new StudioError("Expected the hash of the page as you opened it", 400);
+    return NextResponse.json(await deletePage(getContentDir(), name, input.hash));
   } catch (err) {
     return toErrorResponse(err);
   }

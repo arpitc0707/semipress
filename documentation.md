@@ -56,14 +56,17 @@ enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
 `logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
 public Storage buckets, `0007` `theme_css` (the theme from `site.yml`), `0008`
 `creator_bio_md` / `creator_bio_html` (the old `bio_md` / `bio_html`, copied
-across), `0009`, which drops `bio_md` / `bio_html`, and `0010`
-`post_slug_redirect` (old slug → post id, public read; see *Renaming and
-removing posts*). 0008 and 0009 are a
+across), `0009`, which drops `bio_md` / `bio_html`, `0010`
+`post_slug_redirect` (replaced by 0011), and `0011`: `source_path` on `page`
+and `series`, and one `redirect` table for every kind (old path → exactly one
+of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
+cascade; see *Renaming and removing*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0010 applied (0010 on 2026-12-08). A new
+hosted project has 0001–0010 applied (0010 on 2026-12-08); 0011 is next. A new
 project applies them all in order before running the site or `semi publish`. There is no local
-Supabase, so tests run against the real database.
+Supabase project for tests; run the DB-gated tests against a throwaway local
+Postgres (see *Tests*), never a live publication's database.
 
 ### Public site (`web/`)
 
@@ -160,13 +163,13 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 82 unit tests plus 18 DB-gated ones that run only with
+`cli`: 83 unit tests plus 22 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
 Postgres with the migrations applied works (on 2026-12-08 all 100 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 129
-unit tests and 18 Playwright e2e tests (a global setup visits every page
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 132
+unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
 [The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
@@ -266,26 +269,32 @@ nothing needs publishing:
 - A post counts as changed when its text or any diagram it references changed.
   Changing the watermark image re-renders every diagram.
 
-#### Renaming and removing posts
+#### Renaming and removing
 
-- **Finding a post's row.** Publishing looks up each post by its file path,
-  then by its slug, then by any slug in its `previous_slugs`. A post whose
-  slug changed, whose folder moved, or both, updates its existing row and
-  keeps its id (comments will stay attached once they exist). A slug that
-  belongs to a different post is a validation error.
-- **Redirects.** Every slug in a post's `previous_slugs` redirects to
-  `/p/<slug>` (308), and so does the slug a published post had until now when
-  only the slug changed in the same file. The Studio adds the old slug to
-  `previous_slugs` when you change a published or scheduled post's slug.
-  Redirects are only added: one goes away when a post takes that slug again
-  or when its post is deleted, not when you delete the entry from the list.
-- **Removal.** A post row that no file matches is deleted from the site on
-  the next publish, with its diagram links and redirects; the diagrams stay.
-  If the content folder has no post files at all but the site has posts,
+Posts, pages and series follow the same rules (`cli/src/sync/identity.ts`).
+
+- **Finding an item's row.** Publishing looks up each post, page or series by
+  its file path, then by its slug, then by any slug in its `previous_slugs`.
+  An item whose slug changed, whose file moved, or both, updates its existing
+  row and keeps its id (comments will stay attached once they exist). A slug
+  that belongs to a different item of the same kind is a validation error.
+- **Redirects.** Every slug in `previous_slugs` redirects (308) to the item's
+  current address: `/p/<slug>`, `/<slug>` or `/series/<slug>`. So does the
+  slug an item had until now when only the slug changed in the same file
+  (posts only once published). The Studio adds the old slug to
+  `previous_slugs` when you change a slug (posts: published or scheduled
+  ones). Redirects live in one `redirect` table keyed by the old path.
+  They're only added: one goes away when an item takes that address again or
+  when its item is deleted, not when you delete the entry from the list.
+- **Removal.** A row that no file matches is deleted from the site on the next
+  publish, with its redirects (and a post's diagram links; the diagrams stay).
+  Series go last, after posts have synced; a series whose file is gone but
+  that posts still use stops publishing and names the posts. If the content
+  folder has no posts, pages or series at all but the site has some,
   publishing stops instead (it's probably the wrong `--content-dir`).
-- **Renaming by hand.** Changing the slug and moving the folder outside the
+- **Renaming by hand.** Changing the slug and moving the file outside the
   Studio, without adding the old slug to `previous_slugs`, can't be linked:
-  it publishes as a new post plus a removal, with no redirect.
+  it publishes as a new item plus a removal, with no redirect.
 
 On failure it prints `{ "ok": false, "error": { "type": "...", "message": "..." } }`
 and exits with a non-zero code. Read the `message`, fix the file it names and
@@ -330,6 +339,17 @@ link without opening the browser. Stop it with Ctrl+C.
   folder already out of step with its saved slug gets a **Rename folder**
   button. The publish preview shows renames as "Renamed from …; … will
   redirect".
+- **Pages:** saving a new slug renames `pages/<old>.md` to `pages/<new>.md`,
+  adds the old slug to `previous_slugs` and commits ("Rename page: old →
+  new"); a banner says so first. **Delete** commits the deletion; the page
+  stays on the site until the next publish. Nav and footer links in
+  `site.yml` aren't rewritten: the old address redirects.
+- **Series:** the slug is editable on the Series tab. Saving a new one renames
+  `series/<old>.yml`, adds `previous_slugs`, and rewrites `series:` in every
+  post of that series, in one commit ("Rename series: old → new"); the banner
+  lists the posts first. **Delete series** works only when no post uses it.
+- **New series from a post:** the post's Series field has **New series…**,
+  which creates `series/<slug>.yml` and selects it.
 - **Editor:** **Details** is a form for the frontmatter, built from
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
   styles and shows diagrams as they'll be published. Drag the divider between
@@ -475,7 +495,7 @@ theme:
   colors:                 # hex
     text: "#1a1a1a"
     background: "#fdfcfa"
-    accent: "#2f6e57"     # links, quote borders, new diagrams
+    accent: "#1a6f9e"     # links, quote borders, new diagrams
     muted: "#6b6b6b"      # captions, dates, secondary text
 ```
 
@@ -692,8 +712,8 @@ The style brief comes from two places in the content folder, plus a few fixed ho
 
 - **From `site.yml`'s `theme`** (shared with the site): the font (the body
   font), the text colour and the main accent. Each colour's light **tint** for
-  fills is worked out as 25% colour, 75% white (which turns `#2f6e57` into
-  `#cbdbd5`). With no theme, the site's defaults apply.
+  fills is worked out as 25% colour, 75% white (which turns `#1a6f9e` into
+  `#c6dbe7`). With no theme, the site's defaults apply.
 - **From `diagram-style.yml`** (diagrams only): the diagram background, an
   optional second accent for telling two groups apart (its tint is worked out
   the same way), the canvas and the watermark clearance. No third accent hue:

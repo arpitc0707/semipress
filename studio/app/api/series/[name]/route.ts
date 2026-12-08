@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getContentDir } from "@/lib/config";
-import { readSeriesFile, saveSeriesFile } from "@/lib/series-file";
+import { deleteSeriesFile, readSeriesFile, saveSeriesFile } from "@/lib/series-file";
 import { toErrorResponse } from "@/lib/http";
 import { StudioError } from "@/lib/errors";
 
@@ -30,6 +30,17 @@ export async function PUT(request: Request, { params }: Context) {
     return NextResponse.json(
       await saveSeriesFile(getContentDir(), name, { baseRaw: input.baseRaw, changes: input.changes as Record<string, unknown>, force: !!input.force }),
     );
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
+
+export async function DELETE(request: Request, { params }: Context) {
+  try {
+    const { name } = await params;
+    const input = (await request.json().catch(() => ({}))) as { hash?: unknown };
+    if (typeof input.hash !== "string") throw new StudioError("Expected the hash of the series as you opened it", 400);
+    return NextResponse.json(await deleteSeriesFile(getContentDir(), name, input.hash));
   } catch (err) {
     return toErrorResponse(err);
   }

@@ -10,12 +10,14 @@ type State = { step: "closed" } | { step: "confirm" } | { step: "deleting" } | {
 // `savedStatus` is the status in the file on disk, not the unsaved form. A
 // published post can be deleted too: the next publish removes it from the site.
 export function DeletePostButton({
+  kind = "post",
   folder,
   title,
   hash,
   savedStatus,
   dirty,
 }: {
+  kind?: "post" | "page";
   folder: string;
   title: string;
   hash: string;
@@ -24,15 +26,18 @@ export function DeletePostButton({
 }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ step: "closed" });
-  const live = savedStatus === "published" || savedStatus === "scheduled";
+  // Pages have no status: once published, a page is live.
+  const live = kind === "page" || savedStatus === "published" || savedStatus === "scheduled";
+  const file = kind === "post" ? `posts/${folder}/` : `pages/${folder}.md`;
+  const back = kind === "post" ? "/" : "/pages";
 
   async function confirmDelete() {
     setState({ step: "deleting" });
     try {
-      const { commit } = await api<{ commit: Commit }>(`/api/posts/${folder}`, { method: "DELETE", body: JSON.stringify({ hash }) });
+      const { commit } = await api<{ commit: Commit }>(`/api/${kind}s/${folder}`, { method: "DELETE", body: JSON.stringify({ hash }) });
       window.dispatchEvent(new Event("studio:git-changed"));
       if (commit.status === "failed") setState({ step: "commit-failed", message: commit.message });
-      else router.push("/");
+      else router.push(back);
     } catch (err) {
       setState({ step: "error", message: (err as Error).message });
     }
@@ -46,23 +51,24 @@ export function DeletePostButton({
         Delete
       </button>
       {state.step !== "closed" && (
-        <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label="Delete post">
+        <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label={`Delete ${kind}`}>
           <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">
             <h2 className="font-serif text-xl font-semibold">Delete “{title}”?</h2>
             {state.step === "confirm" && (
               <div className="space-y-2 text-sm">
                 <p>
-                  This deletes the folder <code>posts/{folder}/</code> and everything in it, then commits the deletion to your
-                  content repo. You can restore it from Git history.
+                  This deletes <code>{file}</code>
+                  {kind === "post" ? " and everything in it" : ""}, then commits the deletion to your content repo. You can restore it
+                  from Git history.
                 </p>
                 {live ? (
                   <p className="text-amber-800">
-                    This post is {savedStatus}. It stays on the site until you publish; publishing then removes it, and its old
-                    addresses stop working.
+                    {kind === "post" ? `This post is ${savedStatus}.` : "If this page is on the site,"} It stays on the site until you
+                    publish; publishing then removes it, and its old addresses stop working.
                   </p>
                 ) : (
                   <p className="text-muted">
-                    A draft that was never committed can&apos;t be restored. If an earlier version of this post is on the site, the
+                    A draft that was never committed can&apos;t be restored. If an earlier version of this {kind} is on the site, the
                     next publish removes it.
                   </p>
                 )}
@@ -82,8 +88,8 @@ export function DeletePostButton({
             )}
             <div className="flex justify-end gap-2">
               {state.step === "commit-failed" ? (
-                <button onClick={() => router.push("/")} className="rounded px-4 py-2 text-sm">
-                  Back to posts
+                <button onClick={() => router.push(back)} className="rounded px-4 py-2 text-sm">
+                  Back to {kind}s
                 </button>
               ) : (
                 <button onClick={close} disabled={state.step === "deleting"} className="rounded px-4 py-2 text-sm">
@@ -92,7 +98,7 @@ export function DeletePostButton({
               )}
               {state.step === "confirm" && (
                 <button onClick={confirmDelete} className="rounded bg-red-700 px-4 py-2 text-sm font-medium text-white">
-                  Delete post
+                  Delete {kind}
                 </button>
               )}
             </div>

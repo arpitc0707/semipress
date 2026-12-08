@@ -25,7 +25,7 @@ const FORMATS: { value: DiagramFormat; label: string; hint: string }[] = [
 
 // The live preview frame: canvas HTML as is, an ERD in the same page the file
 // will hold (colours approximate until "Preview as published").
-const PREVIEW_THEME = { font: "Inter", text: "#1a1a1a", accent: "#2f6e57", accentTint: "#cbdbd5", background: "#ffffff" };
+const PREVIEW_THEME = { font: "Inter", text: "#1a1a1a", accent: "#1a6f9e", accentTint: "#c6dbe7", background: "#ffffff" };
 
 export function DiagramDialog({
   target,

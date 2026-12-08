@@ -5,7 +5,10 @@ import { Document } from "yaml";
 import { parseFrontmatter, RESERVED_SLUGS, validatePage } from "@semipress/cli/lib";
 import { StudioError } from "./errors";
 import { FOLDER_RE, hashText } from "./posts";
-import { saveMarkdownFile, type MarkdownSaveInput } from "./save";
+import { saveMarkdownFile, withPreviousSlug, type MarkdownSaveInput } from "./save";
+import { moveAndCommit } from "./rename";
+import { withLock, type CommitOutcome } from "./publish-flow";
+import { commitFiles, isRepo } from "./git";
 import { addSiteLink, type LinkPlace } from "./site-file";
 
 // The only way the Studio turns a request into a page path.
@@ -40,17 +43,59 @@ export async function readPage(contentDir: string, name: string): Promise<{ raw:
   return { raw, hash: hashText(raw) };
 }
 
-export async function savePage(contentDir: string, name: string, input: MarkdownSaveInput): Promise<{ hash: string }> {
-  return saveMarkdownFile(pagePath(contentDir, name), input, {
+// Saving a new slug renames pages/<old>.md to pages/<new>.md, records the old
+// slug in previous_slugs (so the old address redirects once published) and
+// commits the rename. `name` in the result is where the page now lives.
+export async function savePage(
+  contentDir: string,
+  name: string,
+  input: MarkdownSaveInput,
+): Promise<{ hash: string; folder: string; rename?: CommitOutcome }> {
+  let base: Record<string, unknown> = {};
+  try {
+    base = parseFrontmatter(input.baseRaw).data;
+  } catch {
+    base = {};
+  }
+  const next = input.changes.slug;
+  const slugChanged = typeof next === "string" && FOLDER_RE.test(next) && !RESERVED_SLUGS.has(next) && next !== base.slug;
+  const renameTo = slugChanged && next !== name ? (next as string) : null;
+  if (renameTo && (await fs.stat(pagePath(contentDir, renameTo)).then(() => true, () => false))) {
+    throw new StudioError(`A file named "${renameTo}.md" already exists in pages/, so this page can't be renamed to match its slug`, 422);
+  }
+  const changes = slugChanged ? withPreviousSlug(input.changes, base, next as string, true) : input.changes;
+  const { hash } = await saveMarkdownFile(pagePath(contentDir, name), { ...input, changes }, {
     notFound: `Page "${name}" not found`,
     // Never write a page that publishing would reject.
-    check: (next) => {
+    check: (text) => {
       try {
-        validatePage(parseFrontmatter(next).data, `pages/${name}.md`);
+        validatePage(parseFrontmatter(text).data, `pages/${name}.md`);
       } catch (err) {
         throw new StudioError((err as Error).message, 422);
       }
     },
+  });
+  if (!renameTo) return { hash, folder: name };
+  const rename = await withLock(() =>
+    moveAndCommit(contentDir, [{ from: `pages/${name}.md`, to: `pages/${renameTo}.md` }], [], `Rename page: ${name} → ${renameTo}`),
+  );
+  return { hash, folder: renameTo, rename };
+}
+
+// Deletes pages/<name>.md and commits the deletion. The page stays on the
+// site until the next publish, which removes it.
+export async function deletePage(contentDir: string, name: string, expectedHash: string): Promise<{ commit: CommitOutcome }> {
+  return withLock(async () => {
+    const { hash } = await readPage(contentDir, name);
+    if (hash !== expectedHash) throw new StudioError("This page changed on disk since you opened it. Reload it, then delete.", 409);
+    await fs.rm(pagePath(contentDir, name));
+    if (!(await isRepo(contentDir))) return { commit: { status: "not-a-repo" } };
+    try {
+      const r = await commitFiles(contentDir, [`pages/${name}.md`], `Delete page: ${name}`);
+      return { commit: r.committed ? { status: "committed", sha: r.sha!, files: [`pages/${name}.md`] } : { status: "nothing-to-commit" } };
+    } catch (err) {
+      return { commit: { status: "failed", message: (err as Error).message } };
+    }
   });
 }
 

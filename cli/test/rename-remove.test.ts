@@ -7,6 +7,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { syncPost } from "../src/sync/sync-post.ts";
+import { syncPage } from "../src/sync/sync-page.ts";
+import { syncSeries } from "../src/sync/sync-series.ts";
 import { publishContent } from "../src/publish.ts";
 import { getSql } from "../src/db.ts";
 import { ValidationError } from "../src/errors.ts";
@@ -32,7 +34,7 @@ async function writePost(dir: string, folder: string, fm: string): Promise<strin
 }
 
 const row = async (slug: string) => (await getSql()`select id, slug, source_path from post where slug = ${slug}`)[0];
-const redirect = async (old: string) => (await getSql()`select post_id from post_slug_redirect where old_slug = ${old}`)[0];
+const redirect = async (old: string) => (await getSql()`select post_id from redirect where old_path = ${"/p/" + old}`)[0];
 const cleanup = async (...slugs: string[]) => {
   await getSql()`delete from post where slug = any(${slugs})`;
 };
@@ -107,6 +109,64 @@ test("an empty posts folder refuses to remove every post", opts, async () => {
   const a = unique();
   await syncPost(await writePost(dir, a, `slug: ${a}`), dir);
   await fs.rm(path.join(dir, "posts"), { recursive: true });
-  await assert.rejects(publishContent(dir, { dryRun: true }), (e: Error) => e instanceof ValidationError && /No post files found/.test(e.message));
+  await assert.rejects(publishContent(dir, { dryRun: true }), (e: Error) => e instanceof ValidationError && /No posts, pages or series found/.test(e.message));
   await cleanup(a);
+});
+
+async function writeFile(dir: string, rel: string, text: string): Promise<string> {
+  const file = path.join(dir, rel);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, text);
+  return file;
+}
+const pathRedirect = async (oldPath: string) => (await getSql()`select post_id, page_id, series_id from redirect where old_path = ${oldPath}`)[0];
+
+test("a page renamed with previous_slugs keeps its row and redirects /old", opts, async () => {
+  const dir = await contentDir();
+  const [a, b] = [unique(), unique()];
+  const first = await syncPage(await writeFile(dir, `pages/${a}.md`, `---\ntitle: A\nslug: ${a}\n---\n\nHi.\n`), dir);
+  await fs.rm(path.join(dir, "pages", `${a}.md`));
+  const moved = await syncPage(await writeFile(dir, `pages/${b}.md`, `---\ntitle: A\nslug: ${b}\nprevious_slugs: [${a}]\n---\n\nHi.\n`), dir);
+  assert.equal(moved.id, first.id);
+  assert.equal(moved.previousSlug, a);
+  assert.equal((await pathRedirect(`/${a}`)).page_id, first.id);
+  await getSql()`delete from page where id = ${first.id}`;
+  assert.equal(await pathRedirect(`/${a}`), undefined);
+});
+
+test("a series renamed with previous_slugs keeps its row, its posts follow, and /series/old redirects", opts, async () => {
+  const dir = await contentDir();
+  const [s1, s2, p] = [unique(), unique(), unique()];
+  const first = await syncSeries(await writeFile(dir, `series/${s1}.yml`, `slug: ${s1}\ntitle: S\n`), dir);
+  await syncPost(await writePost(dir, p, `slug: ${p}\nseries: ${s1}\nseries_order: 1`), dir);
+  await fs.rm(path.join(dir, "series", `${s1}.yml`));
+  const moved = await syncSeries(await writeFile(dir, `series/${s2}.yml`, `slug: ${s2}\ntitle: S\nprevious_slugs: [${s1}]\n`), dir);
+  assert.equal(moved.id, first.id);
+  assert.equal((await pathRedirect(`/series/${s1}`)).series_id, first.id);
+  // The post's series: line now names the new slug; it still points at the same row.
+  await fs.writeFile(path.join(dir, "posts", p, "post.md"), `---\ntitle: T\nslug: ${p}\nseries: ${s2}\nseries_order: 1\n---\n\nBody.\n`);
+  await syncPost(path.join(dir, "posts", p, "post.md"), dir);
+  const [row] = await getSql()`select series_id from post where slug = ${p}`;
+  assert.equal(String(row.series_id), first.id);
+  await getSql()`delete from post where slug = ${p}`;
+  await getSql()`delete from series where id = ${first.id}`;
+});
+
+test("a gone series that posts still use refuses removal", opts, async () => {
+  const dir = await contentDir();
+  const [s, p] = [unique(), unique()];
+  await syncSeries(await writeFile(dir, `series/${s}.yml`, `slug: ${s}\ntitle: S\n`), dir);
+  await syncPost(await writePost(dir, p, `slug: ${p}\nseries: ${s}\nseries_order: 1`), dir);
+  // The series file goes, and the post file goes too: the post row would be
+  // removed in a real publish, but a dry run keeps it, so the series is in use.
+  await fs.rm(path.join(dir, "series"), { recursive: true });
+  await fs.mkdir(path.join(dir, "series"));
+  await writeFile(dir, "series/other.yml", `slug: ${unique()}\ntitle: O\n`);
+  await assert.rejects(publishContent(dir, { dryRun: true }), (e: Error) => e instanceof ValidationError && /still belong to it/.test(e.message));
+  await getSql()`delete from post where slug = ${p}`;
+  await getSql()`delete from series where slug = ${s}`;
+});
+
+test("the redirect table allows exactly one target per row", opts, async () => {
+  await assert.rejects(getSql()`insert into redirect (old_path) values (${"/" + unique()})`, /redirect_one_target/);
 });

@@ -1,6 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { api } from "@/lib/client";
+import { slugify } from "@/lib/slug";
 import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
 import { INPUT } from "@/lib/ui";
@@ -31,6 +33,109 @@ function StringList({ id, value, onChange }: { id: string; value: string[]; onCh
   );
 }
 
+const NEW_SERIES = "__new__";
+
+// The Series field: pick a series, or create one without leaving the post.
+// Creating writes series/<slug>.yml (title and slug) and selects it.
+function SeriesSelect({
+  id,
+  value,
+  onChange,
+  options,
+}: {
+  id: string;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  options: SeriesOption[];
+}) {
+  const [extra, setExtra] = useState<SeriesOption[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const all = [...options, ...extra.filter((e) => !options.some((o) => o.slug === e.slug))];
+
+  async function create() {
+    setError(null);
+    try {
+      await api("/api/series", { method: "POST", body: JSON.stringify({ title, slug }) });
+      setExtra((x) => [...x, { slug, title }]);
+      onChange(slug);
+      setCreating(false);
+      setTitle("");
+      setSlug("");
+      setSlugEdited(false);
+      window.dispatchEvent(new Event("studio:git-changed"));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <select
+        id={id}
+        value={creating ? NEW_SERIES : String(value ?? "")}
+        onChange={(e) => {
+          if (e.target.value === NEW_SERIES) return setCreating(true);
+          setCreating(false);
+          onChange(e.target.value || null);
+        }}
+        className={INPUT}
+      >
+        <option value="">None</option>
+        {all.map((s) => (
+          <option key={s.slug} value={s.slug}>
+            {s.title}
+          </option>
+        ))}
+        <option value={NEW_SERIES}>New series…</option>
+      </select>
+      {creating && (
+        <div className="space-y-2 rounded border border-neutral-300 p-3">
+          <label className="block text-sm">
+            New series title
+            <input
+              className={`mt-1 ${INPUT}`}
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (!slugEdited) setSlug(slugify(e.target.value));
+              }}
+            />
+          </label>
+          <label className="block text-sm">
+            New series slug
+            <input
+              className={`mt-1 font-mono ${INPUT}`}
+              value={slug}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setSlugEdited(true);
+              }}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={create} disabled={!title.trim() || !slug} className="rounded bg-ink px-3 py-1.5 text-sm text-white disabled:opacity-40">
+              Create series
+            </button>
+            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-sm">
+              Cancel
+            </button>
+          </div>
+          <p className="text-xs text-muted">Creates series/{slug || "<slug>"}.yml. Add a blurb later on the Series tab.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FieldControl({
   field,
   value,
@@ -46,16 +151,7 @@ export function FieldControl({
   let control: ReactNode;
 
   if (field.name === "series") {
-    control = (
-      <select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value || null)} className={INPUT}>
-        <option value="">None</option>
-        {seriesOptions.map((s) => (
-          <option key={s.slug} value={s.slug}>
-            {s.title}
-          </option>
-        ))}
-      </select>
-    );
+    control = <SeriesSelect id={id} value={value} onChange={onChange} options={seriesOptions} />;
   } else if (field.type.includes("|")) {
     const options = field.type.split("|").map((s) => s.trim());
     control = (

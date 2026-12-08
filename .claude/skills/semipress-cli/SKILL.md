@@ -79,7 +79,7 @@ use; as an agent, edit files and run `semi publish` instead.
 2. **Read the result.** Check `summary.wouldSync` / `summary.unchanged`
    and look through `posts`/`pages`/`series` for anything unexpected before
    proceeding. **`summary.wouldRemove` above 0 means posts will be deleted
-   from the site** (their files are gone): name them to the user and get a
+   from the site** (posts, pages or series whose files are gone): name them to the user and get a
    yes before publishing for real.
 3. **If it's clean, run the same command without `--dry-run`.**
 4. **If `ok` is `false`,** stop and report the `error.type` and `message`
@@ -99,9 +99,9 @@ run first.
   "ok": true,
   "command": "publish",
   "dryRun": true,
-  "series": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" }],
+  "series": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" | "would-remove" | "removed", "previousSlug": "only when the slug changed" }],
   "posts": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" | "would-remove" | "removed", "previousSlug": "only when the slug changed" }],
-  "pages": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" }],
+  "pages": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" | "would-remove" | "removed", "previousSlug": "only when the slug changed" }],
   "summary": { "synced": 0, "unchanged": 0, "wouldSync": 0, "removed": 0, "wouldRemove": 0 }
 }
 ```

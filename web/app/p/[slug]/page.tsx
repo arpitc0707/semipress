@@ -1,7 +1,8 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site";
-import { getPostBySlug, getPublishedSlugs, getRedirectSlug, getSeriesSiblings } from "@/lib/posts";
+import { getPostBySlug, getPublishedSlugs, getSeriesSiblings } from "@/lib/posts";
+import { getRedirect } from "@/lib/redirects";
 import { computeReadingTime } from "@/lib/reading-time";
 import { extractToc } from "@/lib/toc";
 import { computeAdjacent, computePartLabel } from "@/lib/series";
@@ -38,8 +39,8 @@ export default async function PostPage({
   const post = await getPostBySlug(slug);
   if (!post) {
     // An old slug of a renamed post: send readers to its current address.
-    const current = await getRedirectSlug(slug);
-    if (current) permanentRedirect(`/p/${current}`);
+    const target = await getRedirect(`/p/${slug}`);
+    if (target) permanentRedirect(target);
     notFound();
   }
 

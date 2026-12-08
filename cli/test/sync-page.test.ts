@@ -19,7 +19,7 @@ test("rejects a reserved slug with a ValidationError", { skip: !RUN_DB_TESTS }, 
   const pageFile = path.join(dir, "api.md");
   await fs.writeFile(pageFile, ["---", "title: Bad", "slug: api", "---", "", "Body.", ""].join("\n"));
 
-  await assert.rejects(() => syncPage(pageFile), ValidationError);
+  await assert.rejects(() => syncPage(pageFile, path.dirname(path.dirname(pageFile))), ValidationError);
 });
 
 test("syncs a page, reports unchanged on a repeat, and would-sync on a dry run after an edit", { skip: !RUN_DB_TESTS }, async () => {
@@ -30,14 +30,14 @@ test("syncs a page, reports unchanged on a repeat, and would-sync on a dry run a
 
   const sql = getSql();
   await write("Version one.");
-  const first = await syncPage(pageFile);
+  const first = await syncPage(pageFile, path.dirname(path.dirname(pageFile)));
   assert.equal(first.action, "synced");
 
-  const second = await syncPage(pageFile);
+  const second = await syncPage(pageFile, path.dirname(path.dirname(pageFile)));
   assert.equal(second.action, "unchanged");
 
   await write("Version two.");
-  const dryRun = await syncPage(pageFile, { dryRun: true });
+  const dryRun = await syncPage(pageFile, path.dirname(path.dirname(pageFile)), { dryRun: true });
   assert.equal(dryRun.action, "would-sync");
 
   const [row] = await sql`select body_md from page where slug = ${"agent-test-page"}`;

@@ -23,6 +23,30 @@ export async function assertCanRename(contentDir: string, from: string, to: stri
   }
 }
 
+// Moves files or folders (paths relative to the content folder) and commits
+// the moves together with any other files given, in one commit. Old paths are
+// staged only if Git knows them; a file never committed has nothing to remove.
+export async function moveAndCommit(
+  contentDir: string,
+  moves: { from: string; to: string }[],
+  otherFiles: string[],
+  message: string,
+): Promise<CommitOutcome> {
+  for (const m of moves) await fs.rename(path.join(contentDir, m.from), path.join(contentDir, m.to));
+  if (!(await isRepo(contentDir))) return { status: "not-a-repo" };
+  const tracked: string[] = [];
+  for (const m of moves) {
+    if ((await git(contentDir, ["ls-files", "--", m.from])).stdout.trim() !== "") tracked.push(m.from);
+  }
+  const files = [...tracked, ...moves.map((m) => m.to), ...otherFiles];
+  try {
+    const r = await commitFiles(contentDir, files, message);
+    return r.committed ? { status: "committed", sha: r.sha!, files } : { status: "nothing-to-commit" };
+  } catch (err) {
+    return { status: "failed", message: (err as Error).message };
+  }
+}
+
 export async function renamePostFolder(
   contentDir: string,
   from: string,
@@ -34,18 +58,7 @@ export async function renamePostFolder(
     });
     await assertCanRename(contentDir, from, to);
     if (from === to) return { folder: to, commit: { status: "nothing-to-commit" } };
-    await fs.rename(path.join(contentDir, "posts", from), path.join(contentDir, "posts", to));
-
-    if (!(await isRepo(contentDir))) return { folder: to, commit: { status: "not-a-repo" } };
-    // Stage the old path only if Git knows it; a post that was never
-    // committed has nothing there to remove.
-    const tracked = (await git(contentDir, ["ls-files", "--", `posts/${from}`])).stdout.trim() !== "";
-    const files = [...(tracked ? [`posts/${from}`] : []), `posts/${to}`];
-    try {
-      const r = await commitFiles(contentDir, files, `Rename post: ${from} → ${to}`);
-      return { folder: to, commit: r.committed ? { status: "committed", sha: r.sha!, files } : { status: "nothing-to-commit" } };
-    } catch (err) {
-      return { folder: to, commit: { status: "failed", message: (err as Error).message } };
-    }
+    const commit = await moveAndCommit(contentDir, [{ from: `posts/${from}`, to: `posts/${to}` }], [], `Rename post: ${from} → ${to}`);
+    return { folder: to, commit };
   });
 }

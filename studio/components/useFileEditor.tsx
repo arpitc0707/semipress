@@ -44,12 +44,18 @@ export function useFileEditor<T extends Base>(url: string, onLoad: (loaded: T) =
   }, [load]);
 
   const save = useCallback(
-    async (body: Record<string, unknown>, force = false): Promise<boolean> => {
+    // `moved` sees the response; returning true means the file moved (renamed)
+    // and the caller navigates, so there's nothing to reload here.
+    async (body: Record<string, unknown>, force = false, moved?: (response: unknown) => boolean): Promise<boolean> => {
       if (!loaded) return false;
       setSaving(true);
       setError(null);
       try {
-        await api(url, { method: "PUT", body: JSON.stringify({ baseRaw: loaded.raw, ...body, force }) });
+        const response = await api(url, { method: "PUT", body: JSON.stringify({ baseRaw: loaded.raw, ...body, force }) });
+        if (moved?.(response)) {
+          window.dispatchEvent(new Event("studio:git-changed"));
+          return true;
+        }
         await load();
         window.dispatchEvent(new Event("studio:git-changed"));
         return true;

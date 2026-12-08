@@ -67,10 +67,16 @@ export async function savePost(
 // A published or scheduled post's old slug goes into previous_slugs, so
 // publishing links the renamed file to its row and the old address
 // redirects. Renaming back to an old slug takes it off the list.
-export function withPreviousSlug(changes: FrontmatterChanges, base: Record<string, unknown>, nextSlug: string): FrontmatterChanges {
+// `live` defaults to the post's status; pages and series are live once
+// published, so they always record the old slug.
+export function withPreviousSlug(
+  changes: FrontmatterChanges,
+  base: Record<string, unknown>,
+  nextSlug: string,
+  live = base.status === "published" || base.status === "scheduled",
+): FrontmatterChanges {
   const current = "previous_slugs" in changes ? changes.previous_slugs : base.previous_slugs;
   const list = Array.isArray(current) ? current.map(String) : [];
-  const live = base.status === "published" || base.status === "scheduled";
   const oldSlug = typeof base.slug === "string" ? base.slug : "";
   const updated = [...list, ...(live && oldSlug && !list.includes(oldSlug) ? [oldSlug] : [])].filter((s) => s !== nextSlug);
   const same = updated.length === list.length && updated.every((s, i) => s === list[i]);

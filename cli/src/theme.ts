@@ -25,7 +25,7 @@ export type Theme = {
 export const DEFAULT_COLORS: Record<ColorKey, string> = {
   text: "#1a1a1a",
   background: "#fdfcfa",
-  accent: "#2f6e57",
+  accent: "#1a6f9e",
   muted: "#6b6b6b",
 };
 export const DEFAULT_FONT_NAMES: Record<FontRole, string> = { heading: "Source Serif 4", body: "Inter" };

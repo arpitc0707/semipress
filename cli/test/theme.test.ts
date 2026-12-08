@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import { contrastRatio, readFontFile, resolveThemeFonts, themeCss, validateTheme } from "../src/theme.ts";
+import { contrastRatio, DEFAULT_COLORS, readFontFile, resolveThemeFonts, themeCss, validateTheme } from "../src/theme.ts";
 import { parseSiteYml } from "../src/sync/sync-site.ts";
 import { ValidationError } from "../src/errors.ts";
 
@@ -128,4 +128,17 @@ test("contrast ratio matches WCAG", () => {
   assert.equal(Math.round(contrastRatio("#000", "#ffffff")), 21);
   assert.equal(contrastRatio("#777777", "#777777"), 1);
   assert.ok(contrastRatio("#1a1a1a", "#fdfcfa") > 4.5);
+});
+
+// web/app/globals.css can't read DEFAULT_COLORS at build time (Tailwind's
+// @theme needs literal values), so its fallback colours are a second,
+// hand-kept copy. This catches the two drifting apart.
+test("globals.css's built-in colours match the theme's defaults", async () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const css = await fs.readFile(path.join(repoRoot, "web", "app", "globals.css"), "utf8");
+  const read = (varName: string) => css.match(new RegExp(`--${varName}:\\s*(#[0-9a-fA-F]{3,6})`))?.[1];
+  assert.equal(read("color-ink"), DEFAULT_COLORS.text);
+  assert.equal(read("color-paper"), DEFAULT_COLORS.background);
+  assert.equal(read("color-accent"), DEFAULT_COLORS.accent);
+  assert.equal(read("color-muted"), DEFAULT_COLORS.muted);
 });

@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getPageBySlug } from "@/lib/pages";
+import { getRedirect } from "@/lib/redirects";
 import { PostBody } from "@/components/post/PostBody";
 
 export const revalidate = 300;
@@ -25,6 +26,9 @@ export default async function GenericPage({
   const { slug } = await params;
   const page = await getPageBySlug(slug);
   if (!page) {
+    // An old address of a renamed page: send readers to its current one.
+    const target = await getRedirect(`/${slug}`);
+    if (target) permanentRedirect(target);
     notFound();
   }
 

@@ -275,7 +275,6 @@ test("creates a page with a footer link, writes it and previews it", async ({ pa
   await expect(page).toHaveURL(/\/pages\/now$/);
   expect(await fs.readFile(path.join(CONTENT_DIR, "site.yml"), "utf8")).toMatch(/footer:\n  links:\n    - label: Now\n      href: \/now\n/);
 
-  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
   await page.getByLabel("Page body (Markdown)").fill("What I'm doing now.\n");
   await expect(page.frameLocator('iframe[title="Preview"]').locator("body")).toContainText("What I'm doing now.");
   await page.getByRole("button", { name: "Save" }).click();
@@ -439,4 +438,48 @@ test("makes a diagram from a selection, refines it to v2, saves it and refines t
   await expect(refine).toBeHidden();
   await expect.poll(() => img.getAttribute("src")).not.toBe(before);
   expect(await fs.readFile(path.join(CONTENT_DIR, "diagrams", "demo", "fake_diagram.html"), "utf8")).toContain("Revised: again");
+});
+
+test("creates a series from the post editor, renames it with its posts, and renames then deletes a page", async ({ page }) => {
+  await signIn(page);
+  // New series… in the post's Series field.
+  await page.goto("/posts/hello-world");
+  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByLabel("Series", { exact: true }).selectOption({ label: "New series…" });
+  await page.getByLabel("New series title").fill("Field notes");
+  await expect(page.getByLabel("New series slug")).toHaveValue("field-notes");
+  await page.getByRole("button", { name: "Create series" }).click();
+  await expect(page.getByLabel("Series", { exact: true })).toHaveValue("field-notes");
+  await page.getByLabel("Part number").fill("1");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("● Unsaved")).toBeHidden();
+  expect(await fs.readFile(POST, "utf8")).toContain("series: field-notes");
+
+  // Renaming the series renames its file and moves the post, in one commit.
+  await page.goto("/series/field-notes");
+  await page.getByLabel("URL slug").fill("notes");
+  await expect(page.getByText("and changes the series of this post: hello-world")).toBeVisible();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/series\/notes$/);
+  expect(await fs.readFile(path.join(CONTENT_DIR, "series", "notes.yml"), "utf8")).toContain("previous_slugs:");
+  expect(await fs.readFile(POST, "utf8")).toContain("series: notes");
+  let subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
+  expect(subject).toBe("Rename series: field-notes → notes");
+  await expect(page.getByText("To delete this series, first move its posts")).toBeVisible();
+
+  // Renaming a page renames its file; Delete removes it.
+  await page.goto("/pages/now");
+  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByLabel("URL slug").fill("now-page");
+  await expect(page.getByText("Saving renames this page's file to pages/now-page.md")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/pages\/now-page$/);
+  subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
+  expect(subject).toBe("Rename page: now → now-page");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete page" });
+  await expect(dialog).toContainText("pages/now-page.md");
+  await dialog.getByRole("button", { name: "Delete page" }).click();
+  await expect(page).toHaveURL(/\/pages$/);
+  await expect(fs.access(path.join(CONTENT_DIR, "pages", "now-page.md"))).rejects.toThrow();
 });

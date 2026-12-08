@@ -40,20 +40,6 @@ export const getPostBySlug = cache(async (slug: string): Promise<PostRow | null>
   return data as PostRow | null;
 });
 
-// The current slug of the published post an old slug redirects to, or null.
-// semi publish records a published post's old slug when its slug changes.
-export async function getRedirectSlug(oldSlug: string): Promise<string | null> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from("post_slug_redirect")
-    .select("post:post_id(slug, status)")
-    .eq("old_slug", oldSlug)
-    .maybeSingle();
-  if (error) throw error;
-  const post = (data as { post: { slug: string; status: string } | null } | null)?.post;
-  return post && post.status === "published" && post.slug !== oldSlug ? post.slug : null;
-}
-
 export async function getRecentPosts(limit: number): Promise<ListPost[]> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
