@@ -6,7 +6,7 @@ import { pageStyles } from "@/components/editor/Preview";
 // A sample heading, paragraph, link, quote and caption in the site's styles
 // plus the theme being edited. Same sandbox as the post preview: no scripts.
 const SAMPLE =
-  `<article class="mx-auto max-w-[680px]">` +
+  `<article class="mx-auto max-w-[720px]">` +
   `<h1 class="font-serif text-4xl font-semibold leading-tight">A heading in your heading font</h1>` +
   `<p class="mt-3 text-xl text-muted">A subtitle in the muted colour</p>` +
   `<div class="prose prose-lg mt-6 max-w-none prose-headings:font-serif prose-a:text-accent prose-a:no-underline hover:prose-a:underline">` +

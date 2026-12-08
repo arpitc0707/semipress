@@ -55,7 +55,7 @@ export function sitePreviewHtml(data: Record<string, unknown>, creatorBioHtml: s
     `<span data-field="home_label">${esc(home)}</span>`,
     nav.length ? `<span data-field="nav" class="flex gap-6">${nav.map((l) => `<span>${esc(l.label)}</span>`).join("")}</span>` : "",
     `</nav><span class="block h-px w-full bg-muted/20"></span></div></header>`,
-    `<main class="mx-auto max-w-[680px] px-4 py-6">`,
+    `<main class="mx-auto max-w-[720px] px-4 py-6">`,
     `<div class="mx-auto max-w-2xl px-4 py-4 text-center">`,
     `<h1 data-field="hero.headline" class="font-serif text-3xl font-bold">${esc(headline) || "Headline"}</h1>`,
     description ? `<p data-field="hero.subheadline" class="mt-3 text-lg text-ink/80">${esc(description)}</p>` : "",

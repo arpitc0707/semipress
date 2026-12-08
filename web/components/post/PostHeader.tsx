@@ -25,13 +25,17 @@ export function PostHeader({
   });
 
   return (
-    <header className="mb-8">
-      {seriesTitle && partLabel && <SeriesLink seriesTitle={seriesTitle} partLabel={partLabel} />}
-      <h1 className="font-serif text-5xl font-bold sm:text-6xl">{title}</h1>
-      {subtitle && (
-        <p className="mt-1 font-serif text-xl italic text-muted sm:text-2xl">{subtitle}</p>
+    <header className="mb-12">
+      {seriesTitle && partLabel && (
+        <div className="mb-5">
+          <SeriesLink seriesTitle={seriesTitle} partLabel={partLabel} />
+        </div>
       )}
-      <p className="mt-3 text-sm text-muted">
+      <h1 className="font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{title}</h1>
+      {subtitle && (
+        <p className="mt-5 font-serif text-lg italic leading-relaxed text-muted sm:text-xl">{subtitle}</p>
+      )}
+      <p className="mt-6 text-sm text-muted">
         {author && `${author} · `}
         {formattedDate} · {readingTimeMinutes} min read
       </p>

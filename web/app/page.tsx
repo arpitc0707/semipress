@@ -10,7 +10,7 @@ export default async function Home() {
   const [settings, posts] = await Promise.all([getSiteSettings(), getRecentPosts(20)]);
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 py-12">
+    <div className="mx-auto max-w-[720px] px-4 py-12">
       {settings && (
         <Hero
           headline={settings.heroHeadline}

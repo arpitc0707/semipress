@@ -32,7 +32,7 @@ export default async function SeriesPage({
   const [posts, settings] = await Promise.all([getSeriesPosts(series.id), getSiteSettings()]);
 
   return (
-    <div className="mx-auto w-full max-w-[680px] px-4 py-12">
+    <div className="mx-auto w-full max-w-[720px] px-4 py-12">
       <h1 className="font-serif text-4xl font-bold">{series.title}</h1>
       {series.blurb && <p className="mt-2 text-lg text-muted">{series.blurb}</p>}
       {posts.length === 0 ? (

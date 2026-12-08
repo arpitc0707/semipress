@@ -29,7 +29,7 @@ export default async function GenericPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[680px] px-4 py-12">
+    <div className="mx-auto w-full max-w-[720px] px-4 py-12">
       <h1 className="font-serif text-4xl font-bold">{page.title}</h1>
       <div className="mt-8">
         <PostBody html={page.bodyHtml} />

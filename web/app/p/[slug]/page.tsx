@@ -52,9 +52,9 @@ export default async function PostPage({
   const toc = rawToc.length >= 3 ? rawToc : [];
 
   return (
-    <div className="grid w-full grid-cols-1 gap-y-8 px-6 py-12 xl:grid-cols-[1fr_680px_1fr] xl:gap-x-12">
+    <div className="grid w-full grid-cols-1 gap-y-8 px-6 py-12 xl:grid-cols-[1fr_720px_1fr] xl:gap-x-12">
       <Sidebar toc={toc} siblings={siblings} currentSlug={slug} />
-      <article className="mx-auto w-full max-w-[680px]">
+      <article className="mx-auto w-full max-w-[720px]">
         <PostHeader
           seriesTitle={post.series?.title ?? null}
           partLabel={partLabel}

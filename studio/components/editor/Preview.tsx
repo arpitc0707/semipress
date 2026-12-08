@@ -53,7 +53,7 @@ function shell({ styles, htmlClass }: { styles: string; htmlClass: string }, the
     // blocks, instead of navigating the preview away.
     `<!doctype html><html class="${htmlClass}"><head><meta charset="utf-8"><base href="${window.location.origin}/" target="_blank">${styles}` +
     `<style>${themeCss.replace(/</g, "\\3c ")}</style></head>` +
-    `<body class="bg-paper p-6"><article class="mx-auto max-w-[680px]">` +
+    `<body class="bg-paper p-6"><article class="mx-auto max-w-[720px]">` +
     `<h1 id="title" class="font-serif text-4xl font-semibold leading-tight"></h1>` +
     `<p id="subtitle" class="mt-3 text-xl text-muted"></p>` +
     `<div id="content" class="prose prose-lg mt-8 max-w-none prose-headings:font-serif prose-a:text-accent prose-a:no-underline hover:prose-a:underline prose-code:before:content-none prose-code:after:content-none"></div>` +
