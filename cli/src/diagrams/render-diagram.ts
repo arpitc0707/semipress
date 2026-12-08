@@ -167,6 +167,17 @@ async function renderHtmlFile(filePath: string) {
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 3000 } });
     await page.goto("file://" + path.resolve(filePath));
+    // A screenshot can't capture beyond the viewport, so grow it to fit
+    // canvases wider or taller than the default (diagram-style.yml's canvas
+    // is 1600 px wide). Only ever grown, so mermaid pages that size
+    // themselves to the viewport render as before.
+    const size = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+    }));
+    if (size.width > 1400 || size.height > 3000) {
+      await page.setViewportSize({ width: Math.max(1400, size.width), height: Math.max(3000, size.height) });
+    }
 
     const mermaidSvg = page.locator("#erd svg");
     // Decide by the mermaid host, not the svg: mermaid renders asynchronously,

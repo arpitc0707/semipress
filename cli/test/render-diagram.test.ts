@@ -65,3 +65,14 @@ test("renders a mermaid diagram cropped to its svg, not the fluid container", as
   assert.ok(height > 0);
   assert.ok(png.length > 0);
 });
+
+test("renders a canvas wider than the default viewport in full", async () => {
+  const { png, width, height } = await renderDiagramToPng(path.join(fixturesDir, "wide-diagram.html"), { watermarkPath });
+  const meta = await sharp(png).metadata();
+  assert.equal(width, 1760);
+  assert.equal(meta.width, 1760, "the PNG itself must be as wide as the canvas, not cut at the viewport");
+  assert.equal(meta.height, height);
+  // The red box in the top-right corner must be in the image.
+  const { data } = await sharp(png).extract({ left: 1700, top: 10, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([data[0], data[1], data[2]], [204, 0, 0]);
+});
