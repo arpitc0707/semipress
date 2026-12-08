@@ -220,3 +220,18 @@ export async function renderDiagramToPng(
     : await renderHtmlFile(filePath);
   return opts.watermarkPath ? applyWatermark(png, width, height, opts.watermarkPath) : { png, width, height };
 }
+
+// The size of the box renderDiagramToPng would crop an HTML diagram to (the
+// first <div> directly in <body>), or null when there is none or it has no
+// size. Used by the Studio to check a generated diagram before showing it.
+export async function measureHtmlCanvas(filePath: string): Promise<{ width: number; height: number } | null> {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 3000 } });
+    await page.goto("file://" + path.resolve(filePath));
+    const box = await page.locator("body > div").first().boundingBox({ timeout: 5000 }).catch(() => null);
+    return box && box.width >= 100 && box.height >= 50 ? { width: Math.round(box.width), height: Math.round(box.height) } : null;
+  } finally {
+    await browser.close();
+  }
+}

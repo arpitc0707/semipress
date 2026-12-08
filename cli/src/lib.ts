@@ -7,7 +7,7 @@ export { parseFrontmatter } from "./content/frontmatter.js";
 export { parseBody } from "./content/parse-markdown.js";
 export { renderHtml } from "./content/render-html.js";
 export { listDiagrams, renderEmailHtml, type EmailDiagram, type EmailOptions } from "./content/render-email.js";
-export { renderDiagramToPng } from "./diagrams/render-diagram.js";
+export { measureHtmlCanvas, renderDiagramToPng } from "./diagrams/render-diagram.js";
 export { getWatermark, isSiteUrl, parseSiteYml, resolveSiteImages } from "./sync/sync-site.js";
 export { validatePage } from "./sync/sync-page.js";
 export { validateSeries } from "./sync/sync-series.js";

@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_COLORS, DEFAULT_FONT_NAMES, getWatermark, parseSiteYml, renderDiagramToPng } from "@semipress/cli/lib";
+import { DEFAULT_COLORS, DEFAULT_FONT_NAMES, getWatermark, measureHtmlCanvas, parseSiteYml, renderDiagramToPng } from "@semipress/cli/lib";
 import { StudioError } from "./errors";
 import { parseStructuredOutput, runClaude, type RunOptions } from "./claude";
 import { erdPage, erdSource, isErdPage, type DiagramFormat, type ErdTheme } from "./diagram-text";
@@ -148,6 +148,12 @@ export type DiagramAnswer = { name: string; alt: string; caption: string; conten
 
 const UNUSABLE = "Claude's answer wasn't a usable diagram. Try again.";
 
+export class UnusableDiagramError extends Error {
+  constructor(readonly reason: string) {
+    super(UNUSABLE);
+  }
+}
+
 export function cleanName(name: string): string {
   return name
     .toLowerCase()
@@ -159,22 +165,51 @@ export function cleanName(name: string): string {
 
 export function parseDiagramAnswer(stdout: string, format: DiagramFormat): DiagramAnswer {
   const v = parseStructuredOutput(stdout) as Partial<DiagramAnswer> | undefined;
-  if (!v || typeof v.content !== "string" || typeof v.name !== "string") throw new Error(UNUSABLE);
-  const content = v.content.trim();
+  if (!v || typeof v.content !== "string") throw new UnusableDiagramError("the answer has no content");
+  // Some answers wrap the code in a Markdown fence; take what's inside.
+  const content = v.content.trim().replace(/^```[a-z]*\n([\s\S]*?)\n```$/i, "$1").trim();
   if (format === "canvas") {
-    const hasDoc = /<html[\s>]/i.test(content) && /<body[\s>]/i.test(content);
-    const rootDiv = /<body[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*<div[^>]*width:\s*\d+px/i.test(content);
-    if (!hasDoc || !rootDiv) throw new Error(UNUSABLE);
+    if (!/<body[\s>]/i.test(content)) throw new UnusableDiagramError("the content isn't an HTML document with a <body>");
   } else if (!/^erDiagram\b/.test(content)) {
-    throw new Error(UNUSABLE);
+    throw new UnusableDiagramError("the content doesn't start with erDiagram");
   }
-  return { name: cleanName(v.name) || "diagram", alt: String(v.alt ?? ""), caption: String(v.caption ?? ""), content };
+  return { name: cleanName(String(v.name ?? "")) || "diagram", alt: String(v.alt ?? ""), caption: String(v.caption ?? ""), content };
 }
 
-export async function generateDiagram(contentDir: string, req: DiagramRequest, opts: RunOptions = {}): Promise<DiagramAnswer & { prompt: string }> {
+// Where the last rejected answer is kept, so a failure can be looked into.
+export const REJECTED_ANSWER_FILE = path.join(os.tmpdir(), "semipress-studio", "last-rejected-diagram.txt");
+
+// The renderer crops an HTML diagram to the first <div> in <body>; check that
+// box exists and has a size, the same way the renderer finds it.
+async function checkCanvas(content: string, measure: typeof measureHtmlCanvas): Promise<void> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semipress-diagram-"));
+  try {
+    await fs.writeFile(path.join(dir, "check.html"), content, "utf8");
+    if (!(await measure(path.join(dir, "check.html")))) {
+      throw new UnusableDiagramError("the page has no sized <div> directly inside <body> for the renderer to crop to");
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function generateDiagram(
+  contentDir: string,
+  req: DiagramRequest,
+  opts: RunOptions & { measure?: typeof measureHtmlCanvas } = {},
+): Promise<DiagramAnswer & { prompt: string }> {
   const prompt = buildDiagramPrompt(req, await readStyleBrief(contentDir));
-  const answer = parseDiagramAnswer(await runClaude(prompt, DIAGRAM_SCHEMA, { ...opts, feature: "Make diagram" }), req.format);
-  return { ...answer, prompt };
+  const stdout = await runClaude(prompt, DIAGRAM_SCHEMA, { ...opts, feature: "Make diagram" });
+  try {
+    const answer = parseDiagramAnswer(stdout, req.format);
+    if (req.format === "canvas") await checkCanvas(answer.content, opts.measure ?? measureHtmlCanvas);
+    return { ...answer, prompt };
+  } catch (err) {
+    if (!(err instanceof UnusableDiagramError)) throw err;
+    await fs.mkdir(path.dirname(REJECTED_ANSWER_FILE), { recursive: true });
+    await fs.writeFile(REJECTED_ANSWER_FILE, `Reason: ${err.reason}\n\n${stdout}`, "utf8").catch(() => {});
+    throw new Error(`Claude's answer wasn't a usable diagram (${err.reason}). Try again. The answer is saved in ${REJECTED_ANSWER_FILE}.`);
+  }
 }
 
 // The prompt for Open in Claude Design, without running anything.

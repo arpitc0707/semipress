@@ -9,6 +9,7 @@ import {
   buildDiagramPrompt,
   cleanName,
   generateDiagram,
+  REJECTED_ANSWER_FILE,
   parseDiagramAnswer,
   readDiagramSource,
   readStyleBrief,
@@ -116,4 +117,19 @@ test("generates through the fake claude, which checks the flags", async () => {
   assert.match(r.content, /First draft/);
   const v2 = await generateDiagram(dir, { format: "canvas", selection: "Users.", title: "T", body: "B", previous: r.content, change: "bigger" }, { bin: FAKE_CLAUDE });
   assert.match(v2.content, /Revised: bigger/);
+});
+
+test("a canvas sized in a <style> block is accepted; a page with no sized root div is rejected and saved", async () => {
+  const dir = await contentDir();
+  const bin = path.join(dir, "claude.mjs");
+  const reply = (content: string) =>
+    `#!/usr/bin/env node\nconsole.log(JSON.stringify({ structured_output: { name: "n", alt: "a", caption: "c", content: ${JSON.stringify(content)} } }));\n`;
+  const styled = '<!doctype html><html><head><style>.canvas{position:relative;width:1600px;height:900px}</style></head><body><div class="canvas"></div></body></html>';
+  await fs.writeFile(bin, reply(styled), { mode: 0o755 });
+  const ok = await generateDiagram(dir, { format: "canvas", selection: "S", title: "T", body: "B" }, { bin });
+  assert.equal(ok.content, styled);
+
+  await fs.writeFile(bin, reply("<!doctype html><html><body><p>No canvas</p></body></html>"), { mode: 0o755 });
+  await assert.rejects(generateDiagram(dir, { format: "canvas", selection: "S", title: "T", body: "B" }, { bin }), /no sized <div>.*saved in/s);
+  assert.match(await fs.readFile(REJECTED_ANSWER_FILE, "utf8"), /No canvas/);
 });
