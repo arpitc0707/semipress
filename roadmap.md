@@ -61,12 +61,14 @@ code grows.
 
 ## Before a publication goes live (Phase 7)
 
-- **Configurable redirects in `site.yml`.** A `redirects` list (`from`,
-  `to`, with path params) so a publication moving from another platform keeps
-  its old URLs working. For a Substack publication that means `/archive` to
-  `/`, `/subscribe` to the subscribe box, and `/s/:section` to a series or
-  page; Substack's post URLs already match `/p/<slug>` as long as the post
-  keeps its slug. Without redirects those links 404 (or fall through to the
+- **Configurable redirects in `site.yml`.** Substack's common addresses are
+  covered by `previous_site_url` (shipped 2026-12-08: unknown `/p/<slug>`,
+  `/archive`, `/s/<section>` and `/subscribe` go to the old site or the
+  subscribe URL; see documentation.md, *Links to a previous site*). Still to
+  do: a general `redirects` list (`from`, `to`, with path params, joining the
+  `redirect` table) for anything else, such as sending `/s/:section` to a
+  series here. Substack's post URLs already match `/p/<slug>` as long as the
+  post keeps its slug. Without redirects those links 404 (or fall through to the
   `[slug]` page route, which queries Supabase). This only works when the
   publication keeps its domain and points it at Semipress: if it moves to a
   new domain, requests for the old URLs never reach Semipress and have to be

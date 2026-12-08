@@ -39,6 +39,7 @@ test(
             nav: [{ label: "Series", href: "/series/test" }],
             footer: { copyright: "Test Site", links: [{ label: "About", href: "/about" }] },
             bio: "Written by [Test Author](https://example.com).",
+            previous_site_url: "https://test.substack.com",
           }),
         );
 
@@ -53,9 +54,10 @@ test(
       const dryRun = await syncSite(siteFile, { dryRun: true });
       assert.equal(dryRun.action, "would-sync");
 
-      const [row] = await sql`select site_title, hero_headline, creator_bio_html, nav, footer from site_setting where id = 1`;
+      const [row] = await sql`select site_title, hero_headline, creator_bio_html, nav, footer, previous_site_url from site_setting where id = 1`;
       assert.equal(row.site_title, "Test Site");
       assert.equal(row.hero_headline, "Version One");
+      assert.equal(row.previous_site_url, "https://test.substack.com");
       assert.match(row.creator_bio_html, /<a href="https:\/\/example\.com">Test Author<\/a>/);
       assert.deepEqual(row.nav, [{ label: "Series", href: "/series/test" }]);
       assert.deepEqual(row.footer, {
@@ -77,6 +79,7 @@ test(
             author = ${snapshot.author},
             home_label = ${snapshot.home_label},
             subscribe_url = ${snapshot.subscribe_url},
+            previous_site_url = ${snapshot.previous_site_url},
             empty_state = ${snapshot.empty_state},
             logo_url = ${snapshot.logo_url},
             icon_url = ${snapshot.icon_url},
@@ -113,4 +116,14 @@ test("rejects a site.yml missing required fields, even on a dry run", async () =
     }),
   );
   await assert.rejects(() => syncSite(badFooter, { dryRun: true }), ValidationError);
+});
+
+test("rejects a previous_site_url with a path, even on a dry run", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-site-test-"));
+  const siteFile = path.join(dir, "site.yml");
+  await fs.writeFile(
+    siteFile,
+    yaml.dump({ site_title: "T", hero: { headline: "x" }, nav: [], bio: "b", previous_site_url: "https://test.substack.com/archive" }),
+  );
+  await assert.rejects(() => syncSite(siteFile, { dryRun: true }), /previous_site_url/);
 });

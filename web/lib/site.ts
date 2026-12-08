@@ -16,6 +16,7 @@ export type SiteSettings = {
   author: string | null;
   homeLabel: string;
   subscribeUrl: string | null;
+  previousSiteUrl: string | null; // site.yml previous_site_url; old links to posts not here go there
   emptyState: string;
   logoUrl: string | null;
   iconUrl: string | null;
@@ -33,7 +34,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
   const { data, error } = await supabase
     .from("site_setting")
     .select(
-      "site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_html, description, author, home_label, subscribe_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
+      "site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_html, description, author, home_label, subscribe_url, previous_site_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -50,6 +51,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     author: string | null;
     home_label: string | null;
     subscribe_url: string | null;
+    previous_site_url: string | null;
     empty_state: string | null;
     logo_url: string | null;
     icon_url: string | null;
@@ -67,6 +69,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     author: row.author || null,
     homeLabel: row.home_label || DEFAULT_HOME_LABEL,
     subscribeUrl: row.subscribe_url || null,
+    previousSiteUrl: row.previous_site_url || null,
     emptyState: row.empty_state || DEFAULT_EMPTY_STATE,
     logoUrl: row.logo_url,
     iconUrl: row.icon_url,

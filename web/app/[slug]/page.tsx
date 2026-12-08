@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getPageBySlug } from "@/lib/pages";
 import { getRedirect } from "@/lib/redirects";
+import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { PostBody } from "@/components/post/PostBody";
 
 export const revalidate = 300;
@@ -29,6 +30,7 @@ export default async function GenericPage({
     // An old address of a renamed page: send readers to its current one.
     const target = await getRedirect(`/${slug}`);
     if (target) permanentRedirect(target);
+    await fallbackToPreviousSite(`/${slug}`);
     notFound();
   }
 

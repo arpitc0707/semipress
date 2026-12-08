@@ -65,7 +65,7 @@ const linkParagraph = (text: string, url: string): RootContent => ({
 function tableToList(table: any): RootContent {
   const rows: any[] = table.children ?? [];
   const header = (rows[0]?.children ?? []).map((cell: any) => cell.children ?? []);
-  const plain = (nodes: any[]) => nodes.map((n) => n.value ?? plain(n.children ?? [])).join("").trim();
+  const plain = (nodes: any[]): string => nodes.map((n) => n.value ?? plain(n.children ?? [])).join("").trim();
   const items = rows.slice(1).map((row: any) => {
     const cells: any[][] = (row.children ?? []).map((cell: any) => cell.children ?? []);
     const filled = (i: number) => cells[i] && plain(cells[i]) !== "";

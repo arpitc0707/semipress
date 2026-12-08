@@ -60,10 +60,13 @@ across), `0009`, which drops `bio_md` / `bio_html`, `0010`
 `post_slug_redirect` (replaced by 0011), and `0011`: `source_path` on `page`
 and `series`, and one `redirect` table for every kind (old path → exactly one
 of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
-cascade; see *Renaming and removing*). 0008 and 0009 are a
+cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
+`site_setting` (see *Links to a previous site*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0011 applied (0010 and 0011 on 2026-12-08). A new
+hosted project has 0001–0011 applied (0010 and 0011 on 2026-12-08); 0012 is
+not applied yet, and must be before a site that reads it runs against that
+project. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -163,15 +166,15 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 84 unit tests plus 23 DB-gated ones that run only with
+`cli`: 85 unit tests plus 23 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
-Postgres with the migrations applied works (on 2026-12-08 all 100 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 132
+Postgres with the migrations applied works (on 2026-12-08 all 108 passed
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 133
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
-[The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
+[The Studio](#the-studio)). `web`: 27 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
@@ -298,6 +301,25 @@ Posts, pages and series follow the same rules (`cli/src/sync/identity.ts`).
 - **Renaming by hand.** Changing the slug and moving the file outside the
   Studio, without adding the old slug to `previous_slugs`, can't be linked:
   it publishes as a new item plus a removal, with no redirect.
+
+#### Links to a previous site
+
+A publication moving off Substack (or another platform) can set
+`previous_site_url` in `site.yml` (Site tab, General: "Previous site
+address"), for example `https://you.substack.com`: an http(s) address with no
+path. When an address isn't on this site (`web/lib/fallback.ts`), the reader
+goes on with a temporary redirect (307):
+
+- `/p/<slug>` with no post, page redirect or renamed post goes to the same
+  post on the previous site. A post you bring over later takes its address
+  back without any change, which is why the redirect is temporary.
+- `/subscribe` goes to `subscribe_url`, else the previous site's `/subscribe`.
+- `/archive` and `/s/<section>` go to the previous site, else home.
+
+Any other unknown address is a 404. A page you publish at `/archive` or
+`/subscribe` wins over the redirect. This only helps while the publication
+keeps its domain and points it at Semipress, with the old platform moved to
+its own address (for Substack, back to `you.substack.com`).
 
 On failure it prints `{ "ok": false, "error": { "type": "...", "message": "..." } }`
 and exits with a non-zero code. Read the `message`, fix the file it names and
@@ -458,7 +480,8 @@ publication description, under the headline), `nav` (links after Home; the
 navbar itself always shows), `creator_bio` (Markdown, under the description;
 `bio` is its old name), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
 `subscribe_url`, `site_url` (your site's public address, used for links in
-newsletter copies; not synced yet), `empty_state`, `images` (`logo`, `icon`, `favicon`,
+newsletter copies; not synced yet), `previous_site_url` (see *Links to a
+previous site*), `empty_state`, `images` (`logo`, `icon`, `favicon`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
 `CLAUDE.md`'s Content folder section for the shape. Edit it in the
 Studio's Site tab, or directly with any editor.

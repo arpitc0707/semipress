@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site";
 import { getPostBySlug, getPublishedSlugs, getSeriesSiblings } from "@/lib/posts";
 import { getRedirect } from "@/lib/redirects";
+import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { computeReadingTime } from "@/lib/reading-time";
 import { extractToc } from "@/lib/toc";
 import { computeAdjacent, computePartLabel } from "@/lib/series";
@@ -41,6 +42,7 @@ export default async function PostPage({
     // An old slug of a renamed post: send readers to its current address.
     const target = await getRedirect(`/p/${slug}`);
     if (target) permanentRedirect(target);
+    await fallbackToPreviousSite(`/p/${slug}`);
     notFound();
   }
 
