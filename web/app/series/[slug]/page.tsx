@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { DEFAULT_EMPTY_STATE, getSiteSettings } from "@/lib/site";
 import { getSeriesBySlug, getSeriesPosts } from "@/lib/series";
 import { getRedirect } from "@/lib/redirects";
+import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { PostListItem } from "@/components/PostListItem";
 
 export const revalidate = 300;
@@ -30,6 +31,7 @@ export default async function SeriesPage({
     // An old address of a renamed series: send readers to its current one.
     const target = await getRedirect(`/series/${slug}`);
     if (target) permanentRedirect(target);
+    await fallbackToPreviousSite(`/series/${slug}`);
     notFound();
   }
 

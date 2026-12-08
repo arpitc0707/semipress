@@ -62,9 +62,9 @@ code grows.
 ## Before a publication goes live (Phase 7)
 
 - **Configurable redirects in `site.yml`.** Substack's common addresses are
-  covered by `previous_site_url` (shipped 2026-12-08: unknown `/p/<slug>`,
-  `/archive`, `/s/<section>` and `/subscribe` go to the old site or the
-  subscribe URL; see documentation.md, *Links to a previous site*). Still to
+  covered by `previous_site_url` (shipped 2026-12-08: any address the site
+  doesn't have goes to the same address on the old site, and `/subscribe` to
+  the subscribe URL; see documentation.md, *Links to a previous site*). Still to
   do: a general `redirects` list (`from`, `to`, with path params, joining the
   `redirect` table) for anything else, such as sending `/s/:section` to a
   series here. Substack's post URLs already match `/p/<slug>` as long as the

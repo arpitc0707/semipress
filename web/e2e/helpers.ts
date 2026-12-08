@@ -33,3 +33,21 @@ export async function loadFixture(): Promise<Fixture> {
 export function escapeRegExp(text: string): RegExp {
   return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 }
+
+/**
+ * An address the site doesn't have is a 404, unless the publication sets
+ * previous_site_url in site.yml: then it's a temporary redirect to the same
+ * address on that site. Accepts either; returns which one happened.
+ */
+export async function expectNotFoundOrForwarded(
+  request: import("@playwright/test").APIRequestContext,
+  path: string,
+): Promise<"not-found" | "forwarded"> {
+  const { expect } = await import("@playwright/test");
+  const res = await request.get(path, { maxRedirects: 0 });
+  if (res.status() === 404) return "not-found";
+  expect(res.status(), path).toBe(307);
+  expect(res.headers().location ?? "", path).toMatch(new RegExp(`^https?://[^/]+${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+  expect(new URL(res.headers().location!).host, path).not.toBe(new URL(res.url()).host);
+  return "forwarded";
+}

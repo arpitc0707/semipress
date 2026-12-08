@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loadFixture, escapeRegExp, type Fixture } from "./helpers";
+import { loadFixture, escapeRegExp, expectNotFoundOrForwarded, type Fixture } from "./helpers";
 
 const RUN_DB_TESTS = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
@@ -20,7 +20,6 @@ test("renders the series title, blurb, and ordered posts", async ({ page }) => {
   await expect(page.locator(`a[href='/p/${fx.postSlug}']`)).toBeVisible();
 });
 
-test("404s for an unknown series slug", async ({ page }) => {
-  const response = await page.goto("/series/does-not-exist");
-  expect(response?.status()).toBe(404);
+test("an unknown series slug 404s, or goes to the previous site", async ({ request }) => {
+  await expectNotFoundOrForwarded(request, "/series/does-not-exist");
 });

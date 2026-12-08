@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loadFixture, escapeRegExp, type Fixture } from "./helpers";
+import { loadFixture, escapeRegExp, expectNotFoundOrForwarded, type Fixture } from "./helpers";
 
 const RUN_DB_TESTS = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
@@ -37,8 +37,11 @@ test("footer links resolve without 404ing", async ({ page, request }) => {
   }
 });
 
-test("footer sits at the bottom of a short page", async ({ page }) => {
+test("footer sits at the bottom of a short page", async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
+  // The 404 page is the short page; with previous_site_url set, unknown
+  // addresses leave the site instead, so there is nothing to measure here.
+  test.skip((await expectNotFoundOrForwarded(request, "/does-not-exist")) === "forwarded", "unknown addresses go to the previous site");
   await page.goto("/does-not-exist");
   const footer = (await page.locator("body > footer").boundingBox())!;
   expect(footer.y + footer.height).toBeGreaterThanOrEqual(1400 - 2);

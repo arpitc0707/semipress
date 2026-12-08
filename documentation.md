@@ -172,7 +172,7 @@ Postgres with the migrations applied works (on 2026-12-08 all 108 passed
 against one, with a stub `storage.buckets` table for `0006`). `studio`: 133
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
-[The Studio](#the-studio)). `web`: 27 unit tests (helpers and data layer;
+[The Studio](#the-studio)). `web`: 26 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
@@ -302,36 +302,27 @@ Posts, pages and series follow the same rules (`cli/src/sync/identity.ts`).
 
 #### Links to a previous site
 
-A publication moving off Substack (or another platform) can set
-`previous_site_url` in `site.yml` (Site tab, General: "Previous site
+A publication moving off Substack (or Ghost, WordPress or another platform)
+can set `previous_site_url` in `site.yml` (Site tab, General: "Previous site
 address"), for example `https://you.substack.com`: an http(s) address with no
-path. When an address isn't on this site (`web/lib/fallback.ts`), the reader
-goes on with a temporary redirect (307):
+path. Any address this site doesn't have then goes to the same address on the
+previous site with a temporary redirect (307) (`web/lib/fallback.ts`):
+`/p/old-post`, Substack's `/archive` and `/s/<section>`, Ghost's `/old-post`,
+WordPress's `/2024/05/old-post`, and so on. `/subscribe` goes to
+`subscribe_url` when one is set.
 
-- `/p/<slug>` with no post, page redirect or renamed post goes to the same
-  post on the previous site. A post you bring over later takes its address
-  back without any change, which is why the redirect is temporary.
-- `/subscribe` goes to `subscribe_url`, else the previous site's `/subscribe`.
-- `/archive` and `/s/<section>` go to the previous site, else home.
-
-Any other unknown address is a 404. A page you publish at `/archive` or
-`/subscribe` wins over the redirect. This only helps while the publication
-keeps its domain and points it at Semipress, with the old platform moved to
-its own address (for Substack, back to `you.substack.com`).
-
-On failure it prints `{ "ok": false, "error": { "type": "...", "message": "..." } }`
-and exits with a non-zero code. Read the `message`, fix the file it names and
-re-run; don't retry blindly.
-
-| Exit code | `error.type` | Meaning |
-| --- | --- | --- |
-| 0 | | Success |
-| 2 | usage | Missing or unknown flag or command |
-| 3 | validation | A content file is invalid (bad slug, reserved slug, unknown series, missing diagram) |
-| 4 | config | A required environment variable is missing, usually because `.env` wasn't loaded |
-| 5 | network | A Supabase database or Storage call failed |
-| 6 | conflict | A unique constraint was violated in the database |
-| 1 | unexpected | Anything else; treat it as a bug |
+The site's own posts, pages, series and redirects always come first, so a post
+you bring over later takes its address back without any change (which is why
+the redirect is temporary). Without `previous_site_url`, unknown addresses are
+a 404. With it, a mistyped address on this site shows the previous site's 404
+instead; remove the setting once old links stop mattering. The catch-all
+`web/app/[...path]` route serves pages (`/<slug>`) and sends everything else
+on. This only helps while the publication keeps its domain and points it at
+Semipress, with the old platform moved to its own address (for Substack, back
+to `you.substack.com`). When a post's old and new addresses differ
+(Ghost's `/old-post` brought over as `/p/old-post`), the old one still goes to
+the previous site; pointing it at the new post needs the planned `redirects`
+list.
 
 ## The Studio
 

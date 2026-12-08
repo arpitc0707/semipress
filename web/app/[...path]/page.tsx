@@ -8,13 +8,16 @@ import { PostBody } from "@/components/post/PostBody";
 export const revalidate = 300;
 export const dynamicParams = true;
 
+// Pages live at /<slug>. Every other address that no route matches lands here
+// too, so it can go on to the publication's previous site (see fallback.ts).
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ path: string[] }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const page = await getPageBySlug(slug);
+  const { path } = await params;
+  if (path.length !== 1) return {};
+  const page = await getPageBySlug(path[0]);
   if (!page) return {};
   return { title: page.title, description: page.description ?? undefined };
 }
@@ -22,15 +25,19 @@ export async function generateMetadata({
 export default async function GenericPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ path: string[] }>;
 }) {
-  const { slug } = await params;
-  const page = await getPageBySlug(slug);
+  const { path } = await params;
+  const page = path.length === 1 ? await getPageBySlug(path[0]) : null;
   if (!page) {
+    // Re-encode each segment, whether or not Next handed it over decoded.
+    const address = "/" + path.map((part) => encodeURIComponent(safeDecode(part))).join("/");
     // An old address of a renamed page: send readers to its current one.
-    const target = await getRedirect(`/${slug}`);
-    if (target) permanentRedirect(target);
-    await fallbackToPreviousSite(`/${slug}`);
+    if (path.length === 1) {
+      const target = await getRedirect(`/${path[0]}`);
+      if (target) permanentRedirect(target);
+    }
+    await fallbackToPreviousSite(address);
     notFound();
   }
 
@@ -42,4 +49,12 @@ export default async function GenericPage({
       </div>
     </div>
   );
+}
+
+function safeDecode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
