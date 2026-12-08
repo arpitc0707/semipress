@@ -12,8 +12,8 @@ content pipeline + schema (2) and the public site (3) are built. The Studio
 (4) edits posts, pages, series and every `site.yml` setting including the
 theme, publishes, commits and pushes (see [The Studio](#the-studio)); Make
 diagram and the rich editor are still to come. Of email tooling (6), Copy for
-the newsletter is built; the pasted output still needs checking in Substack's
-editor by hand. Readers/comments (5) and launch (7) are not built.
+the newsletter is built, and a Full post copy pastes cleanly into Substack's
+editor (checked 2026-12-08, centred diagram captions included). Readers/comments (5) and launch (7) are not built.
 
 ### Content pipeline (`cli/`)
 

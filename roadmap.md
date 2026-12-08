@@ -156,12 +156,10 @@ and Copy for the newsletter; see `docs/specs/`. Still to do:
 
 ## Newsletter copy (Phase 6)
 
-Copy for the newsletter is built (`docs/specs/2026-12-07-copy-for-newsletter-design.md`).
-Decided against or left for later:
+Copy for the newsletter is built (`docs/specs/2026-12-07-copy-for-newsletter-design.md`),
+and a Full post copy pastes cleanly into Substack's editor (checked
+2026-12-08). Decided against or left for later:
 
-- **Check a real paste in Substack's editor.** The build order's email spike:
-  paste one Full post copy into a Substack draft and confirm quotes, images,
-  captions (now a `<figure>`/`<figcaption>`, centred) and code blocks survive. Adjust `renderEmailHtml` if they don't.
 - **An issue that wraps posts.** A newsletter email with its own subject and a
   personal note, then one or more posts. It needs its own editor; only if the
   need shows up.
