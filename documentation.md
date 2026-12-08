@@ -60,9 +60,7 @@ across), `0009`, which drops `bio_md` / `bio_html`, and `0010`
 removing posts*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0009 applied. Apply `0010` before publishing with a
-version of `semi publish` that writes redirects, and before deploying a site
-that reads them. A new
+hosted project has 0001–0010 applied (0010 on 2026-12-08). A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase, so tests run against the real database.
 
