@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export function PostBody({ html }: { html: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const innerHtml = useMemo(() => ({ __html: html }), [html]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -88,7 +89,7 @@ export function PostBody({ html }: { html: string }) {
       <div
         ref={containerRef}
         className="prose prose-lg max-w-none prose-headings:font-serif prose-a:text-accent prose-a:no-underline hover:prose-a:underline prose-code:before:content-none prose-code:after:content-none"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={innerHtml}
       />
       {lightboxSrc && (
         <div
