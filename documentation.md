@@ -704,9 +704,18 @@ The style brief comes from two places in the content folder, plus a few fixed ho
   font loaded from Google Fonts. A theme font that isn't on Google Fonts
   falls back in generated diagrams.
 
-Changing the theme affects diagrams generated afterwards. A diagram's colours
-are written into its own HTML or SVG, so existing diagrams keep theirs until
-they're regenerated or edited.
+- **Layout** (`layout` in `diagram-style.yml`): `centered`, the default,
+  tells Claude to centre a canvas diagram's content with even space on each
+  side; `left` aligns it to the left padding. Mermaid ERDs are laid out by
+  mermaid and cropped to their content.
+
+Changing colours (the theme or `diagram-style.yml`) affects diagrams generated
+or refined afterwards. A diagram's colours are written into its own file, so
+existing diagrams keep theirs, and publishing doesn't recolour them: the
+publish step re-renders a diagram only when its file (or the watermark)
+changes. To bring one up to date, open it with **Refine diagram** and ask for
+the new colours; an ERD made in the Studio is re-wrapped with the current
+colours whenever it's refined and saved.
 
 - **Canvas** (fixed-canvas Design-style diagrams only — mermaid ERDs
   and other naturally-sized SVGs are exempt): 1600px logical width,

@@ -21,6 +21,8 @@ export type StyleBrief = ErdTheme & {
   padding: number;
   clearWidthPct: number;
   clearHeightPct: number;
+  // How content sits on the canvas: "centered" (the default) or "left".
+  layout: "centered" | "left";
 };
 
 // 25% colour, 75% white.
@@ -43,6 +45,7 @@ export async function readStyleBrief(contentDir: string): Promise<StyleBrief> {
     .catch(() => null)) as {
     palette?: { background?: string; secondary?: string };
     canvas?: { width?: number; aspect_ratios?: string[]; padding?: number };
+    layout?: string;
     watermark?: { clear_zone?: { width_pct?: number; height_pct?: number } };
   } | null;
   const colors = { ...DEFAULT_COLORS, ...(site?.theme?.colors ?? {}) };
@@ -61,6 +64,7 @@ export async function readStyleBrief(contentDir: string): Promise<StyleBrief> {
     padding: style?.canvas?.padding ?? 64,
     clearWidthPct: style?.watermark?.clear_zone?.width_pct ?? 20,
     clearHeightPct: style?.watermark?.clear_zone?.height_pct ?? 15,
+    layout: style?.layout === "left" ? "left" : "centered",
   };
 }
 
@@ -76,6 +80,9 @@ export function briefText(b: StyleBrief, format: DiagramFormat): string {
   if (format === "canvas") {
     lines.push(
       `- Canvas: one root <div> directly inside <body>, ${b.canvasWidth} px wide, with a fixed pixel height giving one of these aspect ratios: ${b.aspectRatios.join(", ")}. ${b.padding} px padding inside it. position: relative.`,
+      b.layout === "centered"
+        ? "- Centre the content on the canvas: the whole group of elements has equal space on its left and right, and on its top and bottom. Size the canvas to the content rather than leaving one side empty."
+        : "- Align the content to the left padding edge.",
       "- Build it from separate absolutely positioned elements (boxes, labels, lines), not one big SVG, so it's easy to adjust by hand. Small inline SVGs for connectors and icons are fine.",
       `- Leave the bottom-right ${b.clearWidthPct}% × ${b.clearHeightPct}% of the canvas empty: the publishing step adds the site's watermark there. Don't draw a watermark, logo or site name yourself.`,
       "- No scripts. No external resources except the Google Fonts link. body { margin: 0 }.",

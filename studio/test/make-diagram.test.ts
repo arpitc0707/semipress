@@ -51,6 +51,8 @@ test("the style brief takes the theme from site.yml and the rest from diagram-st
   assert.match(text, /bottom-right 20% × 15%/);
   assert.match(text, /Don't draw a watermark, logo or site name yourself/);
   assert.match(text, /separate absolutely positioned elements/);
+  assert.equal(b.layout, "centered");
+  assert.match(text, /Centre the content on the canvas/);
   assert.match(briefText(b, "erd"), /erDiagram/);
 });
 
