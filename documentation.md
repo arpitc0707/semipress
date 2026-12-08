@@ -61,10 +61,12 @@ across), `0009`, which drops `bio_md` / `bio_html`, `0010`
 and `series`, and one `redirect` table for every kind (old path → exactly one
 of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
 cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
-`site_setting` (see *Links to a previous site*). 0008 and 0009 are a
+`site_setting` (see *Links to a previous site*), and `0013` `site_url` on
+`site_setting` (see *Search engines*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0012 applied (0010–0012 on 2026-12-08). A new
+hosted project has 0001–0012 applied (0010–0012 on 2026-12-08); 0013 must be
+applied before a site that reads it runs against that project. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -172,7 +174,7 @@ Postgres with the migrations applied works (on 2026-12-08 all 108 passed
 against one, with a stub `storage.buckets` table for `0006`). `studio`: 133
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
-[The Studio](#the-studio)). `web`: 26 unit tests (helpers and data layer;
+[The Studio](#the-studio)). `web`: 29 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
@@ -324,6 +326,23 @@ to `you.substack.com`). When a post's old and new addresses differ
 the previous site; pointing it at the new post needs the planned `redirects`
 list.
 
+#### Search engines
+
+`/robots.txt` (`web/app/robots.ts`) allows every crawler except the ones that
+collect AI training data (`GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot`;
+the list is `TRAINING_CRAWLERS` in `web/lib/seo.ts`), and points to the
+sitemap. `Google-Extended` only controls AI training, so Google Search still
+indexes the site.
+
+`/sitemap.xml` (`web/app/sitemap.ts`) lists the home page, every published
+post, every series and every page, each with when it last changed (the home
+page takes the newest of those). Both use `site_url` from `site.yml` for
+their absolute addresses; without it, they use the address the request came
+in on, which is right locally and on a preview deploy but means search
+engines could see a preview address, so set `site_url` before launch. Submit
+`<site_url>/sitemap.xml` in Google Search Console and Bing Webmaster Tools
+once the domain points at the site.
+
 ## The Studio
 
 A local app for writing and publishing without editing Markdown, frontmatter
@@ -469,7 +488,7 @@ publication description, under the headline), `nav` (links after Home; the
 navbar itself always shows), `creator_bio` (Markdown, under the description;
 `bio` is its old name), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
 `subscribe_url`, `site_url` (your site's public address, used for links in
-newsletter copies; not synced yet), `previous_site_url` (see *Links to a
+newsletter copies and the sitemap), `previous_site_url` (see *Links to a
 previous site*), `empty_state`, `images` (`logo`, `icon`, `favicon`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
 `CLAUDE.md`'s Content folder section for the shape. Edit it in the

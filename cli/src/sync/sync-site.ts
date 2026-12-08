@@ -234,12 +234,12 @@ export async function syncSite(
   await sql`
     insert into site_setting (
       id, site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_md, creator_bio_html,
-      description, author, home_label, subscribe_url, previous_site_url, empty_state, logo_url, icon_url, favicon_url,
+      description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url,
       theme_css, content_hash
     )
     values (
       1, ${data.site_title}, ${data.hero.headline}, ${subheadline}, ${sql.json(nav)}, ${sql.json(data.footer ?? {})}, ${bio}, ${bioHtml},
-      ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.previous_site_url ?? null}, ${data.empty_state ?? null},
+      ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.previous_site_url ?? null}, ${data.site_url?.replace(/\/$/, "") ?? null}, ${data.empty_state ?? null},
       ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon},
       ${css || null}, ${contentHash}
     )
@@ -249,7 +249,7 @@ export async function syncSite(
       nav = excluded.nav, footer = excluded.footer,
       creator_bio_md = excluded.creator_bio_md, creator_bio_html = excluded.creator_bio_html,
       description = excluded.description, author = excluded.author, home_label = excluded.home_label,
-      subscribe_url = excluded.subscribe_url, previous_site_url = excluded.previous_site_url, empty_state = excluded.empty_state,
+      subscribe_url = excluded.subscribe_url, previous_site_url = excluded.previous_site_url, site_url = excluded.site_url, empty_state = excluded.empty_state,
       logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url,
       theme_css = excluded.theme_css, content_hash = excluded.content_hash, updated_at = now()
   `;

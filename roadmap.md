@@ -98,7 +98,8 @@ code grows.
 Built: homepage, `/p/<slug>`, `/series/<slug>`, generic `/<slug>` pages,
 navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 `/links`, `/testimonials`, `/feed`, `/p/<slug>.md`, `/llms.txt`,
-`/go/<id>` sponsor redirect, sitemap.xml/robots.txt, custom domain.
+`/go/<id>` sponsor redirect, custom domain. (sitemap.xml and robots.txt
+shipped 2026-12-08.)
 
 - **Richer footer.** Today it is a copyright line plus a row of links from
   `site.yml`. Later: social links, an RSS link once `/feed` exists, and a
@@ -170,8 +171,6 @@ and a Full post copy pastes cleanly into Substack's editor (checked
   issue, and Full post is the default.
 - **Videos in the email.** When the site renders `::video`, an email shows its
   thumbnail linking to the post (CLAUDE.md).
-- **Sync `site_url`.** It's only read by the Studio today; add a column when
-  the RSS feed, sitemap or social previews need it.
 
 ## Readers & comments (Phase 5)
 
