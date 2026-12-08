@@ -64,9 +64,7 @@ cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 `site_setting` (see *Links to a previous site*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0011 applied (0010 and 0011 on 2026-12-08); 0012 is
-not applied yet, and must be before a site that reads it runs against that
-project. A new
+hosted project has 0001–0012 applied (0010–0012 on 2026-12-08). A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
