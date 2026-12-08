@@ -9,7 +9,7 @@ import type { Newsletter, NewsletterMode } from "@/lib/newsletter";
 // copied HTML itself carries no styles.
 const FRAME_CSS =
   "body{font:17px/1.6 Georgia,serif;color:#222;margin:0;padding:20px;max-width:640px}" +
-  "img{max-width:100%;height:auto}blockquote{border-left:3px solid #ccc;margin:1em 0;padding-left:1em;color:#444}" +
+  "img{max-width:100%;height:auto}figure{margin:1.5em 0}figcaption{margin-top:.5em;font-size:.85em;color:#666}blockquote{border-left:3px solid #ccc;margin:1em 0;padding-left:1em;color:#444}" +
   "pre{background:#f4f4f4;padding:12px;overflow:auto}code{font-size:.9em}a{color:#1a5fb4}";
 
 async function copyHtml(html: string, text: string) {

@@ -161,7 +161,7 @@ Decided against or left for later:
 
 - **Check a real paste in Substack's editor.** The build order's email spike:
   paste one Full post copy into a Substack draft and confirm quotes, images,
-  captions and code blocks survive. Adjust `renderEmailHtml` if they don't.
+  captions (now a `<figure>`/`<figcaption>`, centred) and code blocks survive. Adjust `renderEmailHtml` if they don't.
 - **An issue that wraps posts.** A newsletter email with its own subject and a
   personal note, then one or more posts. It needs its own editor; only if the
   need shows up.

@@ -308,13 +308,16 @@ link without opening the browser. Stop it with Ctrl+C.
   the post inside another issue: the Summary, a diagram you pick (the first by
   default) and a "Read the full post →" link, with no title or subtitle. The body is plain
   semantic HTML: prompts become quotes with a bold title, diagrams become their
-  published PNG with the caption in italics, links to your own pages become
+  published PNG in a `<figure>`, centred, with the caption centred and in italics below it (as in the editor), links to your own pages become
   full addresses, and site-only blocks and raw HTML are left out. The dialog
   warns when the post isn't published, a diagram's image isn't online yet,
   there are unsaved edits, or there's no Summary; it needs **Site address**
   (`site_url`) set on the Site tab before it can copy. A spinner shows while
   it prepares the email; most of that time is checking each diagram's image
   is online, and images found online are remembered for five minutes.
+  The email follows the editor's styling: any change to how the editor or
+  site styles content (captions, quotes, prompts, code, images) needs the
+  matching change in `renderEmailHtml`.
 - **Suggest metadata:** drafts the search description, summary, questions it
   answers, FAQ and topics with Claude Code on your machine, using your own
   Claude plan. Needs Claude Code installed and signed in. Each click is a

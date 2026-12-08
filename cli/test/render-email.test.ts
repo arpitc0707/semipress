@@ -59,15 +59,15 @@ test("full post keeps plain formatting and converts prompts and diagrams", () =>
   assert.match(html, /<em>italic<\/em>/);
   assert.match(html, /<ul>\n<li>one<\/li>/);
   assert.match(html, /<blockquote>\n<p><strong>Try this<\/strong><\/p>\n<p>Ask Claude to draft a schema\.<\/p>\n<\/blockquote>/);
-  assert.match(html, /<p><img src="https:\/\/cdn\.example\/erd\/users\.html\.png" alt="Users table"><\/p>\n<p><em>The users table<\/em><\/p>/);
-  assert.match(html, /<img src="https:\/\/cdn\.example\/erd\/orders\.svg\.png" alt="Orders">/);
+  assert.match(html, /<figure style="text-align:center"><img src="https:\/\/cdn\.example\/erd\/users\.html\.png" alt="Users table"><figcaption style="text-align:center"><em>The users table<\/em><\/figcaption><\/figure>/);
+  assert.match(html, /<figure style="text-align:center"><img src="https:\/\/cdn\.example\/erd\/orders\.svg\.png" alt="Orders"><\/figure>/);
   assert.match(html, /<pre><code class="language-sql">select 1;\n<\/code><\/pre>/);
   assert.match(html, /<a href="https:\/\/semis\.example\/p\/why-schemas">Read this on Semis<\/a><\/p>$/);
 });
 
 test("drops raw HTML, site-only directives and classes", () => {
   const html = renderEmailHtml(opts());
-  assert.doesNotMatch(html, /raw html|onclick|<div|subscribe|prompt-block|<figure/);
+  assert.doesNotMatch(html, /raw html|onclick|<div|subscribe|prompt-block|<figure class/);
 });
 
 test("teaser is the summary, the chosen diagram and a link", () => {
@@ -75,8 +75,7 @@ test("teaser is the summary, the chosen diagram and a link", () => {
   assert.equal(
     html,
     '<p>A short <em>answer-first</em> summary.</p>\n' +
-      '<p><img src="https://cdn.example/erd/users.html.png" alt="Users table"></p>\n' +
-      "<p><em>The users table</em></p>\n" +
+      '<figure style="text-align:center"><img src="https://cdn.example/erd/users.html.png" alt="Users table"><figcaption style="text-align:center"><em>The users table</em></figcaption></figure>\n' +
       '<p><a href="https://semis.example/p/why-schemas">Read the full post →</a></p>',
   );
   assert.doesNotMatch(renderEmailHtml(opts({ mode: "teaser", diagram: null })), /<img/);

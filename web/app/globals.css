@@ -17,6 +17,9 @@
 }
 
 @layer components {
+  /* Diagram, quote and prompt styles here also drive the Studio editor's
+     preview. Mirror any change in the newsletter copy: renderEmailHtml in
+     cli/src/content/render-email.ts. */
   .prose figure.diagram {
     @apply text-center;
   }

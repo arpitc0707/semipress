@@ -66,8 +66,12 @@ only plain semantic tags reach the clipboard.
   quotes and rules are kept.
 - `:::prompt{title}` becomes a blockquote whose first line is the title in
   bold.
-- `::diagram{src alt caption}` becomes an image (the published PNG) followed
-  by the caption in italics.
+- `::diagram{src alt caption}` becomes `<figure><img><figcaption><em>caption</em></figcaption></figure>`
+  (the published PNG), centred like the editor's diagrams. Substack's editor
+  turns a pasted figure with a figcaption into its own captioned image; an
+  inline `text-align:center` is the fallback for editors that drop layout.
+  (Updated 2026-12-08: it was an image paragraph and an italic paragraph,
+  which pasted left-aligned.)
 - Relative links and images become absolute against `site_url`.
 - Raw HTML and every other directive (`::subscribe`, `::series-list`, ...)
   are dropped.

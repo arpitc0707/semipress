@@ -46,8 +46,7 @@ test("the teaser uses the summary, the first diagram and a link to the post", as
   assert.equal(
     email.html,
     "<p>Schemas come first.</p>\n" +
-      '<p><img src="https://abc.supabase.co/storage/v1/object/public/diagrams/erd/users.html.png" alt="Users"></p>\n' +
-      "<p><em>The users table</em></p>\n" +
+      '<figure style="text-align:center"><img src="https://abc.supabase.co/storage/v1/object/public/diagrams/erd/users.html.png" alt="Users"><figcaption style="text-align:center"><em>The users table</em></figcaption></figure>\n' +
       '<p><a href="https://semis.example/p/why-schemas">Read the full post →</a></p>',
   );
   const none = await buildNewsletter(await contentDir(), "why-schemas", { mode: "teaser", diagram: null }, online);

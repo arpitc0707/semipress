@@ -41,10 +41,16 @@ export function listDiagrams(body: string): EmailDiagram[] {
   return out;
 }
 
+// A diagram becomes <figure><img><figcaption></figure>, centred like the
+// site's figure.diagram. Substack's editor turns a pasted figure with a
+// figcaption into its own captioned image (centred caption); the inline
+// text-align is a fallback for editors that keep the elements but drop the
+// layout. Keep this in step with the site's diagram styles (web/app/globals.css).
+const CENTER = { style: "text-align:center" };
 function diagramNodes(d: EmailDiagram, url: string): RootContent[] {
-  const nodes: RootContent[] = [{ type: "paragraph", children: [{ type: "image", url, alt: d.alt }] }];
-  if (d.caption) nodes.push({ type: "paragraph", children: [{ type: "emphasis", children: [{ type: "text", value: d.caption }] }] });
-  return nodes;
+  const children: any[] = [{ type: "image", url, alt: d.alt }];
+  if (d.caption) children.push({ type: "emphasis", data: { hName: "figcaption", hProperties: CENTER }, children: [{ type: "emphasis", children: [{ type: "text", value: d.caption }] }] });
+  return [{ type: "paragraph", data: { hName: "figure", hProperties: CENTER }, children } as any];
 }
 
 const linkParagraph = (text: string, url: string): RootContent => ({
