@@ -5,9 +5,14 @@ import fs from "node:fs/promises";
 
 const PAD = 16;
 
+// The site displays every diagram scaled to the same column width, so the
+// watermark must stay proportional to each diagram's own native canvas size
+// to look consistent once scaled — not clamped to one flat pixel width,
+// which made it shrink on-screen for any diagram wider than ~1150px (this
+// repo's Design-canvas diagrams range roughly 1200-1760px wide).
 const WATERMARK_WIDTH_RATIO = 0.2;
 const WATERMARK_WIDTH_MIN = 120;
-const WATERMARK_WIDTH_MAX = 230;
+const WATERMARK_WIDTH_MAX = 400;
 const WATERMARK_MARGIN_RATIO = 0.008;
 const WATERMARK_MARGIN_MIN = 4;
 const WATERMARK_MARGIN_MAX = 12;
