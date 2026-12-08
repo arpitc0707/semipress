@@ -4,8 +4,8 @@ import { useState } from "react";
 import { api, type ApiError } from "@/lib/client";
 import { Tooltip } from "@/components/Tooltip";
 
-type Item = { slug: string; action: string; sources: string[] };
-type Result = { series: Item[]; site: Item[]; posts: Item[]; pages: Item[]; summary: { synced: number; unchanged: number; wouldSync: number } };
+type Item = { slug: string; action: string; sources: string[]; previousSlug?: string };
+type Result = { series: Item[]; site: Item[]; posts: Item[]; pages: Item[]; summary: { synced: number; unchanged: number; wouldSync: number; removed: number; wouldRemove: number } };
 type Commit = { status: "committed"; sha: string; files: string[] } | { status: "nothing-to-commit" } | { status: "not-a-repo" } | { status: "failed"; message: string };
 type State =
   | { step: "closed" }
@@ -42,6 +42,12 @@ function ItemList({ result, action }: { result: Result; action: string }) {
               {items.map((i) => (
                 <li key={i.slug}>
                   <span className="font-medium">{i.slug}</span> <span className="text-muted">{livePath(key, i.slug)}</span>
+                  {i.previousSlug && (
+                    <span className="block text-xs text-muted">
+                      Renamed from {i.previousSlug}; {livePath(key, i.previousSlug)} will redirect to {livePath(key, i.slug)} once the post is
+                      live
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -63,6 +69,13 @@ function commitText(commit: Commit): string {
     case "failed":
       return `Published, but the commit failed: ${commit.message}`;
   }
+}
+
+function publishLabel(s: Result["summary"]): string {
+  const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  if (!s.wouldRemove) return `Publish ${n(s.wouldSync, "item")}`;
+  if (!s.wouldSync) return `Remove ${n(s.wouldRemove, "post")}`;
+  return `Publish ${n(s.wouldSync, "item")}, remove ${n(s.wouldRemove, "post")}`;
 }
 
 export function PublishButton({ beforePublish }: { beforePublish?: () => Promise<boolean> }) {
@@ -124,12 +137,23 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
             {state.step === "checking" && <p className="text-sm">Checking what changed…</p>}
             {state.step === "review" && state.stale && <p className="text-sm text-amber-800">Files changed since the last check, so here is the updated list.</p>}
             {state.step === "review" &&
-              (state.result.summary.wouldSync === 0 ? (
+              (state.result.summary.wouldSync + state.result.summary.wouldRemove === 0 ? (
                 <p className="text-sm">Nothing to publish. Everything matches the live site.</p>
               ) : (
                 <>
-                  <p className="text-sm">These will be published:</p>
-                  <ItemList result={state.result} action="would-sync" />
+                  {state.result.summary.wouldSync > 0 && (
+                    <>
+                      <p className="text-sm">These will be published:</p>
+                      <ItemList result={state.result} action="would-sync" />
+                    </>
+                  )}
+                  {state.result.summary.wouldRemove > 0 && (
+                    <>
+                      <p className="text-sm font-medium text-red-800">Will be removed from the site</p>
+                      <p className="text-xs text-muted">Their files are gone from your content folder. Their addresses will stop working.</p>
+                      <ItemList result={state.result} action="would-remove" />
+                    </>
+                  )}
                   {state.result.summary.unchanged > 0 && <p className="text-xs text-muted">{state.result.summary.unchanged} unchanged</p>}
                 </>
               ))}
@@ -140,6 +164,12 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
               <>
                 <p className="text-sm font-medium">Published</p>
                 <ItemList result={state.result} action="synced" />
+                {state.result.summary.removed > 0 && (
+                  <>
+                    <p className="text-sm font-medium">Removed from the site</p>
+                    <ItemList result={state.result} action="removed" />
+                  </>
+                )}
                 <p className="text-sm">{commitText(state.commit)}</p>
                 <p className="text-xs text-muted">The live site picks up these changes within about 5 minutes.</p>
               </>
@@ -153,12 +183,12 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
               <button onClick={close} className="rounded px-4 py-2 text-sm">
                 {state.step === "done" ? "Close" : "Cancel"}
               </button>
-              {state.step === "review" && state.result.summary.wouldSync > 0 && (
+              {state.step === "review" && state.result.summary.wouldSync + state.result.summary.wouldRemove > 0 && (
                 <button
-                  onClick={() => confirm(state.fingerprint, state.result.summary.wouldSync)}
+                  onClick={() => confirm(state.fingerprint, state.result.summary.wouldSync + state.result.summary.wouldRemove)}
                   className="rounded bg-accent px-4 py-2 text-sm font-medium text-white"
                 >
-                  Publish {state.result.summary.wouldSync} {state.result.summary.wouldSync === 1 ? "item" : "items"}
+                  {publishLabel(state.result.summary)}
                 </button>
               )}
             </div>

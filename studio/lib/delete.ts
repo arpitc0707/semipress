@@ -1,7 +1,6 @@
-// Deletes a post's folder and commits the deletion to the content repo.
-// Publishing never removes a post from the site, so a published or scheduled
-// post must be set to draft and published first; otherwise it would stay live
-// with no file left to manage it.
+// Deletes a post's folder and commits the deletion to the content repo. A
+// published post stays on the site until the next publish, which removes any
+// post whose file is gone.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseFrontmatter } from "@semipress/cli/lib";
@@ -21,23 +20,14 @@ export async function deletePost(
       throw new StudioError("This post changed on disk since you opened it. Reload it, then delete.", 409);
     }
 
-    let data: Record<string, unknown>;
+    // Only the slug is read, for the commit message; a post whose frontmatter
+    // is broken can still be deleted.
+    let data: Record<string, unknown> = {};
     try {
       ({ data } = parseFrontmatter(raw));
     } catch {
-      throw new StudioError(
-        "The Studio can't read this post's frontmatter, so it can't check whether the post is live. Fix the frontmatter first.",
-        422,
-      );
+      data = {};
     }
-    const status = String(data.status ?? "draft");
-    if (status === "published" || status === "scheduled") {
-      throw new StudioError(
-        `This post is ${status}. Publishing never removes posts from the site, so set Status to draft, save and publish first, then delete it.`,
-        409,
-      );
-    }
-
     await fs.rm(path.join(contentDir, "posts", folder), { recursive: true });
 
     if (!(await isRepo(contentDir))) return { commit: { status: "not-a-repo" } };

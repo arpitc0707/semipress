@@ -56,9 +56,12 @@ function parseFlags(args: string[]) {
   return { json, dryRun, help, contentDir };
 }
 
-function describeAction(action: SyncAction, dryRun: boolean): string {
+function describeAction(action: SyncAction, dryRun: boolean, previousSlug?: string): string {
   if (action === "unchanged") return "unchanged";
-  return dryRun ? "would sync" : "synced";
+  if (action === "would-remove") return "would remove from the site";
+  if (action === "removed") return "removed from the site";
+  const verb = dryRun ? "would sync" : "synced";
+  return previousSlug ? `${verb}, was ${previousSlug}; the old address redirects` : verb;
 }
 
 async function runPublish(args: string[]): Promise<void> {
@@ -73,7 +76,7 @@ async function runPublish(args: string[]): Promise<void> {
 
   const result = await publishContent(contentDir, {
     dryRun,
-    onItem: json ? undefined : (kind, item) => console.log(`${kind}: ${item.slug} (${describeAction(item.action, dryRun)})`),
+    onItem: json ? undefined : (kind, item) => console.log(`${kind}: ${item.slug} (${describeAction(item.action, dryRun, item.previousSlug)})`),
   });
 
   if (json) {
@@ -84,8 +87,8 @@ async function runPublish(args: string[]): Promise<void> {
   const total = result.summary;
   console.log(
     dryRun
-      ? `\nDry run: ${total.wouldSync} item(s) would sync, ${total.unchanged} unchanged. Nothing was written.`
-      : `\nDone. ${total.synced} item(s) synced, ${total.unchanged} unchanged.`,
+      ? `\nDry run: ${total.wouldSync} item(s) would sync, ${total.wouldRemove ? `${total.wouldRemove} would be removed, ` : ""}${total.unchanged} unchanged. Nothing was written.`
+      : `\nDone. ${total.synced} item(s) synced, ${total.removed ? `${total.removed} removed, ` : ""}${total.unchanged} unchanged.`,
   );
 }
 

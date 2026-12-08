@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { ValidationError } from "../errors.js";
 
-export type SyncAction = "unchanged" | "synced" | "would-sync";
+export type SyncAction = "unchanged" | "synced" | "would-sync" | "removed" | "would-remove";
 
 export const RESERVED_SLUGS = new Set(["p", "series", "topics", "feed", "api", "go"]);
 

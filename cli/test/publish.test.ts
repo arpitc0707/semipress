@@ -15,8 +15,10 @@ test("summarize counts each action", () => {
     { slug: "b", action: "unchanged", sources: [] },
     { slug: "c", action: "would-sync", sources: [] },
     { slug: "d", action: "would-sync", sources: [] },
+    { slug: "e", action: "would-remove", sources: [] },
+    { slug: "f", action: "removed", sources: [] },
   ];
-  assert.deepEqual(summarize(items), { synced: 1, unchanged: 1, wouldSync: 2 });
+  assert.deepEqual(summarize(items), { synced: 1, unchanged: 1, wouldSync: 2, removed: 1, wouldRemove: 1 });
 });
 
 async function makeContentDir(): Promise<string> {
@@ -50,7 +52,8 @@ test("dry run reports each item with its source files", { skip: !RUN_DB_TESTS },
     assert.deepEqual(post.sources, [path.join("posts", post.slug, "post.md"), "diagrams/demo/box.svg"]);
     assert.deepEqual(result.site[0].sources, ["site.yml"]);
     assert.equal(result.summary.wouldSync, result.site.length + result.posts.length);
-    assert.deepEqual(seen, [`site:site`, `post:${post.slug}`]);
+    // Any other posts already in the database show as would-remove after it.
+    assert.deepEqual(seen.slice(0, 2), [`site:site`, `post:${post.slug}`]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
     await closeSql();

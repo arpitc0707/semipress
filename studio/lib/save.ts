@@ -1,8 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { StudioError } from "./errors";
-import { hashText, postPath } from "./posts";
+import { FOLDER_RE, hashText, postPath } from "./posts";
 import { rebuildPost } from "./frontmatter-edit";
+import { parseFrontmatter } from "@semipress/cli/lib";
+import { assertCanRename, renamePostFolder } from "./rename";
+import type { CommitOutcome } from "./publish-flow";
 import type { FrontmatterChanges } from "./diff";
 
 // Write a temp file next to the target, then rename: a crash can't leave a half-written post.md.
@@ -35,6 +38,42 @@ export async function saveMarkdownFile(
   return { hash: hashText(next) };
 }
 
-export async function savePost(contentDir: string, folder: string, input: MarkdownSaveInput): Promise<{ hash: string }> {
-  return saveMarkdownFile(postPath(contentDir, folder), input, { notFound: `Post "${folder}" not found` });
+// Saving a new slug also renames the post's folder to match and commits the
+// rename; the response's `folder` is where the post now lives. The new
+// folder name is checked before anything is written.
+export async function savePost(
+  contentDir: string,
+  folder: string,
+  input: MarkdownSaveInput,
+): Promise<{ hash: string; folder: string; rename?: CommitOutcome }> {
+  const next = input.changes.slug;
+  let base: Record<string, unknown> = {};
+  try {
+    base = parseFrontmatter(input.baseRaw).data;
+  } catch {
+    base = {};
+  }
+  const slugChanged = typeof next === "string" && FOLDER_RE.test(next) && next !== base.slug;
+  // An invalid slug saves without renaming; publishing reports it.
+  const renameTo = slugChanged && next !== folder ? (next as string) : null;
+  if (renameTo) await assertCanRename(contentDir, folder, renameTo);
+  const changes = slugChanged ? withPreviousSlug(input.changes, base, next as string) : input.changes;
+  const { hash } = await saveMarkdownFile(postPath(contentDir, folder), { ...input, changes }, { notFound: `Post "${folder}" not found` });
+  if (!renameTo) return { hash, folder };
+  const { commit } = await renamePostFolder(contentDir, folder, renameTo);
+  return { hash, folder: renameTo, rename: commit };
+}
+
+// A published or scheduled post's old slug goes into previous_slugs, so
+// publishing links the renamed file to its row and the old address
+// redirects. Renaming back to an old slug takes it off the list.
+export function withPreviousSlug(changes: FrontmatterChanges, base: Record<string, unknown>, nextSlug: string): FrontmatterChanges {
+  const current = "previous_slugs" in changes ? changes.previous_slugs : base.previous_slugs;
+  const list = Array.isArray(current) ? current.map(String) : [];
+  const live = base.status === "published" || base.status === "scheduled";
+  const oldSlug = typeof base.slug === "string" ? base.slug : "";
+  const updated = [...list, ...(live && oldSlug && !list.includes(oldSlug) ? [oldSlug] : [])].filter((s) => s !== nextSlug);
+  const same = updated.length === list.length && updated.every((s, i) => s === list[i]);
+  if (same) return changes;
+  return { ...changes, previous_slugs: updated.length ? updated : undefined };
 }

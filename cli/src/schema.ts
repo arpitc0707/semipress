@@ -51,7 +51,8 @@ export function getSchema(): ContentSchema {
     post: {
       location: "posts/<folder>/post.md",
       frontmatter: [
-        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The post's address, /p/<slug>. Keep a post's Substack slug so old links still work." },
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The post's address, /p/<slug>. Keep a post's Substack slug so old links still work. Changing it renames the post's folder when you save; once the post is published, the old address redirects to the new one." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this post; each redirects to /p/<slug>. The Studio adds one when you change a published post's slug", label: "Previous slugs", description: "Old addresses of this post. Each one redirects to the current address. The Studio adds one when you change a published post's slug." },
         { name: "title", required: true, type: "string", label: "Title", description: "The post's headline." },
         { name: "subtitle", required: false, type: "string", label: "Subtitle", description: "One line shown under the title." },
         { name: "description", required: false, type: "string", label: "Search description", description: "Shown in search results and link previews. Under 160 characters." },

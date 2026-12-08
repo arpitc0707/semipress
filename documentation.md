@@ -55,10 +55,14 @@ enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
 `logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
 public Storage buckets, `0007` `theme_css` (the theme from `site.yml`), `0008`
 `creator_bio_md` / `creator_bio_html` (the old `bio_md` / `bio_html`, copied
-across), and `0009`, which drops `bio_md` / `bio_html`. 0008 and 0009 are a
+across), `0009`, which drops `bio_md` / `bio_html`, and `0010`
+`post_slug_redirect` (old slug → post id, public read; see *Renaming and
+removing posts*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0008 applied; 0009 waits for the deploy. A new
+hosted project has 0001–0009 applied. Apply `0010` before publishing with a
+version of `semi publish` that writes redirects, and before deploying a site
+that reads them. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase, so tests run against the real database.
 
@@ -157,9 +161,13 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 81 unit tests plus 12 DB-gated ones that run only with
+`cli`: 82 unit tests plus 18 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
-modules). `studio`: 114 unit tests and 17 Playwright e2e tests (see
+modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
+database, never a live publication's: the DB-gated tests write rows. A local
+Postgres with the migrations applied works (on 2026-12-08 all 100 passed
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 118
+unit tests and 17 Playwright e2e tests (see
 [The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
@@ -237,7 +245,7 @@ nothing needs publishing:
   "site": [{ "slug": "site", "action": "unchanged" }],
   "posts": [{ "slug": "my-post", "action": "unchanged" }],
   "pages": [{ "slug": "about", "action": "unchanged" }],
-  "summary": { "synced": 0, "unchanged": 4, "wouldSync": 0 }
+  "summary": { "synced": 0, "unchanged": 4, "wouldSync": 0, "removed": 0, "wouldRemove": 0 }
 }
 ```
 
@@ -247,11 +255,37 @@ nothing needs publishing:
   - `would-sync`: dry run only. The item is new or changed and the real run
     would write it.
   - `synced`: real run only. The item was written.
+  - `would-remove` / `removed`: posts only. The post's file is gone, so the
+    real run deletes it from the site (`removed`). Check these before
+    publishing for real.
+  - A post item may carry `previousSlug` when its slug changed; the old
+    address redirects to the new one.
 - In `summary`, `wouldSync` (dry run) and `synced` (real run) count what
   changes. **`0` means there is nothing to publish.** After a real run, expect
   `synced` to match what the dry run's `wouldSync` said.
 - A post counts as changed when its text or any diagram it references changed.
   Changing the watermark image re-renders every diagram.
+
+#### Renaming and removing posts
+
+- **Finding a post's row.** Publishing looks up each post by its file path,
+  then by its slug, then by any slug in its `previous_slugs`. A post whose
+  slug changed, whose folder moved, or both, updates its existing row and
+  keeps its id (comments will stay attached once they exist). A slug that
+  belongs to a different post is a validation error.
+- **Redirects.** Every slug in a post's `previous_slugs` redirects to
+  `/p/<slug>` (308), and so does the slug a published post had until now when
+  only the slug changed in the same file. The Studio adds the old slug to
+  `previous_slugs` when you change a published or scheduled post's slug.
+  Redirects are only added: one goes away when a post takes that slug again
+  or when its post is deleted, not when you delete the entry from the list.
+- **Removal.** A post row that no file matches is deleted from the site on
+  the next publish, with its diagram links and redirects; the diagrams stay.
+  If the content folder has no post files at all but the site has posts,
+  publishing stops instead (it's probably the wrong `--content-dir`).
+- **Renaming by hand.** Changing the slug and moving the folder outside the
+  Studio, without adding the old slug to `previous_slugs`, can't be linked:
+  it publishes as a new post plus a removal, with no redirect.
 
 On failure it prints `{ "ok": false, "error": { "type": "...", "message": "..." } }`
 and exits with a non-zero code. Read the `message`, fix the file it names and
@@ -286,8 +320,16 @@ link without opening the browser. Stop it with Ctrl+C.
   `posts/<slug>/post.md` as a draft. **Delete** (in the editor) removes a
   draft's folder and commits the deletion to your content repo, so you can
   restore it from Git history (a draft never committed is gone for good).
-  Publishing never removes a post from the site, so the Studio won't delete a
-  published or scheduled post: set it to draft and publish first, then delete.
+  A published post can be deleted too: it stays on the site until the next
+  publish, whose preview lists it under **Will be removed from the site**.
+- **Changing a post's slug:** saving a new slug renames `posts/<old>/` to
+  `posts/<new>/`, commits the rename and opens the post at its new address;
+  a banner says so before you save. If that folder already exists, Save
+  refuses and writes nothing. For a published or scheduled post the old slug
+  goes into `previous_slugs`, so once published the old address redirects. A
+  folder already out of step with its saved slug gets a **Rename folder**
+  button. The publish preview shows renames as "Renamed from …; … will
+  redirect".
 - **Editor:** **Details** is a form for the frontmatter, built from
   `semi schema`; **Write** is the Markdown body; the preview uses the site's
   styles and shows diagrams as they'll be published. Drag the divider between
@@ -572,7 +614,8 @@ silently to formatting only; it never rewrites the author's wording.
 - Posts stay at `posts/<folder>/post.md`; `walkContent` looks for exactly that
   name. Flat `posts/<slug>.md` files are **not** picked up.
 - Name the folder after the slug. The URL comes from the frontmatter slug, so
-  the two can drift; a publish-time warning for a mismatch is on the roadmap.
+  the two can drift; the Studio renames the folder when you change the slug
+  and offers **Rename folder** for one that's already out of step.
 - The folder is also the home for per-post material: newsletter and social
   promo copy and images, video thumbnails and scripts. `semi publish` reads
   only `post.md`, so these files are never synced. Videos themselves live on

@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { rebuildPost, splitPost } from "../lib/frontmatter-edit.ts";
-import { savePost } from "../lib/save.ts";
+import { savePost, withPreviousSlug } from "../lib/save.ts";
 import { postPath } from "../lib/posts.ts";
 import { StudioError } from "../lib/errors.ts";
 
@@ -194,4 +194,35 @@ test("inside a rewritten block, untouched values keep their quoting", async () =
     editYaml(yml, { nav: [{ label: "About", href: "/about" }, { label: "Now", href: "/now" }] }),
     yml + "  - label: Now\n    href: /now\n",
   );
+});
+
+test("records a published post's old slug in previous_slugs; renaming back removes it", () => {
+  const base = { slug: "old", status: "published" };
+  assert.deepEqual(withPreviousSlug({ slug: "new" }, base, "new"), { slug: "new", previous_slugs: ["old"] });
+  assert.deepEqual(withPreviousSlug({ slug: "new" }, { slug: "old", status: "draft" }, "new"), { slug: "new" });
+  assert.deepEqual(withPreviousSlug({ slug: "first" }, { slug: "new", status: "published", previous_slugs: ["first"] }, "first"), {
+    slug: "first",
+    previous_slugs: ["new"],
+  });
+});
+
+test("saving a new slug renames the folder (outside Git: nothing to commit)", async () => {
+  const { dir } = await tempPost();
+  const { body } = splitPost(FIXTURE);
+  const r = await savePost(dir, "hello-world", { baseRaw: FIXTURE, changes: { slug: "hello-again" }, body });
+  assert.equal(r.folder, "hello-again");
+  assert.equal(r.rename?.status, "not-a-repo");
+  assert.match(await fs.readFile(postPath(dir, "hello-again"), "utf8"), /slug: hello-again/);
+  await assert.rejects(fs.access(path.join(dir, "posts", "hello-world")));
+});
+
+test("saving a new slug is refused, unwritten, when that folder exists", async () => {
+  const { dir, file } = await tempPost();
+  await fs.mkdir(path.join(dir, "posts", "taken"), { recursive: true });
+  const { body } = splitPost(FIXTURE);
+  await assert.rejects(
+    savePost(dir, "hello-world", { baseRaw: FIXTURE, changes: { slug: "taken" }, body }),
+    (e: StudioError) => e.status === 422 && /already exists/.test(e.message),
+  );
+  assert.equal(await fs.readFile(file, "utf8"), FIXTURE);
 });

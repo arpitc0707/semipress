@@ -171,18 +171,52 @@ test("deletes a draft and commits the deletion", async ({ page }) => {
   expect(subject).toBe("Delete post: second-post");
 });
 
-test("won't delete a published post", async ({ page }) => {
+test("renames a published post's folder on save, redirects its old slug, and removes it once deleted", async ({ page }) => {
   const dir = path.join(CONTENT_DIR, "posts", "live-one");
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, "post.md"), "---\ntitle: Live one\nslug: live-one\nstatus: published\n---\n\nLive.\n");
   await signIn(page);
-  await page.goto("/posts/live-one");
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete post" });
-  await expect(dialog).toContainText("Publishing never removes posts from the site");
-  await expect(dialog.getByRole("button", { name: "Delete post" })).toHaveCount(0);
+
+  // Publish it, so it's on the (fake) site.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  let dialog = page.getByRole("dialog", { name: "Publish" });
+  await dialog.getByRole("button", { name: /^Publish \d+ items?/ }).click();
+  await expect(dialog).toContainText("Published");
   await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(fs.access(path.join(dir, "post.md"))).resolves.toBeUndefined();
+
+  // A new slug: the editor says what saving will do, then renames the folder.
+  await page.goto("/posts/live-one");
+  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByLabel("URL slug").fill("still-live");
+  await expect(page.getByText("Saving renames this post's folder to posts/still-live/.")).toBeVisible();
+  await expect(page.getByText("/p/live-one redirects to /p/still-live")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/posts\/still-live$/);
+  await expect(fs.access(path.join(CONTENT_DIR, "posts", "still-live", "post.md"))).resolves.toBeUndefined();
+  await expect(fs.access(dir)).rejects.toThrow();
+  const subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
+  expect(subject).toBe("Rename post: live-one → still-live");
+
+  // The publish preview shows the rename and the redirect.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Publish" });
+  await expect(dialog).toContainText("Renamed from live-one; /p/live-one will redirect to /p/still-live");
+  await dialog.getByRole("button", { name: /^Publish \d+ items?/ }).click();
+  await expect(dialog).toContainText("Published");
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // A published post can be deleted; the next publish removes it from the site.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Delete post" });
+  await expect(dialog).toContainText("It stays on the site until you publish");
+  await dialog.getByRole("button", { name: "Delete post" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Publish" });
+  await expect(dialog).toContainText("Will be removed from the site");
+  await expect(dialog).toContainText("still-live");
+  await dialog.getByRole("button", { name: /remove 1 post/i }).click();
+  await expect(dialog).toContainText("Removed from the site");
 });
 
 test("edits the theme: live sample, contrast warning, save, and the post preview", async ({ page }) => {

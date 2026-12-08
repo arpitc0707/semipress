@@ -1,6 +1,6 @@
 # Rename and remove posts
 
-Status: approved, not built. Date: 2026-12-08.
+Status: built. Date: 2026-12-08.
 
 ## Goal
 
@@ -25,7 +25,11 @@ diagrams no post uses.
 ## 1. Publishing (`cli/src/sync/sync-post.ts`)
 
 **Matching.** For each post file, find its row by `source_path` first, then
-by `slug`.
+by `slug`, then by any slug in the post's new optional `previous_slugs` list.
+
+(Changed while building: the Studio's rename on save changes the slug and the
+folder at once, which file-then-slug matching can't link. The Studio now
+records the old slug in `previous_slugs`, and publishing matches through it.)
 
 - Found by `source_path` with a different slug: the post's slug changed.
   Update the row's slug in place, keeping its id.
@@ -65,8 +69,9 @@ create table post_slug_redirect (
 
 RLS: public read, like `post`; writes only through the service role.
 
-- When a slug change is applied to a row whose `published_at` is set, insert
-  `(old slug, post id)`, replacing any existing row for that old slug.
+- Every slug in `previous_slugs` gets a redirect to the post, and so does the
+  slug a published post had until now when the file stayed put (a rename made
+  outside the Studio). Redirects are only added, never pruned from the list.
 - Whenever a post is written with slug `s`, delete any redirect whose
   `old_slug` is `s` (a new post took the address, or a post was renamed back).
 - A deleted post's redirects go with it (cascade), so its old addresses 404.
@@ -74,8 +79,8 @@ RLS: public read, like `post`; writes only through the service role.
   addresses straight to the current one.
 
 Limitation: changing the slug and renaming the folder by hand before one
-publish matches nothing, so it becomes a new post plus a removal, with no
-redirect. The Studio's rename on save avoids it; the docs say so.
+publish, without adding the old slug to `previous_slugs`, matches nothing, so
+it becomes a new post plus a removal, with no redirect. The docs say so.
 
 ## 2. Site (`web/app/p/[slug]/page.tsx`)
 
@@ -89,13 +94,15 @@ joined to `post`; if the target is published, `permanentRedirect` (308) to
 
 1. checks `posts/<new>/` doesn't exist (409 "A folder named x already exists"
    before anything is written);
-2. writes the file, renames `posts/<old>/` to `posts/<new>/`, and commits
+2. for a published or scheduled post, adds the old slug to `previous_slugs`
+   (renaming back to an old slug takes it off);
+3. writes the file, renames `posts/<old>/` to `posts/<new>/`, and commits
    both paths ("Rename post: old → new"), like Delete does;
-3. returns the new folder; the editor replaces its URL with
+4. returns the new folder; the editor replaces its URL with
    `/posts/<new>`.
 
 A folder that was already out of step keeps the mismatch warning, now with a
-**Rename folder** button that does steps 1–3 without other edits.
+**Rename folder** button that renames and commits without other edits.
 
 **Help text in the UI.**
 

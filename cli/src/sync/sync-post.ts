@@ -36,11 +36,24 @@ function validateDiagramSrc(src: string, filePath: string): void {
   }
 }
 
+// previous_slugs: a list of valid slugs other than the post's own.
+function readPreviousSlugs(value: unknown, slug: string, filePath: string): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new ValidationError(`previous_slugs in ${filePath} must be a list of slugs`);
+  const out: string[] = [];
+  for (const item of value) {
+    const old = String(item);
+    assertValidSlug(old, filePath);
+    if (old !== slug && !out.includes(old)) out.push(old);
+  }
+  return out;
+}
+
 export async function syncPost(
   filePath: string,
   contentDir: string,
   opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null } = {},
-): Promise<{ action: SyncAction; slug: string; sources: string[] }> {
+): Promise<{ action: SyncAction; slug: string; sources: string[]; previousSlug?: string; id?: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
   // The watermark (from site.yml) is part of every diagram's rendered output,
@@ -67,7 +80,8 @@ export async function syncPost(
   // Every content-folder file that feeds this post, relative to the content
   // folder: the post itself plus each diagram it references. The Studio
   // commits exactly these files after a publish.
-  const sources = [path.relative(contentDir, filePath), ...diagramSrcs];
+  const sourcePath = path.relative(contentDir, filePath);
+  const sources = [sourcePath, ...diagramSrcs];
 
   // A diagram's source_path (e.g. "diagrams/schema-design/composite-key.mmd")
   // is relative to contentDir, not to the post's own folder — diagrams live
@@ -94,9 +108,31 @@ export async function syncPost(
     raw + "\u0000" + diagramSrcs.map((s) => diagramFileHashes.get(s)!).join("\u0000"),
   );
 
-  const [existing] = await sql`select id, content_hash, published_at from post where slug = ${slug}`;
-  if (existing && existing.content_hash === contentHash) {
-    return { action: "unchanged", slug, sources };
+  const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
+
+  // A post's row is found by its file, then by its slug, then by one of its
+  // previous_slugs, so a post whose slug changed, whose folder was renamed,
+  // or both (the Studio records the old slug in previous_slugs), updates its
+  // existing row and keeps its id.
+  const COLS = sql`id, slug, source_path, content_hash, published_at`;
+  const [byPath] = await sql`select ${COLS} from post where source_path = ${sourcePath}`;
+  const [bySlug] = byPath?.slug === slug ? [byPath] : await sql`select ${COLS} from post where slug = ${slug}`;
+  if (byPath && bySlug && bySlug.id !== byPath.id) {
+    throw new ValidationError(`The slug "${slug}" in ${filePath} is already used by another post (${bySlug.source_path})`);
+  }
+  let existing = byPath ?? bySlug;
+  if (!existing && previousSlugs.length) {
+    const byPrevious = await sql`select ${COLS} from post where slug = any(${previousSlugs})`;
+    if (byPrevious.length > 1) {
+      throw new ValidationError(`previous_slugs in ${filePath} match more than one post (${byPrevious.map((r) => r.slug).join(", ")})`);
+    }
+    existing = byPrevious[0];
+  }
+  const previousSlug = existing && existing.slug !== slug ? String(existing.slug) : undefined;
+  const moved = Boolean(existing) && existing.source_path !== sourcePath;
+  const base = { slug, sources, ...(previousSlug ? { previousSlug } : {}), ...(existing ? { id: String(existing.id) } : {}) };
+  if (existing && existing.content_hash === contentHash && !previousSlug && !moved) {
+    return { action: "unchanged", ...base };
   }
 
   // Validated before the dry-run short-circuit below so a dry run surfaces
@@ -108,7 +144,7 @@ export async function syncPost(
   }
 
   if (opts.dryRun) {
-    return { action: "would-sync", slug, sources };
+    return { action: "would-sync", ...base };
   }
 
   const diagramUrls = new Map<string, string>();
@@ -146,35 +182,65 @@ export async function syncPost(
   const status = String(data.status ?? "draft");
   const isFirstPublish = status === "published" && !existing?.published_at;
 
+  let postId = existing ? String(existing.id) : "";
   await sql.begin(async (tx) => {
-    const [post] = await tx`
-      insert into post (
-        slug, title, subtitle, level, description, summary, answers, faq,
-        series_id, series_order, status, publish_at, published_at,
-        source_path, body_md, body_html, content_hash, comments_enabled, email
-      ) values (
-        ${slug}, ${String(data.title ?? "")}, ${data.subtitle ? String(data.subtitle) : null},
-        ${data.level ? String(data.level) : null}, ${data.description ? String(data.description) : null},
-        ${data.summary ? String(data.summary) : null},
-        ${tx.json((data.answers ?? []) as never)}, ${tx.json((data.faq ?? []) as never)},
-        ${seriesRow?.id ?? null}, ${(data.series_order as number | null | undefined) ?? null},
-        ${status}, ${(data.publish_at as string | Date | null | undefined) ?? null},
-        ${isFirstPublish ? tx`now()` : existing?.published_at ?? null},
-        ${path.relative(contentDir, filePath)}, ${body}, ${bodyHtml}, ${contentHash},
-        ${data.comments !== false}, ${Boolean(data.email)}
-      )
-      on conflict (slug) do update set
-        title = excluded.title, subtitle = excluded.subtitle, level = excluded.level,
-        description = excluded.description, summary = excluded.summary,
-        answers = excluded.answers, faq = excluded.faq,
-        series_id = excluded.series_id, series_order = excluded.series_order,
-        status = excluded.status, publish_at = excluded.publish_at,
-        published_at = coalesce(post.published_at, excluded.published_at),
-        body_md = excluded.body_md, body_html = excluded.body_html,
-        content_hash = excluded.content_hash, comments_enabled = excluded.comments_enabled,
-        email = excluded.email, updated_at = now()
-      returning id
-    `;
+    const v = {
+      title: String(data.title ?? ""),
+      subtitle: data.subtitle ? String(data.subtitle) : null,
+      level: data.level ? String(data.level) : null,
+      description: data.description ? String(data.description) : null,
+      summary: data.summary ? String(data.summary) : null,
+      answers: tx.json((data.answers ?? []) as never),
+      faq: tx.json((data.faq ?? []) as never),
+      seriesId: seriesRow?.id ?? null,
+      seriesOrder: (data.series_order as number | null | undefined) ?? null,
+      publishAt: (data.publish_at as string | Date | null | undefined) ?? null,
+    };
+    if (existing) {
+      // Updated by id, so a changed slug or a moved folder keeps the row.
+      await tx`
+        update post set
+          slug = ${slug}, title = ${v.title}, subtitle = ${v.subtitle}, level = ${v.level},
+          description = ${v.description}, summary = ${v.summary}, answers = ${v.answers}, faq = ${v.faq},
+          series_id = ${v.seriesId}, series_order = ${v.seriesOrder},
+          status = ${status}, publish_at = ${v.publishAt},
+          published_at = coalesce(published_at, ${isFirstPublish ? tx`now()` : null}),
+          source_path = ${sourcePath}, body_md = ${body}, body_html = ${bodyHtml},
+          content_hash = ${contentHash}, comments_enabled = ${data.comments !== false},
+          email = ${Boolean(data.email)}, updated_at = now()
+        where id = ${existing.id}
+      `;
+    } else {
+      const [inserted] = await tx`
+        insert into post (
+          slug, title, subtitle, level, description, summary, answers, faq,
+          series_id, series_order, status, publish_at, published_at,
+          source_path, body_md, body_html, content_hash, comments_enabled, email
+        ) values (
+          ${slug}, ${v.title}, ${v.subtitle}, ${v.level}, ${v.description}, ${v.summary}, ${v.answers}, ${v.faq},
+          ${v.seriesId}, ${v.seriesOrder}, ${status}, ${v.publishAt}, ${isFirstPublish ? tx`now()` : null},
+          ${sourcePath}, ${body}, ${bodyHtml}, ${contentHash}, ${data.comments !== false}, ${Boolean(data.email)}
+        )
+        returning id
+      `;
+      postId = String(inserted.id);
+    }
+    const post = { id: postId };
+
+    // Old addresses redirect to this post: every slug in previous_slugs, plus
+    // the slug a published post had until now (a rename made outside the
+    // Studio, without previous_slugs). Keyed by post id, so a post renamed
+    // twice sends both old addresses to its current one. Redirects are only
+    // added; one goes when its slug is used again (a new post took the
+    // address, or this post was renamed back) or when the post is deleted.
+    await tx`delete from post_slug_redirect where old_slug = ${slug}`;
+    const redirectFrom = [...previousSlugs, ...(previousSlug && existing?.published_at && !previousSlugs.includes(previousSlug) ? [previousSlug] : [])];
+    for (const old of redirectFrom) {
+      await tx`
+        insert into post_slug_redirect (old_slug, post_id) values (${old}, ${postId})
+        on conflict (old_slug) do update set post_id = excluded.post_id
+      `;
+    }
 
     const diagramIds: string[] = [];
     for (const src of diagramSrcs) {
@@ -209,5 +275,5 @@ export async function syncPost(
     `;
   });
 
-  return { action: "synced", slug, sources };
+  return { action: "synced", ...base, id: postId };
 }

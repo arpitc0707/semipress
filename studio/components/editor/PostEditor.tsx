@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
@@ -41,6 +42,7 @@ export function PostEditor({
   kind?: "post" | "page";
 }) {
   const isPost = kind === "post";
+  const router = useRouter();
   const apiBase = isPost ? "/api/posts" : "/api/pages";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [data, setData] = useState<Record<string, unknown>>({});
@@ -110,10 +112,18 @@ export function PostEditor({
       setSaving(true);
       setError(null);
       try {
-        await api<{ hash: string }>(`${apiBase}/${folder}`, {
+        const r = await api<{ hash: string; folder?: string; rename?: { status: string; message?: string } }>(`${apiBase}/${folder}`, {
           method: "PUT",
           body: JSON.stringify({ baseRaw: loaded.raw, changes, body, force }),
         });
+        if (r.folder && r.folder !== folder) {
+          // A new slug renamed the post's folder: open the post at its new address.
+          window.dispatchEvent(new Event("studio:git-changed"));
+          if (r.rename?.status === "failed") window.alert(`The folder was renamed, but committing the rename failed: ${r.rename.message}`);
+          baselineHash.current = r.hash;
+          router.replace(`/posts/${r.folder}`);
+          return true;
+        }
         await load();
         suggestions.clearUndo();
         return true;
@@ -125,7 +135,7 @@ export function PostEditor({
         setSaving(false);
       }
     },
-    [loaded, apiBase, folder, changes, body, load, suggestions],
+    [loaded, apiBase, folder, changes, body, load, suggestions, router],
   );
 
   // Warn early when another editor (or Claude Code) changes the file.
@@ -163,6 +173,19 @@ export function PostEditor({
   if (!loaded) return <p className="p-6 text-muted">Loading…</p>;
 
   const slug = typeof data.slug === "string" ? data.slug : "";
+  const savedSlug = typeof loaded.data.slug === "string" ? loaded.data.slug : "";
+  const savedStatus = String(loaded.data.status ?? "draft");
+
+  async function renameFolder() {
+    if (dirty && !window.confirm("Save or discard your unsaved edits first? Renaming reloads the post and your unsaved edits will be lost.")) return;
+    try {
+      const r = await api<{ folder: string }>(`/api/posts/${folder}/rename`, { method: "POST", body: JSON.stringify({ to: savedSlug }) });
+      window.dispatchEvent(new Event("studio:git-changed"));
+      router.replace(`/posts/${r.folder}`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -245,17 +268,25 @@ export function PostEditor({
           (overwrite).
         </Banner>
       )}
-      {slug && slug !== folder && (
+      {isPost && savedSlug && savedSlug !== folder && (
         <Banner>
-          {isPost ? (
-            <>
-              The slug &quot;{slug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{slug}; the folder isn&apos;t renamed.
-            </>
-          ) : (
-            <>
-              The slug &quot;{slug}&quot; doesn&apos;t match the file name &quot;{folder}.md&quot;. The page publishes at /{slug}; the file isn&apos;t renamed.
-            </>
-          )}
+          The saved slug &quot;{savedSlug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{savedSlug}.{" "}
+          <button onClick={renameFolder} className="underline">
+            Rename folder to {savedSlug}
+          </button>
+        </Banner>
+      )}
+      {isPost && slug && slug !== savedSlug && savedSlug === folder && (
+        <Banner>
+          Saving renames this post&apos;s folder to posts/{slug}/.
+          {savedStatus === "published" || savedStatus === "scheduled"
+            ? ` Once you publish, /p/${savedSlug} redirects to /p/${slug}.`
+            : " The post isn't published, so no old address needs redirecting."}
+        </Banner>
+      )}
+      {!isPost && slug && slug !== folder && (
+        <Banner>
+          The slug &quot;{slug}&quot; doesn&apos;t match the file name &quot;{folder}.md&quot;. The page publishes at /{slug}; the file isn&apos;t renamed.
         </Banner>
       )}
       {error && (

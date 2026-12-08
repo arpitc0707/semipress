@@ -129,7 +129,7 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 
 Built: slice 1 (post list, post editor, Suggest metadata, publish, commit and
 push), the theme, slice 2 (pages, series, site settings with a live preview)
-and Copy for the newsletter; see `docs/specs/`. Still to do:
+Copy for the newsletter, and renaming and removing posts; see `docs/specs/`. Still to do:
 
 - **Make diagram.** Select text, run headless Claude Code with the selection,
   the post and the style brief, write a flat SVG to `diagrams/<topic>/`,
@@ -139,8 +139,6 @@ and Copy for the newsletter; see `docs/specs/`. Still to do:
   (tints 25% colour, 75% white) and the rest from `diagram-style.yml`.
 - **Rich editor (Tiptap).** The round-trip spike collapsed `:::prompt` blocks
   onto one line, so it needs custom nodes for the directives first.
-- **Rename a post's folder** to match a changed slug (the editor only warns
-  today).
 - **Approve testimonials** (Phase 5, once readers can submit them) and
   **import a Google Doc** into a post (see documentation.md's writing
   workflow).
@@ -148,11 +146,14 @@ and Copy for the newsletter; see `docs/specs/`. Still to do:
 - **Create a series from the post editor, and delete pages or series in the
   Studio.** Left out of slice 2: deleting needs the same "remove from the
   site" decision as posts (below).
-- **Remove a post from the site.** Sync never deletes rows, so a post whose
-  file is gone stays in the database, and the Studio only deletes drafts.
-  Decide how a removed post should behave (hidden, or deleted along with its
-  comments and reactions) and add it to `semi publish`, then let the Studio
-  delete published posts.
+- **Renaming and removing pages and series.** Posts are done
+  (`docs/specs/2026-12-08-rename-and-remove-posts-design.md`): a slug change
+  renames the folder, the old address redirects, and a post whose file is
+  gone is removed on publish. Pages and series still keep orphaned rows; give
+  them the same matching and removal. Page slugs get no redirect yet.
+- **Warn before removing a post that has comments.** Removal deletes the
+  row; once comments exist they go with it (cascade). The publish preview
+  should say how many.
 
 ## Newsletter copy (Phase 6)
 

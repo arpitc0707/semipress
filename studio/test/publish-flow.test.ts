@@ -26,7 +26,7 @@ const result = (action: "would-sync" | "synced"): PublishResult => ({
   site: [],
   posts: [{ slug: "hello", action, sources: ["posts/hello/post.md"] }],
   pages: [],
-  summary: { synced: action === "synced" ? 1 : 0, unchanged: 0, wouldSync: action === "would-sync" ? 1 : 0 },
+  summary: { synced: action === "synced" ? 1 : 0, unchanged: 0, wouldSync: action === "would-sync" ? 1 : 0, removed: 0, wouldRemove: 0 },
 });
 
 const fake: Publisher = async (_dir, { dryRun }) => result(dryRun ? "would-sync" : "synced");

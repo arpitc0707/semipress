@@ -10,10 +10,12 @@ import { syncSeries } from "./sync/sync-series.js";
 import { syncSite, getWatermark, parseSiteYml } from "./sync/sync-site.js";
 import type { SyncAction } from "./sync/shared.js";
 import { ValidationError } from "./errors.js";
+import { getSql } from "./db.js";
 
 export type PublishKind = "series" | "site" | "post" | "page";
-export type PublishItem = { slug: string; action: SyncAction; sources: string[] };
-export type PublishSummary = { synced: number; unchanged: number; wouldSync: number };
+// previousSlug: set when a post's slug changed; its old address redirects.
+export type PublishItem = { slug: string; action: SyncAction; sources: string[]; previousSlug?: string };
+export type PublishSummary = { synced: number; unchanged: number; wouldSync: number; removed: number; wouldRemove: number };
 export type PublishResult = {
   series: PublishItem[];
   site: PublishItem[];
@@ -27,6 +29,8 @@ export function summarize(items: PublishItem[]): PublishSummary {
     synced: items.filter((i) => i.action === "synced").length,
     unchanged: items.filter((i) => i.action === "unchanged").length,
     wouldSync: items.filter((i) => i.action === "would-sync").length,
+    removed: items.filter((i) => i.action === "removed").length,
+    wouldRemove: items.filter((i) => i.action === "would-remove").length,
   };
 }
 
@@ -45,7 +49,7 @@ export async function publishContent(
   const { dryRun, onItem } = opts;
   const rel = (file: string) => path.relative(contentDir, file);
   const { posts, pages, series, siteYml } = await walkContent(contentDir);
-  const result: PublishResult = { series: [], site: [], posts: [], pages: [], summary: { synced: 0, unchanged: 0, wouldSync: 0 } };
+  const result: PublishResult = { series: [], site: [], posts: [], pages: [], summary: summarize([]) };
   // Validation messages name the file they came from; show it relative to the
   // content folder (posts/hello/post.md) rather than as an absolute path.
   const named = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -72,10 +76,13 @@ export async function publishContent(
     report("site", result.site, { slug: r.slug, action: r.action, sources: await siteSources(siteYml, contentDir) });
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
+  const matchedPostIds = new Set<string>();
   for (const file of posts) {
-    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
+    const { id, ...r } = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
+    if (id) matchedPostIds.add(id);
     report("post", result.posts, r);
   }
+  await removeOrphanedPosts(contentDir, posts.length, matchedPostIds, dryRun, (item) => report("post", result.posts, item));
   for (const file of pages) {
     const r = await named(() => syncPage(file, { dryRun }));
     report("page", result.pages, { slug: r.slug, action: r.action, sources: [rel(file)] });
@@ -83,4 +90,32 @@ export async function publishContent(
 
   result.summary = summarize([...result.series, ...result.site, ...result.posts, ...result.pages]);
   return result;
+}
+
+// A post row that no file matched has lost its file (deleted, or renamed by
+// hand along with its slug), so it comes off the site: listed as
+// would-remove in a dry run, deleted on publish. Its diagram links and slug
+// redirects go with it (on delete cascade); the diagrams themselves stay.
+async function removeOrphanedPosts(
+  contentDir: string,
+  postFileCount: number,
+  matched: Set<string>,
+  dryRun: boolean,
+  report: (item: PublishItem) => void,
+): Promise<void> {
+  const sql = getSql();
+  const rows = await sql`select id, slug from post order by slug`;
+  const orphans = rows.filter((r) => !matched.has(String(r.id)));
+  if (!orphans.length) return;
+  // No post files at all most likely means the wrong folder, not that every
+  // post should disappear from the site.
+  if (postFileCount === 0) {
+    throw new ValidationError(
+      `No post files found in ${path.join(contentDir, "posts")}, but the site has ${orphans.length} post(s). Publishing stopped rather than removing them all; check the content folder.`,
+    );
+  }
+  for (const row of orphans) {
+    if (!dryRun) await sql`delete from post where id = ${row.id}`;
+    report({ slug: String(row.slug), action: dryRun ? "would-remove" : "removed", sources: [] });
+  }
 }

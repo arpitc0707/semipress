@@ -58,11 +58,13 @@ test("outside Git, the folder is deleted and nothing is committed", async () => 
 });
 
 for (const status of ["published", "scheduled"]) {
-  test(`refuses to delete a ${status} post`, async () => {
+  // The next publish removes it from the site.
+  test(`deletes a ${status} post and commits the deletion`, async () => {
     const raw = DRAFT.replace("status: draft", `status: ${status}`);
     const dir = await content({ "posts/old-idea/post.md": raw });
-    await assert.rejects(deletePost(dir, "old-idea", hashText(raw)), (e: StudioError) => e.status === 409 && /draft/.test(e.message));
-    assert.equal(await exists(path.join(dir, "posts", "old-idea", "post.md")), true);
+    const result = await deletePost(dir, "old-idea", hashText(raw));
+    assert.equal(result.commit.status, "committed");
+    assert.equal(await exists(path.join(dir, "posts", "old-idea")), false);
   });
 }
 
@@ -81,7 +83,7 @@ test("refuses while a publish is running", async () => {
   const dir = await content({ "posts/old-idea/post.md": DRAFT });
   let release!: () => void;
   const slow: Publisher = () =>
-    new Promise((resolve) => (release = () => resolve({ series: [], site: [], posts: [], pages: [], summary: { synced: 0, unchanged: 0, wouldSync: 0 } })));
+    new Promise((resolve) => (release = () => resolve({ series: [], site: [], posts: [], pages: [], summary: { synced: 0, unchanged: 0, wouldSync: 0, removed: 0, wouldRemove: 0 } })));
   const running = createPublishFlow(dir, slow).dryRun();
   await assert.rejects(deletePost(dir, "old-idea", hashText(DRAFT)), (e: StudioError) => e.status === 409);
   release();

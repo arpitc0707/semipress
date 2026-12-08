@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getPostBySlug, getPublishedSlugs, getRecentPosts, getSeriesSiblings } from "../lib/posts.ts";
+import { getPostBySlug, getPublishedSlugs, getRecentPosts, getRedirectSlug, getSeriesSiblings } from "../lib/posts.ts";
 import { findPublishedPost } from "./helpers.ts";
 
 const RUN_DB_TESTS = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -45,4 +45,8 @@ test("getSeriesSiblings returns posts ordered by series_order", { skip: !RUN_DB_
   assert.ok(siblings.length >= 1);
   const orders = siblings.map((s) => s.seriesOrder);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
+});
+
+test("getRedirectSlug returns null for a slug that was never renamed", { skip: !RUN_DB_TESTS }, async () => {
+  assert.equal(await getRedirectSlug("does-not-exist"), null);
 });
