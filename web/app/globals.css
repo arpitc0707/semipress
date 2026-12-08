@@ -24,7 +24,7 @@
     @apply text-center;
   }
   .prose figure.diagram img {
-    @apply mx-auto;
+    @apply mx-auto rounded-md border border-muted/30;
   }
   .prose figure.diagram figcaption {
     @apply mt-2 text-center text-sm italic text-muted;
