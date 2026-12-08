@@ -69,12 +69,14 @@ export async function publishContent(
   };
 
   const matched = { post: new Set<string>(), page: new Set<string>(), series: new Set<string>() };
+  const seriesSlugs = new Set<string>();
   const keep = (kind: keyof typeof matched, id: string | undefined) => id && matched[kind].add(id);
   const item = ({ id: _id, ...rest }: Omit<PublishItem, "sources"> & { id?: string; sources?: string[] }, sources: string[]): PublishItem => ({ ...rest, sources });
 
   for (const file of series) {
     const r = await named(() => syncSeries(file, contentDir, { dryRun }));
     keep("series", r.id);
+    seriesSlugs.add(r.slug);
     report("series", result.series, item(r, [rel(file)]));
   }
   if (siteYml) {
@@ -83,7 +85,7 @@ export async function publishContent(
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
   for (const file of posts) {
-    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark }));
+    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark, pendingSeries: seriesSlugs }));
     keep("post", r.id);
     report("post", result.posts, item(r, r.sources));
   }

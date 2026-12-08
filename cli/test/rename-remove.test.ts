@@ -170,3 +170,22 @@ test("a gone series that posts still use refuses removal", opts, async () => {
 test("the redirect table allows exactly one target per row", opts, async () => {
   await assert.rejects(getSql()`insert into redirect (old_path) values (${"/" + unique()})`, /redirect_one_target/);
 });
+
+test("a dry run accepts posts that name a series renamed (or created) in the same publish", opts, async () => {
+  const dir = await contentDir();
+  const [s1, s2, p] = [unique(), unique(), unique()];
+  await syncSeries(await writeFile(dir, `series/${s1}.yml`, `slug: ${s1}\ntitle: S\n`), dir);
+  await syncPost(await writePost(dir, p, `slug: ${p}\nseries: ${s1}\nseries_order: 1`), dir);
+  // What the Studio does on rename: new file with previous_slugs, posts rewritten.
+  await fs.rm(path.join(dir, "series", `${s1}.yml`));
+  await writeFile(dir, `series/${s2}.yml`, `slug: ${s2}\ntitle: S\nprevious_slugs: [${s1}]\n`);
+  await fs.writeFile(path.join(dir, "posts", p, "post.md"), `---\ntitle: T\nslug: ${p}\nseries: ${s2}\nseries_order: 1\n---\n\nBody.\n`);
+  const result = await publishContent(dir, { dryRun: true });
+  assert.ok(result.series.some((i) => i.slug === s2 && i.action === "would-sync" && i.previousSlug === s1));
+  assert.ok(result.posts.some((i) => i.slug === p && i.action === "would-sync"));
+  // A series that is in neither the database nor the folder is still an error.
+  await fs.writeFile(path.join(dir, "posts", p, "post.md"), `---\ntitle: T\nslug: ${p}\nseries: nowhere-${unique()}\nseries_order: 1\n---\n\nBody.\n`);
+  await assert.rejects(publishContent(dir, { dryRun: true }), /Unknown series/);
+  await getSql()`delete from post where slug = ${p}`;
+  await getSql()`delete from series where slug = ${s1}`;
+});

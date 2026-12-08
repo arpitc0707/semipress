@@ -163,7 +163,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 83 unit tests plus 22 DB-gated ones that run only with
+`cli`: 83 unit tests plus 23 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -292,6 +292,9 @@ Posts, pages and series follow the same rules (`cli/src/sync/identity.ts`).
   that posts still use stops publishing and names the posts. If the content
   folder has no posts, pages or series at all but the site has some,
   publishing stops instead (it's probably the wrong `--content-dir`).
+- **Dry runs and series.** A dry run writes nothing, so a series that is new
+  or renamed in this publish isn't in the database yet. Posts naming it are
+  still accepted, because its file is in the content folder.
 - **Renaming by hand.** Changing the slug and moving the file outside the
   Studio, without adding the old slug to `previous_slugs`, can't be linked:
   it publishes as a new item plus a removal, with no redirect.

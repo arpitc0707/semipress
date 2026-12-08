@@ -40,7 +40,10 @@ function validateDiagramSrc(src: string, filePath: string): void {
 export async function syncPost(
   filePath: string,
   contentDir: string,
-  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null } = {},
+  // pendingSeries: the slugs of the series files in this publish. A dry run
+  // writes nothing, so a new or renamed series isn't in the database yet but
+  // is still a valid series for a post to name.
+  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null; pendingSeries?: Set<string> } = {},
 ): Promise<{ action: SyncAction; slug: string; sources: string[]; previousSlug?: string; id?: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
@@ -111,7 +114,7 @@ export async function syncPost(
   // this problem too, instead of hiding it until a real publish.
   const seriesSlug = data.series ? String(data.series) : null;
   const seriesRow = seriesSlug ? (await sql`select id from series where slug = ${seriesSlug}`)[0] : null;
-  if (seriesSlug && !seriesRow) {
+  if (seriesSlug && !seriesRow && !(opts.dryRun && opts.pendingSeries?.has(seriesSlug))) {
     throw new ValidationError(`Unknown series "${seriesSlug}" referenced by post "${slug}" in ${filePath}`);
   }
 
