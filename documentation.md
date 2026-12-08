@@ -163,7 +163,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 83 unit tests plus 23 DB-gated ones that run only with
+`cli`: 84 unit tests plus 23 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -373,7 +373,10 @@ link without opening the browser. Stop it with Ctrl+C.
   the post inside another issue: the Summary, a diagram you pick (the first by
   default) and a "Read the full post →" link, with no title or subtitle. The body is plain
   semantic HTML: prompts become quotes with a bold title, diagrams become their
-  published PNG in a `<figure>`, centred, with the caption centred and in italics below it (as in the editor), links to your own pages become
+  published PNG in a `<figure>`, centred, with the caption centred and in italics below it (as in the editor),
+  tables become bulleted lists (Substack's editor has no tables: one item per
+  row, the first cell in bold, later cells labelled with their header when
+  there are three or more columns; the dialog says so), links to your own pages become
   full addresses, and site-only blocks and raw HTML are left out. The dialog
   warns when the post isn't published, a diagram's image isn't online yet,
   there are unsaved edits, or there's no Summary; it needs **Site address**

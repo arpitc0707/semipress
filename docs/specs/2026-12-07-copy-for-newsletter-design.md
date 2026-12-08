@@ -72,6 +72,11 @@ only plain semantic tags reach the clipboard.
   inline `text-align:center` is the fallback for editors that drop layout.
   (Updated 2026-12-08: it was an image paragraph and an italic paragraph,
   which pasted left-aligned.)
+- Tables become bulleted lists (added 2026-12-08: Substack's editor has no
+  tables). One item per row: the first cell in bold, then the other cells;
+  with three or more columns each later cell is prefixed with its header. The
+  dialog warns when a post has a table. A per-table "send as image" option is
+  possible later for wide tables.
 - Relative links and images become absolute against `site_url`.
 - Raw HTML and every other directive (`::subscribe`, `::series-list`, ...)
   are dropped.

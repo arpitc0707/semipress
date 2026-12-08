@@ -58,9 +58,33 @@ const linkParagraph = (text: string, url: string): RootContent => ({
   children: [{ type: "link", url, children: [{ type: "text", value: text }] }],
 });
 
+// Substack's editor has no tables, so a table becomes a bulleted list: one
+// item per row, its first cell in bold, then the other cells. With three or
+// more columns each later cell is labelled with its header ("Header: value").
+// The header row itself isn't repeated as an item.
+function tableToList(table: any): RootContent {
+  const rows: any[] = table.children ?? [];
+  const header = (rows[0]?.children ?? []).map((cell: any) => cell.children ?? []);
+  const plain = (nodes: any[]) => nodes.map((n) => n.value ?? plain(n.children ?? [])).join("").trim();
+  const items = rows.slice(1).map((row: any) => {
+    const cells: any[][] = (row.children ?? []).map((cell: any) => cell.children ?? []);
+    const filled = (i: number) => cells[i] && plain(cells[i]) !== "";
+    const parts: any[] = [];
+    if (filled(0)) parts.push({ type: "strong", children: cells[0] });
+    const rest = cells.map((_, i) => i).filter((i) => i > 0 && filled(i));
+    rest.forEach((i, n) => {
+      parts.push({ type: "text", value: n === 0 ? (parts.length ? ": " : "") : "; " });
+      if (cells.length > 2 && header[i] && plain(header[i])) parts.push(...header[i], { type: "text", value: ": " });
+      parts.push(...cells[i]);
+    });
+    return { type: "listItem", spread: false, children: [{ type: "paragraph", children: parts }] };
+  });
+  return { type: "list", ordered: false, spread: false, children: items } as RootContent;
+}
+
 // Rewrites a list of nodes for email: prompts become quotes, diagrams become
-// images with captions, other directives and raw HTML are dropped, and
-// relative URLs become absolute.
+// images with captions, tables become lists, other directives and raw HTML
+// are dropped, and relative URLs become absolute.
 function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
   const out: any[] = [];
   for (const node of nodes) {
@@ -80,6 +104,10 @@ function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
     }
     if (node.type === "containerDirective" || node.type === "leafDirective" || node.type === "textDirective") continue;
     if (node.type === "html") continue;
+    if (node.type === "table") {
+      out.push(...toEmailNodes([tableToList(node)], opts));
+      continue;
+    }
     const copy = { ...node };
     if ((copy.type === "link" || copy.type === "image") && typeof copy.url === "string") copy.url = absolute(copy.url, opts.siteUrl);
     if (copy.children) copy.children = toEmailNodes(copy.children, opts);

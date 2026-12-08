@@ -156,6 +156,9 @@ Copy for the newsletter is built (`docs/specs/2026-12-07-copy-for-newsletter-des
 and a Full post copy pastes cleanly into Substack's editor (checked
 2026-12-08). Decided against or left for later:
 
+- **Tables as images in email.** Tables are sent as bulleted lists, which
+  read poorly for wide tables. A per-table option to render one as a PNG
+  (like a diagram, with its text as alt text) would cover those.
 - **An issue that wraps posts.** A newsletter email with its own subject and a
   personal note, then one or more posts. It needs its own editor; only if the
   need shows up.
