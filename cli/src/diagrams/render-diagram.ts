@@ -5,6 +5,18 @@ import fs from "node:fs/promises";
 
 const PAD = 16;
 
+// Mermaid keeps entity text/box size constant in absolute pixels regardless
+// of table count, and the crop below hugs that content tightly — so a
+// one-table ERD exports far narrower than a many-table one. The site (and
+// the newsletter) only ever shrinks an image down to fit its column, never
+// stretches a narrow one up, so a tight single-table crop displays at full
+// native size while a wide multi-table one gets shrunk — making the small
+// one look comparatively oversized. Padding narrow crops out to this floor
+// (with the diagram's own background colour, not synthesized) fixes the
+// apparent size without touching mermaid's font size or any site-side CSS,
+// so it's correct everywhere the PNG is used.
+const MIN_ERD_WIDTH = 900;
+
 // The site displays every diagram scaled to the same column width, so the
 // watermark must stay proportional to each diagram's own native canvas size
 // to look consistent once scaled — not clamped to one flat pixel width,
@@ -193,12 +205,32 @@ async function renderHtmlFile(filePath: string) {
     if (hasMermaid) {
       await mermaidSvg.waitFor({ timeout: 15000 });
       await page.waitForTimeout(300);
-      const box = await mermaidSvg.boundingBox();
+      let box = await mermaidSvg.boundingBox();
       if (!box) throw new Error(`could not measure mermaid svg in ${filePath}`);
+
+      let width = Math.ceil(box.width) + PAD * 2;
+      if (width < MIN_ERD_WIDTH) {
+        // These source files don't center #erd themselves — the svg just
+        // sits at the body's left edge — so widening the crop in place would
+        // pile all the extra canvas onto whichever side has room instead of
+        // spreading it evenly. Center the content first, render-time only.
+        await page.addStyleTag({ content: "#erd { display: flex; justify-content: center; }" });
+        box = await mermaidSvg.boundingBox();
+        if (!box) throw new Error(`could not re-measure mermaid svg in ${filePath}`);
+      }
+
+      let x = Math.max(0, box.x - PAD);
+      if (width < MIN_ERD_WIDTH) {
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        const extra = MIN_ERD_WIDTH - width;
+        x = Math.max(0, x - extra / 2);
+        width = Math.min(MIN_ERD_WIDTH, pageWidth - x);
+      }
+
       clip = {
-        x: Math.max(0, box.x - PAD),
+        x,
         y: Math.max(0, box.y - PAD),
-        width: Math.ceil(box.width) + PAD * 2,
+        width,
         height: Math.ceil(box.height) + PAD * 2,
       };
     } else {
