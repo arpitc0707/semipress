@@ -88,10 +88,6 @@ code grows.
   analytics, and newsletter signup handled by Substack (or another provider).
   Update them before shipping accounts, comments, or analytics. Consider
   shipping starter templates.
-- **Root layout resilience.** Every route, including 404s, now awaits
-  `getSiteSettings()` in the root layout. If Supabase is down, nothing
-  renders and there is no `global-error.tsx`. Add one, and decide on a
-  static fallback for the navbar.
 
 ## Public site, later specs
 

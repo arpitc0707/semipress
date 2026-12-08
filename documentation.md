@@ -325,6 +325,28 @@ to `you.substack.com`). When a post's old and new addresses differ
 the previous site; pointing it at the new post needs the planned `redirects`
 list.
 
+#### Error pages
+
+- **Not found** (`web/app/not-found.tsx`): "Page not found" and a link home,
+  inside the usual navbar and footer. With `previous_site_url` set, unknown
+  addresses go to the previous site instead (see *Links to a previous site*).
+- **A page fails** (`web/app/error.tsx`), for example when the database is
+  unreachable: "Something went wrong", with Try again and a link home,
+  inside the navbar and footer.
+- **The layout fails.** The root layout loads the site settings on every
+  page; if that fails it logs the error and uses the neutral defaults (no
+  logo, theme or nav links), so the page error above still shows.
+  `web/app/global-error.tsx` is the last resort, with no navbar or theme.
+
+All three use neutral copy, never a publication's name. A post page Next.js
+has already cached keeps serving that copy during an outage; a post address
+never rendered before gets Next.js's plain "500 Internal Server Error"
+instead of the page above. In development, Next.js shows its error overlay;
+the error pages appear in a production build (checked on 2026-12-08 with the
+database unreachable). `robots.txt` still works without the database;
+`sitemap.xml` returns an error until it's back. A build (deploy) fails while
+the database is unreachable, which leaves the previous deploy live.
+
 #### Search engines
 
 `/robots.txt` (`web/app/robots.ts`) allows every crawler except the ones that

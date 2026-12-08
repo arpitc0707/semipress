@@ -17,8 +17,20 @@ const inter = Inter({
   display: "swap",
 });
 
+// The layout wraps every page, so a failed settings load (database down)
+// falls back to the neutral defaults instead of taking the whole site down;
+// the page itself then shows app/error.tsx. global-error.tsx is the last resort.
+async function loadSettings() {
+  try {
+    return await getSiteSettings();
+  } catch (error) {
+    console.error("Couldn't load the site settings; using the defaults.", error);
+    return null;
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
+  const settings = await loadSettings();
   const siteTitle = settings?.siteTitle;
   return {
     title: siteTitle ? { default: siteTitle, template: `%s | ${siteTitle}` } : undefined,
@@ -28,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const settings = await getSiteSettings();
+  const settings = await loadSettings();
 
   return (
     <html lang="en" className={`${sourceSerif.variable} ${inter.variable}`}>
