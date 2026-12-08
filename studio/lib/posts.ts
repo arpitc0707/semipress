@@ -27,6 +27,7 @@ export type PostSummary = {
   slug: string;
   status: string;
   series: string | null;
+  seriesOrder: number | null;
   updatedAt: string;
   error?: string;
 };
@@ -46,10 +47,11 @@ export async function listPosts(contentDir: string): Promise<PostSummary[]> {
           slug: String(data.slug ?? ""),
           status: String(data.status ?? "draft"),
           series: data.series ? String(data.series) : null,
+          seriesOrder: data.series && Number.isFinite(Number(data.series_order)) ? Number(data.series_order) : null,
           updatedAt,
         };
       } catch (err) {
-        return { folder, title: folder, slug: "", status: "invalid", series: null, updatedAt, error: (err as Error).message };
+        return { folder, title: folder, slug: "", status: "invalid", series: null, seriesOrder: null, updatedAt, error: (err as Error).message };
       }
     }),
   );

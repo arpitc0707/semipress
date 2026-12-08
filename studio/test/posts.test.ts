@@ -59,3 +59,12 @@ test("lists series for the series dropdown", async () => {
   const dir = await tempContent();
   assert.deepEqual(await listSeries(dir), [{ slug: "demo", title: "Demo Series" }]);
 });
+
+test("lists a post's series and its part number", async () => {
+  const dir = await tempContent();
+  await fs.mkdir(path.join(dir, "posts", "two"), { recursive: true });
+  await fs.writeFile(postPath(dir, "two"), "---\ntitle: Two\nslug: two\nseries: basics\nseries_order: 2\n---\n");
+  const [item] = await listPosts(dir);
+  assert.equal(item.series, "basics");
+  assert.equal(item.seriesOrder, 2);
+});

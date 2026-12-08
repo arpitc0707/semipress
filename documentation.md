@@ -327,6 +327,9 @@ link without opening the browser. Stop it with Ctrl+C.
   confirm, then commits the published files in your content folder. Other
   files you've changed or staged stay out of that commit. **Push** sends
   those commits to your remote; the Studio never pulls or force-pushes.
+  Pushing doesn't publish: the site reads only from the database, so Publish
+  is what changes the site and Push is a backup. Publish first, then Push.
+  The Publish dialog and the Push button's tooltip say this in the Studio.
   Publishing uses the same credentials as `semi publish` (`cli/.env`).
 - **Pages:** every page in `pages/` with its address. **New page** creates
   `pages/<slug>.md` (refusing reserved slugs and ones another page uses) and

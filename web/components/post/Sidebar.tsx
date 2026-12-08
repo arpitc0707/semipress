@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { TocItem } from "@/lib/toc";
 import type { SeriesSiblingPost } from "@/lib/series";
 import { TableOfContents } from "./TableOfContents";
@@ -16,12 +16,6 @@ export function Sidebar({
   currentSlug: string;
 }) {
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const handler = () => setOpen(true);
-    window.addEventListener("semipress:open-series-sheet", handler);
-    return () => window.removeEventListener("semipress:open-series-sheet", handler);
-  }, []);
 
   const hasContent = toc.length > 0 || siblings.length > 0;
   if (!hasContent) return null;

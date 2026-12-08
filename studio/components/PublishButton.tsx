@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, type ApiError } from "@/lib/client";
+import { Tooltip } from "@/components/Tooltip";
 
 type Item = { slug: string; action: string; sources: string[] };
 type Result = { series: Item[]; site: Item[]; posts: Item[]; pages: Item[]; summary: { synced: number; unchanged: number; wouldSync: number } };
@@ -54,7 +55,7 @@ function ItemList({ result, action }: { result: Result; action: string }) {
 function commitText(commit: Commit): string {
   switch (commit.status) {
     case "committed":
-      return `Committed ${commit.files.length} file(s) to the content repo (${commit.sha.slice(0, 7)}). Not pushed yet.`;
+      return `Committed ${commit.files.length} file(s) to the content repo (${commit.sha.slice(0, 7)}). Not pushed yet: use Push to back them up to your remote (GitHub, for example). Pushing doesn't change the site.`;
     case "nothing-to-commit":
       return "Nothing new to commit.";
     case "not-a-repo":
@@ -105,13 +106,21 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
 
   return (
     <>
-      <button onClick={start} className="rounded bg-accent px-4 py-1.5 text-sm font-medium text-white">
-        Publish
-      </button>
+      <Tooltip text="Updates the live site: copies your saved files to the database the site reads from, then commits them in your content folder. Push afterwards to back them up.">
+        <button onClick={start} className="rounded bg-accent px-4 py-1.5 text-sm font-medium text-white">
+          Publish
+        </button>
+      </Tooltip>
       {state.step !== "closed" && (
         <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label="Publish">
           <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">
             <h2 className="font-serif text-xl font-semibold">Publish</h2>
+            {(state.step === "checking" || state.step === "review") && (
+              <p className="text-xs text-muted">
+                Publishing copies your saved files to the database the live site reads from, then commits them in your content folder. Unsaved
+                edits aren&apos;t included. Pushing is a separate step: it backs up your commits to your remote and doesn&apos;t change the site.
+              </p>
+            )}
             {state.step === "checking" && <p className="text-sm">Checking what changed…</p>}
             {state.step === "review" && state.stale && <p className="text-sm text-amber-800">Files changed since the last check, so here is the updated list.</p>}
             {state.step === "review" &&

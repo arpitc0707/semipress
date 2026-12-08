@@ -56,6 +56,7 @@ export default async function PostPage({
       <Sidebar toc={toc} siblings={siblings} currentSlug={slug} />
       <article className="mx-auto w-full max-w-[720px]">
         <PostHeader
+          seriesSlug={post.series?.slug ?? null}
           seriesTitle={post.series?.title ?? null}
           partLabel={partLabel}
           title={post.title}

@@ -1,6 +1,7 @@
 import { SeriesLink } from "./SeriesLink";
 
 type PostHeaderProps = {
+  seriesSlug: string | null;
   seriesTitle: string | null;
   partLabel: string | null;
   title: string;
@@ -11,6 +12,7 @@ type PostHeaderProps = {
 };
 
 export function PostHeader({
+  seriesSlug,
   seriesTitle,
   partLabel,
   title,
@@ -26,9 +28,9 @@ export function PostHeader({
 
   return (
     <header className="mb-12">
-      {seriesTitle && partLabel && (
+      {seriesSlug && seriesTitle && partLabel && (
         <div className="mb-5">
-          <SeriesLink seriesTitle={seriesTitle} partLabel={partLabel} />
+          <SeriesLink seriesSlug={seriesSlug} seriesTitle={seriesTitle} partLabel={partLabel} />
         </div>
       )}
       <h1 className="font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{title}</h1>

@@ -11,6 +11,7 @@ type PostSummary = {
   slug: string;
   status: string;
   series: string | null;
+  seriesOrder: number | null;
   updatedAt: string;
   error?: string;
 };
@@ -72,7 +73,20 @@ export function PostList() {
                 <td>
                   <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLES[p.status] ?? STATUS_STYLES.draft}`}>{p.status}</span>
                 </td>
-                <td>{p.series ?? "—"}</td>
+                <td>
+                  {p.series ? (
+                    <>
+                      <div>{p.series}</div>
+                      {p.seriesOrder !== null && (
+                        <div className="text-xs text-muted">
+                          Part {p.seriesOrder} of {posts.filter((o) => o.series === p.series).length}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="text-muted">{new Date(p.updatedAt).toLocaleString()}</td>
               </tr>
             ))}

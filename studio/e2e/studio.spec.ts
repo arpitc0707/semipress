@@ -338,6 +338,7 @@ test("copies a post for the newsletter, as a teaser or the full post", async ({ 
     return { html: await (await item.getType("text/html")).text(), text: await (await item.getType("text/plain")).text() };
   });
   expect(clipboard.html).toContain('<a href="https://fixture.example/p/hello-world">Read this on Test Publication</a>');
-  expect(clipboard.html).not.toMatch(/class=|<figure|<div/);
+  expect(clipboard.html).not.toMatch(/class=|<div/);
+  expect(clipboard.html).toContain('<figure style="text-align:center"><img src="http://127.0.0.1:9/storage/v1/object/public/diagrams/demo/box.svg.png"');
   expect(clipboard.text).toContain("Read this on Test Publication");
 });

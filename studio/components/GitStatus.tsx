@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
+import { Tooltip } from "@/components/Tooltip";
 
 import type { GitStatus as Status } from "@/lib/git";
 
@@ -56,17 +57,20 @@ export function GitStatus() {
   if (!status.repo) return <span className="text-xs text-muted">Content folder isn&apos;t a Git repository</span>;
 
   const canPush = status.unpushed !== null && status.unpushed > 0;
+  const pushHelp = "Sends your commits to your remote (GitHub, for example) as a backup. It doesn't change the live site; Publish does that.";
   const pushTitle =
-    status.unpushed === null ? "This branch has no remote branch to push to" : status.unpushed === 0 ? "Nothing to push" : undefined;
+    status.unpushed === null ? `This branch has no remote branch to push to. ${pushHelp}` : status.unpushed === 0 ? `Nothing to push. ${pushHelp}` : pushHelp;
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted">
       <span>{plural(status.changedFiles, "file")} not committed</span>
       <span>·</span>
       <span>{status.unpushed === null ? "no remote branch" : `${plural(status.unpushed, "commit")} not pushed`}</span>
-      <button onClick={doPush} disabled={!canPush || pushing} title={pushTitle} className="rounded border px-2 py-1 text-ink disabled:opacity-40">
-        {pushing ? "Pushing…" : "Push"}
-      </button>
+      <Tooltip text={pushTitle}>
+        <button onClick={doPush} disabled={!canPush || pushing} className="rounded border px-2 py-1 text-ink disabled:pointer-events-none disabled:opacity-40">
+          {pushing ? "Pushing…" : "Push"}
+        </button>
+      </Tooltip>
       {message && (
         <span role="status" className="max-w-xs truncate" title={message}>
           {message}
