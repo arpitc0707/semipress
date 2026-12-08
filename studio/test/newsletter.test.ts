@@ -72,3 +72,16 @@ test("warns about a draft, a missing summary, offline diagrams and a missing sit
   const noSupabase = await buildNewsletter(dir, "why-schemas", { mode: "full" }, { supabaseUrl: "", checkOnline: async () => true });
   assert.match(noSupabase.warnings.join("\n"), /SUPABASE_URL/);
 });
+
+test("warns that tables go out as lists, whatever the alignment row looks like", async () => {
+  for (const delimiter of ["| :-: | :-: |", "|---|---|", "--- | ---", "| :--- | ---: |"]) {
+    const post = POST + `\n| Symbol | Meaning |\n${delimiter}\n| Two bars | Exactly one |\n`;
+    const full = await buildNewsletter(await contentDir(post), "why-schemas", { mode: "full" }, online);
+    assert.match(full.warnings.join("\n"), /no tables/, delimiter);
+    assert.match(full.html, /<li><strong>Two bars<\/strong>: Exactly one<\/li>/, delimiter);
+  }
+  const plain = await buildNewsletter(await contentDir(POST + "\n---\n\nAfter a rule.\n"), "why-schemas", { mode: "full" }, online);
+  assert.doesNotMatch(plain.warnings.join("\n"), /no tables/);
+  const teaser = await buildNewsletter(await contentDir(POST + "\n| A | B |\n|---|---|\n| 1 | 2 |\n"), "why-schemas", { mode: "teaser" }, online);
+  assert.doesNotMatch(teaser.warnings.join("\n"), /no tables/);
+});

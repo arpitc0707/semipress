@@ -85,7 +85,7 @@ export async function buildNewsletter(
     if (offline.length) warnings.push(`These diagrams aren't online yet; publish the post first: ${offline.join(", ")}`);
   }
 
-  if (input.mode === "full" && /^\s*\|.*\|\s*$/m.test(body) && /^\s*\|?\s*:?-{3,}/m.test(body)) {
+  if (input.mode === "full" && /^\s*\|?(\s*:?-+:?\s*\|)+\s*(:?-+:?)?\s*$/m.test(body)) {
     warnings.push("Substack's editor has no tables, so each table in this post is sent as a bulleted list, one item per row.");
   }
 
