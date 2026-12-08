@@ -16,6 +16,9 @@ import { Preview } from "./Preview";
 import { SplitPane } from "./SplitPane";
 import { DeletePostButton } from "./DeletePostButton";
 import { NewsletterDialog } from "./NewsletterDialog";
+import { DiagramDialog, type DiagramTarget } from "./DiagramDialog";
+import { diagramLineAt } from "@/lib/diagram-text";
+import { Tooltip } from "@/components/Tooltip";
 import { countWords } from "@/lib/word-count";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
@@ -53,6 +56,9 @@ export function PostEditor({
   const [conflict, setConflict] = useState(false);
   const [externalChange, setExternalChange] = useState(false);
   const [newsletterOpen, setNewsletterOpen] = useState(false);
+  // The body text box's selection, for Make diagram / Refine diagram.
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [diagramTarget, setDiagramTarget] = useState<DiagramTarget | null>(null);
 
   const baselineHash = useRef<string | null>(null);
 
@@ -173,6 +179,15 @@ export function PostEditor({
   if (!loaded) return <p className="p-6 text-muted">Loading…</p>;
 
   const slug = typeof data.slug === "string" ? data.slug : "";
+  const onDiagramLine = tab === "write" ? diagramLineAt(body, selection.start) : null;
+  const hasSelection = tab === "write" && selection.end > selection.start && body.slice(selection.start, selection.end).trim() !== "";
+  const openDiagram = () => {
+    if (onDiagramLine) {
+      setDiagramTarget({ kind: "refine", src: onDiagramLine.src, alt: onDiagramLine.alt, caption: onDiagramLine.caption, start: onDiagramLine.start, end: onDiagramLine.end });
+    } else if (hasSelection) {
+      setDiagramTarget({ kind: "new", selection: body.slice(selection.start, selection.end), at: selection.end });
+    }
+  };
   const savedSlug = typeof loaded.data.slug === "string" ? loaded.data.slug : "";
   const savedStatus = String(loaded.data.status ?? "draft");
 
@@ -228,6 +243,31 @@ export function PostEditor({
             </svg>
             Copy for newsletter
           </button>
+        )}
+        {isPost && (
+          <Tooltip
+            text={
+              onDiagramLine
+                ? "Revise this diagram with Claude Code, starting from its saved file."
+                : hasSelection
+                  ? "Draw a diagram of the selected text with Claude Code on your machine, in your house style."
+                  : "Select text in the Write tab to diagram it, or put the cursor on a ::diagram line to refine that diagram."
+            }
+          >
+            <button
+              type="button"
+              onClick={openDiagram}
+              disabled={!onDiagramLine && !hasSelection}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm hover:border-ink disabled:pointer-events-none disabled:opacity-40"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
+                <rect x="2.5" y="3" width="6" height="5" rx="1" />
+                <rect x="11.5" y="12" width="6" height="5" rx="1" />
+                <path d="M5.5 8v6.5h6" />
+              </svg>
+              {onDiagramLine ? "Refine diagram" : "Make diagram"}
+            </button>
+          </Tooltip>
         )}
         {isPost && (
           <DeletePostButton
@@ -326,6 +366,7 @@ export function PostEditor({
                 aria-label={isPost ? "Post body (Markdown)" : "Page body (Markdown)"}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
+                onSelect={(e) => setSelection({ start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd })}
                 className="h-full min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
               />
             )}
@@ -335,6 +376,18 @@ export function PostEditor({
         }
         right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
       />
+      {diagramTarget && (
+        <DiagramDialog
+          target={diagramTarget}
+          title={String(data.title ?? "")}
+          body={body}
+          onApply={(next) => {
+            setBody(next);
+            setDiagramTarget(null);
+          }}
+          onClose={() => setDiagramTarget(null)}
+        />
+      )}
       {newsletterOpen && <NewsletterDialog folder={folder} dirty={dirty} onClose={() => setNewsletterOpen(false)} />}
     </div>
   );

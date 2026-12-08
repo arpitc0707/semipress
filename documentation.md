@@ -7,11 +7,12 @@ plan link before making structural changes.
 
 ## What's built so far
 
-Status as of 2026-12-07. Phases from `CLAUDE.md`'s build order: spikes (1),
+Status as of 2026-12-08. Phases from `CLAUDE.md`'s build order: spikes (1),
 content pipeline + schema (2) and the public site (3) are built. The Studio
 (4) edits posts, pages, series and every `site.yml` setting including the
-theme, publishes, commits and pushes (see [The Studio](#the-studio)); Make
-diagram and the rich editor are still to come. Of email tooling (6), Copy for
+theme, renames and removes posts (old slugs redirect), makes diagrams from a
+selection with Claude Code, publishes, commits and pushes (see
+[The Studio](#the-studio)); the rich editor is still to come. Of email tooling (6), Copy for
 the newsletter is built, and a Full post copy pastes cleanly into Substack's
 editor (checked 2026-12-08, centred diagram captions included). Readers/comments (5) and launch (7) are not built.
 
@@ -164,8 +165,8 @@ JavaScript is involved.
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
 Postgres with the migrations applied works (on 2026-12-08 all 100 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 118
-unit tests and 17 Playwright e2e tests (see
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 127
+unit tests and 18 Playwright e2e tests (see
 [The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
@@ -629,71 +630,64 @@ bottleneck, a `semi import-doc` command is the upgrade path.
 
 ## Diagram authoring workflow (Studio, Phase 4)
 
-**Status: not yet built.** The Studio itself is Phase 4 in the build
-order; this describes the intended workflow once it exists, not
-anything implemented today.
+**Status: built** (`docs/specs/2026-12-08-make-diagram-design.md`). The
+diagrams themselves still go through the same publish pipeline as any
+hand-made diagram.
 
-### Trigger
+### Make diagram and Refine diagram
 
-In the Studio's Tiptap editor, the author selects text in a post — a
-sentence or paragraph describing a concept, model, or relationship —
-and picks **Make diagram** from a command/menu.
+In a post's **Write** tab, select a passage and click **Make diagram** in the
+editor's top bar. Put the cursor on an existing `::diagram` line and the same
+button becomes **Refine diagram**, which starts from that saved file (HTML
+diagrams only; a very large file, like Part 1's saved mermaid pages, points
+you to Claude Design instead).
 
-### Context assembly
+The dialog offers two formats:
 
-The Studio builds a prompt out of three things:
+- **Diagram** (default): an HTML page with one fixed-size canvas, 1600 px wide,
+  built from separate absolutely positioned boxes and labels, the shape the
+  renderer crops to.
+- **Entity relationship diagram**: Claude writes mermaid `erDiagram` source and
+  the Studio wraps it in a small page (`<!-- semipress:erd -->`) that draws it
+  in the theme's font and colours. The source sits in the file, so Refine can
+  read it back.
 
-- the selected text itself
-- surrounding post context, so Claude understands domain terms already
-  established earlier in the post (table names, entities, etc.)
-- the contents of `diagram-style.yml` (font, palette, dimensions,
-  padding, watermark clearance) as a style brief
+Add optional instructions, click **Generate**, and Claude Code runs on your
+machine: headless `claude -p` with your own Claude plan, no API key and no
+tools, the same way as Suggest metadata (the shared runner is
+`studio/lib/claude.ts`). Claude only answers; the Studio writes the files. A
+run takes from about 30 seconds to a couple of minutes, uses some of your
+plan, and can be cancelled.
 
-### Generation, via headless Claude Code
+Each answer is a version (v1, v2, …). **Change…** sends a follow-up request
+("make it top-down") with the shown version, and you can flip between versions
+while the dialog is open; closing it drops unsaved versions. The preview shows
+the diagram live; **Preview as published** runs it through the real renderer
+(crop and watermark).
 
-Claude Design has no API, so there's no way to drive it
-programmatically. Instead, the Studio shells out to `claude -p`
-locally on the author's machine — running headless Claude Code against
-their existing Claude plan (decided: no Anthropic API key, not metered API
-billing). That process is handed the assembled prompt and asked to
-produce a flat SVG diagram matching the style brief.
+**Save diagram** writes `diagrams/<topic>/<name>.html`. The folder defaults to
+the one this post's diagrams use most, and the file name, alt text and caption
+come from Claude's answer, all editable. A new diagram never overwrites a file;
+refining overwrites its own file, since diagram paths are permanent. Saving
+inserts `::diagram{src alt caption}` after the selected paragraph (or updates
+the refined line's alt and caption); save the post as usual afterwards. The
+diagram file is committed when the post is published.
 
-### Writing the output
+**Open in Claude Design** copies the same prompt and style brief, for making
+the diagram by hand there and saving it into `diagrams/<topic>/` yourself.
 
-The generated SVG is written into the shared `diagrams/<topic>/`
-folder — the same master, cross-post location every diagram already
-lives in; a diagram's path is permanent and never moved. The Studio
-then inserts a `::diagram{src=... alt=... caption=...}` line into the
-post's Markdown, wiring the new file into the body at the point of
-the original selection.
+### What Claude is told
 
-### Refinement loop
-
-If the first result isn't right, the author can give follow-up
-prompts ("make this flow top-down instead", "merge these two boxes")
-without starting over — the Studio re-invokes Claude Code with the
-prior version as context, and keeps version history so earlier
-attempts aren't lost.
-
-### Manual fallback
-
-If the headless flow doesn't produce something usable, **Open in
-Claude Design** copies the same generation prompt plus the style
-brief to the clipboard, so the author can paste it into Claude
-Design's own UI and export by hand. This path is explicitly manual —
-there's no automated way to pull a Claude Design export back into
-`diagrams/<topic>/`; the author places it there themselves.
-
-### Joining the existing pipeline
-
-Once the SVG lands in `diagrams/<topic>/`, it's just a normal diagram
-from that point on — the same `::diagram` directive, the same
-`semi publish` sync, the same Playwright/sharp render pipeline (crop,
-watermark, upload) picks it up like any hand-authored diagram.
+The prompt holds the selected passage, any instructions, the post's title and
+Markdown body for context, the style brief below, and, when refining, the
+current version and the requested change. It asks for JSON: a file name, alt
+text, a caption, and the HTML or mermaid source. A Diagram must be an HTML
+document whose body starts with a fixed-width root `<div>`; an ERD must start
+with `erDiagram`. Anything else is reported as "not a usable diagram".
 
 ### Style guide
 
-The style brief in step 2 comes from two places in the content folder:
+The style brief comes from two places in the content folder, plus a few fixed house rules:
 
 - **From `site.yml`'s `theme`** (shared with the site): the font (the body
   font), the text colour and the main accent. Each colour's light **tint** for
@@ -703,6 +697,11 @@ The style brief in step 2 comes from two places in the content folder:
   optional second accent for telling two groups apart (its tint is worked out
   the same way), the canvas and the watermark clearance. No third accent hue:
   a diagram with 3+ groups varies shade within one hue instead.
+- **House rules** (in `studio/lib/make-diagram.ts`): flat, no gradients or
+  shadows; simple boxes and cards rather than heavy notation unless asked;
+  separate absolutely positioned elements, not one big SVG; no scripts; the
+  font loaded from Google Fonts. A theme font that isn't on Google Fonts
+  falls back in generated diagrams.
 
 Changing the theme affects diagrams generated afterwards. A diagram's colours
 are written into its own HTML or SVG, so existing diagrams keep theirs until
@@ -717,5 +716,5 @@ they're regenerated or edited.
   of real content, so the renderer can overlay the logo in place
   instead of falling back to its canvas-extending band.
 
-The sync warns (never blocks) when an existing diagram violates the
-guide.
+A check that warns (never blocks) at publish time when a diagram breaks the
+guide is planned, not built (see `roadmap.md`).

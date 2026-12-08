@@ -129,14 +129,14 @@ navbar, subscribe box, per-page titles. Still to build: `/topics/<slug>`,
 
 Built: slice 1 (post list, post editor, Suggest metadata, publish, commit and
 push), the theme, slice 2 (pages, series, site settings with a live preview)
-Copy for the newsletter, and renaming and removing posts; see `docs/specs/`. Still to do:
+Copy for the newsletter, renaming and removing posts, and Make diagram; see
+`docs/specs/`. Still to do:
 
-- **Make diagram.** Select text, run headless Claude Code with the selection,
-  the post and the style brief, write a flat SVG to `diagrams/<topic>/`,
-  insert the `::diagram` line, refine with follow-up prompts and keep versions;
-  "Open in Claude Design" as the fallback (CLAUDE.md, Key behaviours). The
-  brief takes the font, text colour and accent from `site.yml`'s `theme`
-  (tints 25% colour, 75% white) and the rest from `diagram-style.yml`.
+- **Diagram follow-ups.** Make diagram is built
+  (`docs/specs/2026-12-08-make-diagram-design.md`). Still to do: a publish-time
+  warning when a diagram breaks the style guide; theme fonts that aren't on
+  Google Fonts in generated diagrams; reconciling Part 1's mermaid pages so
+  Refine can read them.
 - **Rich editor (Tiptap).** The round-trip spike collapsed `:::prompt` blocks
   onto one line, so it needs custom nodes for the directives first.
 - **Approve testimonials** (Phase 5, once readers can submit them) and

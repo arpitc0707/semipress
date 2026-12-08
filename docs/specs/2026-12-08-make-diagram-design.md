@@ -1,6 +1,6 @@
 # Make diagram
 
-Status: approved, not built. Date: 2026-12-08.
+Status: built. Date: 2026-12-08.
 
 ## Goal
 
@@ -41,7 +41,9 @@ In the Write tab the editor's top bar gets a button:
   only. The Studio wraps it in a small page (`<div id="erd">`, mermaid from a
   CDN, theme colours and font as mermaid theme variables, and a
   `<!-- semipress:erd -->` marker) that the renderer already crops to the
-  SVG.
+  SVG. Built detail: the page waits for the font before mermaid measures text
+  (or labels clip), and maps mermaid 11's built-in ER colours, which ignore
+  the theme variables, to the house colours after drawing.
 
 ## 3. The prompt
 

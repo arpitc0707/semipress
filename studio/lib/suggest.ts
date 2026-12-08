@@ -1,7 +1,6 @@
-// Suggest metadata: headless Claude Code on the author's machine, with the
-// author's own Claude plan (no API key) and no tools, so it can only answer.
-import { execFile } from "node:child_process";
-import { StudioError } from "./errors";
+// Suggest metadata: drafts description, summary, answers, FAQ and topics
+// with headless Claude Code (see lib/claude.ts).
+import { parseStructuredOutput, runClaude } from "./claude";
 
 export const SUGGEST_FIELDS = ["description", "summary", "answers", "faq", "topics"] as const;
 
@@ -36,11 +35,8 @@ export const SUGGEST_SCHEMA = {
   },
 };
 
-export class SuggestUnavailableError extends StudioError {
-  constructor(message: string) {
-    super(message, 503);
-  }
-}
+// Kept under its old name for callers and tests.
+export { ClaudeUnavailableError as SuggestUnavailableError, isClaudeAvailable } from "./claude";
 
 export function buildSuggestPrompt(input: {
   body: string;
@@ -74,63 +70,14 @@ function isSuggestion(value: unknown): value is Suggestion {
 }
 
 export function parseClaudeOutput(stdout: string): Suggestion {
-  let outer: { is_error?: boolean; result?: unknown; structured_output?: unknown };
-  try {
-    outer = JSON.parse(stdout);
-  } catch {
-    throw new Error("Claude Code returned output that isn't JSON");
-  }
-  if (outer?.is_error) throw new Error(`Claude Code reported an error: ${String(outer.result ?? "unknown error")}`);
-  let value = outer?.structured_output;
-  if (value === undefined && typeof outer?.result === "string") {
-    try {
-      value = JSON.parse(outer.result);
-    } catch {
-      throw new Error("Claude Code's answer wasn't the expected JSON");
-    }
-  }
+  const value = parseStructuredOutput(stdout);
   if (!isSuggestion(value)) throw new Error("Claude Code's answer was missing fields");
   return value;
-}
-
-export function runClaude(prompt: string, opts: { bin?: string; timeoutMs?: number } = {}): Promise<string> {
-  const bin = opts.bin ?? process.env.STUDIO_CLAUDE_BIN ?? "claude";
-  const args = [
-    "-p",
-    prompt,
-    "--output-format",
-    "json",
-    "--json-schema",
-    JSON.stringify(SUGGEST_SCHEMA),
-    "--no-session-persistence",
-    "--tools",
-    "",
-  ];
-  return new Promise((resolve, reject) => {
-    execFile(bin, args, { timeout: opts.timeoutMs ?? 180_000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (!err) return resolve(stdout);
-      const e = err as NodeJS.ErrnoException & { killed?: boolean };
-      if (e.code === "ENOENT") {
-        return reject(new SuggestUnavailableError("Claude Code isn't installed: no `claude` command was found. Install it to use Suggest metadata."));
-      }
-      if (e.killed) return reject(new Error("Claude Code took too long and was stopped. Try again."));
-      try {
-        parseClaudeOutput(stdout); // surfaces Claude's own error message when there is one
-      } catch (parsed) {
-        if ((parsed as Error).message.startsWith("Claude Code reported")) return reject(parsed);
-      }
-      reject(new Error(`Claude Code failed: ${(stderr || stdout || e.message).trim().slice(0, 500)}`));
-    });
-  });
-}
-
-export function isClaudeAvailable(bin = process.env.STUDIO_CLAUDE_BIN ?? "claude"): Promise<boolean> {
-  return new Promise((resolve) => execFile(bin, ["--version"], { timeout: 10_000 }, (err) => resolve(!err)));
 }
 
 export async function suggestMetadata(
   input: Parameters<typeof buildSuggestPrompt>[0],
   opts: { bin?: string; timeoutMs?: number } = {},
 ): Promise<Suggestion> {
-  return parseClaudeOutput(await runClaude(buildSuggestPrompt(input), opts));
+  return parseClaudeOutput(await runClaude(buildSuggestPrompt(input), SUGGEST_SCHEMA, { ...opts, feature: "Suggest metadata" }));
 }

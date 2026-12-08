@@ -376,3 +376,55 @@ test("copies a post for the newsletter, as a teaser or the full post", async ({ 
   expect(clipboard.html).toContain('<figure style="text-align:center"><img src="http://127.0.0.1:9/storage/v1/object/public/diagrams/demo/box.svg.png"');
   expect(clipboard.text).toContain("Read this on Test Publication");
 });
+
+test("makes a diagram from a selection, refines it to v2, saves it and refines the saved file", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/posts/hello-world");
+  await page.getByRole("tab", { name: "Write" }).click();
+  const bodyBox = page.getByLabel("Post body (Markdown)");
+  const makeButton = page.getByRole("button", { name: "Make diagram" });
+  await expect(makeButton).toBeDisabled();
+
+  // Select the first paragraph that isn't a directive.
+  await bodyBox.evaluate((el: HTMLTextAreaElement) => {
+    const start = el.value.indexOf("Intro");
+    el.focus();
+    el.setSelectionRange(start, start);
+  });
+  for (let i = 0; i < 5; i++) await bodyBox.press("Shift+ArrowRight");
+  await makeButton.click();
+  const dialog = page.getByRole("dialog", { name: "Make diagram" });
+  await expect(dialog).toContainText("Selected text");
+  await dialog.getByRole("button", { name: "Generate" }).click();
+  const frame = page.frameLocator('iframe[title="Diagram preview"]');
+  await expect(frame.locator("body")).toContainText("First draft");
+  await expect(dialog.getByLabel("File name")).toHaveValue("fake_diagram");
+
+  await dialog.getByLabel("Change…").fill("bigger labels");
+  await dialog.getByRole("button", { name: "Make this change" }).click();
+  await expect(frame.locator("body")).toContainText("Revised: bigger labels");
+  await dialog.getByRole("tab", { name: "v1" }).click();
+  await expect(frame.locator("body")).toContainText("First draft");
+  await dialog.getByRole("tab", { name: "v2" }).click();
+
+  await dialog.getByLabel("Folder").fill("demo");
+  await dialog.getByRole("button", { name: "Save diagram" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(bodyBox).toHaveValue(/::diagram\{src="diagrams\/demo\/fake_diagram\.html" alt="A fake diagram" caption="A fake caption"\}/);
+  const saved = await fs.readFile(path.join(CONTENT_DIR, "diagrams", "demo", "fake_diagram.html"), "utf8");
+  expect(saved).toContain("Revised: bigger labels");
+
+  // The cursor on that line offers Refine diagram, starting from the saved file.
+  await bodyBox.evaluate((el: HTMLTextAreaElement) => {
+    const at = el.value.indexOf("::diagram{src=\"diagrams/demo/fake_diagram");
+    el.focus();
+    el.setSelectionRange(at + 3, at + 3);
+  });
+  await bodyBox.press("ArrowRight");
+  await page.getByRole("button", { name: "Refine diagram" }).click();
+  const refine = page.getByRole("dialog", { name: "Refine diagram" });
+  await expect(page.frameLocator('iframe[title="Diagram preview"]').locator("body")).toContainText("Revised: bigger labels");
+  await expect(refine.getByRole("button", { name: "Save this version" })).toBeDisabled();
+  await refine.getByRole("button", { name: "Close" }).click();
+  await expect(refine).toBeHidden();
+});
