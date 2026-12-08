@@ -165,8 +165,9 @@ JavaScript is involved.
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
 Postgres with the migrations applied works (on 2026-12-08 all 100 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 127
-unit tests and 18 Playwright e2e tests (see
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 129
+unit tests and 18 Playwright e2e tests (a global setup visits every page
+once first, so a cold dev-server compile can't time out the first test) (see
 [The Studio](#the-studio)). `web`: 22 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,

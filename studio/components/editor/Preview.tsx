@@ -61,7 +61,21 @@ function shell({ styles, htmlClass }: { styles: string; htmlClass: string }, the
   );
 }
 
-export function Preview({ title, subtitle, body, themeCss }: { title: string; subtitle: string; body: string; themeCss: string | null }) {
+// `refresh` re-renders even when the body is unchanged (a diagram file was
+// just saved).
+export function Preview({
+  title,
+  subtitle,
+  body,
+  themeCss,
+  refresh = 0,
+}: {
+  title: string;
+  subtitle: string;
+  body: string;
+  themeCss: string | null;
+  refresh?: number;
+}) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
@@ -80,7 +94,7 @@ export function Preview({ title, subtitle, body, themeCss }: { title: string; su
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [body]);
+  }, [body, refresh]);
 
   // The frame's document is built once the theme is known, with the site's
   // CSS and the theme from site.yml copied in.

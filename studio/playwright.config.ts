@@ -10,6 +10,8 @@ export default defineConfig({
   // The Studio runs on Next's dev server, which compiles each page on its first
   // visit; that first compile can outlast the default 5 s wait.
   expect: { timeout: 15_000 },
+  // Compiles every page once before the first test (see e2e/warm-up.mjs).
+  globalSetup: "./e2e/warm-up.mjs",
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
     command: `node e2e/reset-content.mjs && next dev -H 127.0.0.1 -p ${PORT}`,

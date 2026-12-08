@@ -425,6 +425,18 @@ test("makes a diagram from a selection, refines it to v2, saves it and refines t
   const refine = page.getByRole("dialog", { name: "Refine diagram" });
   await expect(page.frameLocator('iframe[title="Diagram preview"]').locator("body")).toContainText("Revised: bigger labels");
   await expect(refine.getByRole("button", { name: "Save this version" })).toBeDisabled();
-  await refine.getByRole("button", { name: "Close" }).click();
+
+  // Saving a refined version updates the post preview's image, even though
+  // the file name, alt text and caption are unchanged.
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  const img = preview.locator('img[src*="fake_diagram"]');
+  await expect(img).toHaveAttribute("src", /&v=\d+/);
+  const before = await img.getAttribute("src");
+  await refine.getByLabel("Change…").fill("again");
+  await refine.getByRole("button", { name: "Make this change" }).click();
+  await expect(page.frameLocator('iframe[title="Diagram preview"]').locator("body")).toContainText("Revised: again");
+  await refine.getByRole("button", { name: "Save this version" }).click();
   await expect(refine).toBeHidden();
+  await expect.poll(() => img.getAttribute("src")).not.toBe(before);
+  expect(await fs.readFile(path.join(CONTENT_DIR, "diagrams", "demo", "fake_diagram.html"), "utf8")).toContain("Revised: again");
 });

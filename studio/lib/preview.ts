@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { parseBody, renderHtml } from "@semipress/cli/lib";
 
 type Node = { type: string; name?: string; attributes?: Record<string, string>; children?: Node[] };
@@ -8,13 +10,24 @@ function collectDiagramSrcs(node: Node, out: string[] = []): string[] {
   return out;
 }
 
-export function diagramPreviewUrl(src: string): string {
-  return `/api/diagram?src=${encodeURIComponent(src)}`;
+// `version` (the file's modified time) changes the address whenever the file
+// changes, so the preview fetches the new image instead of keeping the old.
+export function diagramPreviewUrl(src: string, version?: number): string {
+  return `/api/diagram?src=${encodeURIComponent(src)}${version ? `&v=${Math.round(version)}` : ""}`;
 }
 
 // The same renderer the sync uses, with diagram images served by the Studio.
-export function renderPreview(body: string): string {
+// With a content folder, each image address carries its file's modified time.
+export async function renderPreview(body: string, contentDir?: string): Promise<string> {
   const tree = parseBody(body);
-  const urls = new Map(collectDiagramSrcs(tree as unknown as Node).map((src) => [src, diagramPreviewUrl(src)]));
+  const srcs = collectDiagramSrcs(tree as unknown as Node);
+  const versions = await Promise.all(
+    srcs.map((src) =>
+      contentDir && !src.split("/").includes("..")
+        ? fs.stat(path.join(contentDir, src)).then((s) => s.mtimeMs, () => undefined)
+        : undefined,
+    ),
+  );
+  const urls = new Map(srcs.map((src, i) => [src, diagramPreviewUrl(src, versions[i])]));
   return renderHtml(tree, urls);
 }

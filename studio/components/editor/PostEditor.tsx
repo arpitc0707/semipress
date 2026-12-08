@@ -59,6 +59,7 @@ export function PostEditor({
   // The body text box's selection, for Make diagram / Refine diagram.
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [diagramTarget, setDiagramTarget] = useState<DiagramTarget | null>(null);
+  const [previewRefresh, setPreviewRefresh] = useState(0);
 
   const baselineHash = useRef<string | null>(null);
 
@@ -374,7 +375,7 @@ export function PostEditor({
           </div>
         </>
         }
-        right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} />}
+        right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} refresh={previewRefresh} />}
       />
       {diagramTarget && (
         <DiagramDialog
@@ -384,6 +385,7 @@ export function PostEditor({
           onApply={(next) => {
             setBody(next);
             setDiagramTarget(null);
+            setPreviewRefresh((n) => n + 1);
           }}
           onClose={() => setDiagramTarget(null)}
         />
