@@ -31,7 +31,7 @@ export function ThemeSample({ css }: { css: string }) {
       title="Theme sample"
       sandbox="allow-same-origin"
       srcDoc={srcDoc}
-      className="h-[30rem] w-full rounded border border-neutral-200 bg-white"
+      className="h-[30rem] w-full rounded border border-ink/10 bg-white"
     />
   );
 }

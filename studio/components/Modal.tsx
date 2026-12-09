@@ -48,8 +48,8 @@ export function Modal({
 
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:pt-16" role="dialog" aria-modal="true" aria-label={label}>
-      <div ref={panel} tabIndex={-1} className={`w-full ${width} rounded-xl bg-paper shadow-2xl outline-none`}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/25 backdrop-blur-[2px] p-4 sm:pt-16" role="dialog" aria-modal="true" aria-label={label}>
+      <div ref={panel} tabIndex={-1} className={`w-full ${width} rounded-xl bg-paper shadow-2xl ring-1 ring-ink/10 outline-none`}>
         {children}
       </div>
     </div>,

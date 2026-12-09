@@ -35,7 +35,7 @@ const GROUP_NOUN: Record<(typeof GROUPS)[number][0], string> = { series: "Series
 function ItemList({ result, action, tone = "neutral" }: { result: Result; action: string; tone?: "neutral" | "remove" }) {
   const items = GROUPS.flatMap(([key]) => result[key].filter((i) => i.action === action).map((item) => ({ key, item })));
   if (!items.length) return null;
-  const border = tone === "remove" ? "border-red-200" : "border-neutral-200";
+  const border = tone === "remove" ? "border-red-200" : "border-ink/10";
   return (
     <ul className={`divide-y rounded-lg border ${border} ${tone === "remove" ? "divide-red-100 bg-red-50/40" : "divide-neutral-200 bg-white"}`}>
       {items.map(({ key, item }) => (
@@ -69,7 +69,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "accent" | "remove" }) {
-  const colours = { neutral: "bg-neutral-100 text-muted", accent: "bg-accent/10 text-accent", remove: "bg-red-50 text-red-800" }[tone];
+  const colours = { neutral: "bg-ink/[0.04] text-muted", accent: "bg-accent/10 text-accent", remove: "bg-red-50 text-red-800" }[tone];
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${colours}`}>{children}</span>;
 }
 
@@ -135,14 +135,14 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
   return (
     <>
       <Tooltip text="Sends every saved change, not just this page: posts, pages, series and site settings. It copies your saved files to the database the site reads from, then commits them in your content folder. A post shows on the site only when its Status is Published. Push afterwards to back them up.">
-        <button onClick={start} className="rounded bg-accent px-4 py-1.5 text-sm font-medium text-white">
+        <button onClick={start} className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-accent/90">
           Update site
         </button>
       </Tooltip>
       {state.step !== "closed" && (
         <Modal label="Update site" onClose={state.step === "publishing" ? undefined : close} width="max-w-2xl">
-          <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
-            <h2 className="font-serif text-xl font-semibold">{state.step === "done" ? "Site updated" : "Update site"}</h2>
+          <div className="flex items-center justify-between border-b border-ink/10 px-6 py-4">
+            <h2 className="text-lg font-semibold tracking-tight">{state.step === "done" ? "Site updated" : "Update site"}</h2>
             {state.step === "review" && (
               <div className="flex flex-wrap gap-2">
                 {state.result.summary.wouldSync > 0 && <Chip tone="accent">{state.result.summary.wouldSync} to update</Chip>}
@@ -154,7 +154,7 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
 
           <div className="max-h-[60vh] space-y-6 overflow-y-auto px-6 py-5">
             {(state.step === "checking" || state.step === "review") && (
-              <div className="grid gap-3 rounded-lg bg-neutral-100 p-4 text-xs leading-relaxed text-muted sm:grid-cols-2">
+              <div className="grid gap-3 rounded-lg bg-ink/[0.04] p-4 text-xs leading-relaxed text-muted sm:grid-cols-2">
                 <p>
                   <span className="block font-semibold text-ink">Update site</span>
                   Sends every saved change in your content folder to the live site, then commits those files. Unsaved edits aren&apos;t included. Drafts are sent but stay hidden until their Status is Published.
@@ -201,7 +201,7 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
                     <ItemList result={state.result} action="removed" tone="remove" />
                   </Section>
                 )}
-                <div className="space-y-1 rounded-lg bg-neutral-100 p-4 text-sm">
+                <div className="space-y-1 rounded-lg bg-ink/[0.04] p-4 text-sm">
                   <p>{commitText(state.commit)}</p>
                   <p className="text-xs text-muted">The live site picks up these changes within about 5 minutes.</p>
                 </div>
@@ -214,14 +214,14 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
             )}
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-neutral-200 px-6 py-4">
-            <button onClick={close} disabled={state.step === "publishing"} className="rounded px-4 py-2 text-sm disabled:opacity-50">
+          <div className="flex justify-end gap-2 border-t border-ink/10 px-6 py-4">
+            <button onClick={close} disabled={state.step === "publishing"} className="rounded-md px-4 py-2 text-sm text-ink/80 hover:bg-ink/[0.06] disabled:opacity-50">
               {state.step === "done" ? "Close" : "Cancel"}
             </button>
             {state.step === "review" && state.result.summary.wouldSync + state.result.summary.wouldRemove > 0 && (
               <button
                 onClick={() => confirm(state.fingerprint, state.result.summary.wouldSync + state.result.summary.wouldRemove)}
-                className="rounded bg-accent px-4 py-2 text-sm font-medium text-white"
+                className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90"
               >
                 {publishLabel(state.result.summary)}
               </button>

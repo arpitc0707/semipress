@@ -69,7 +69,8 @@ export function SplitPane({ left, right }: { left: ReactNode; right: ReactNode }
         onPointerCancel={() => setDragging(false)}
         onDoubleClick={() => update(DEFAULT)}
         onKeyDown={onKeyDown}
-        className={`w-1.5 cursor-col-resize border-x transition-colors hover:bg-accent/30 focus:bg-accent/30 focus:outline-none ${dragging ? "bg-accent/40" : ""}`}
+        // A 1px line with a wider grab area that tints on hover.
+        className={`relative w-1.5 cursor-col-resize transition-colors before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-ink/10 hover:bg-accent/20 focus:bg-accent/20 focus:outline-none ${dragging ? "bg-accent/30" : ""}`}
       />
       {/* While dragging, the iframe mustn't swallow pointer events. */}
       <div className={`min-h-0 min-w-0 overflow-y-auto p-8 ${dragging ? "pointer-events-none" : ""}`}>{right}</div>

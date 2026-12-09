@@ -85,7 +85,7 @@ function LinkRows({ id, noun, value, onChange }: { id: string; noun: string; val
 function ImagePicker({ id, value, files, onChange }: { id: string; value: string; files: string[]; onChange: (v: string) => void }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-neutral-200 bg-white">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-ink/10 bg-white">
         {value ? <img src={assetUrl(value)} alt="" className="max-h-11 max-w-11" /> : <span className="text-xs text-muted">None</span>}
       </div>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={INPUT}>
@@ -187,7 +187,7 @@ export function SiteEditor({
           <div className="space-y-10">
           {SITE_SECTIONS.map((section) => (
             <section key={section.title} aria-labelledby={`section-${section.title}`}>
-              <h2 id={`section-${section.title}`} className="mb-4 font-serif text-xl font-semibold">
+              <h2 id={`section-${section.title}`} className="mb-5 border-b pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 {section.title}
               </h2>
               <div className="max-w-2xl space-y-5">
@@ -195,13 +195,16 @@ export function SiteEditor({
                   const field = byName.get(name);
                   const id = `site-${name.replace(/\./g, "-")}`;
                   return (
-                    <div key={name} onFocus={() => setFocused(name)}>
+                    // The help shows only while you're in the field, as on a post's Details.
+                    <div key={name} onFocus={() => setFocused(name)} className="group/field">
                       <label htmlFor={id} className="block text-sm font-medium">
                         {field?.label ?? name}
                         {field?.required && <span className="text-red-700"> *</span>}
                       </label>
                       <div className="mt-1">{control(name)}</div>
-                      {field?.description && <p className="mt-1 text-xs text-muted">{field.description}</p>}
+                      {field?.description && (
+                        <p className="mt-1.5 hidden text-xs leading-relaxed text-muted group-focus-within/field:block">{field.description}</p>
+                      )}
                     </div>
                   );
                 })}

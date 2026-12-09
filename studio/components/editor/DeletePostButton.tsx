@@ -60,9 +60,9 @@ export function DeletePostButton({
         </button>
       </Tooltip>
       {state.step !== "closed" && (
-        <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label={`Delete ${kind}`}>
-          <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">
-            <h2 className="font-serif text-xl font-semibold">Delete “{title}”?</h2>
+        <div className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 backdrop-blur-[2px] pt-24" role="dialog" aria-label={`Delete ${kind}`}>
+          <div className="w-full max-w-lg space-y-4 rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10">
+            <h2 className="text-lg font-semibold tracking-tight">Delete “{title}”?</h2>
             {state.step === "confirm" && (
               <div className="space-y-2 text-sm">
                 <p>
@@ -97,16 +97,16 @@ export function DeletePostButton({
             )}
             <div className="flex justify-end gap-2">
               {state.step === "commit-failed" ? (
-                <button onClick={() => router.push(back)} className="rounded px-4 py-2 text-sm">
+                <button onClick={() => router.push(back)} className="rounded-md px-4 py-2 text-sm text-ink/80 hover:bg-ink/[0.06]">
                   Back to {kind}s
                 </button>
               ) : (
-                <button onClick={close} disabled={state.step === "deleting"} className="rounded px-4 py-2 text-sm">
+                <button onClick={close} disabled={state.step === "deleting"} className="rounded-md px-4 py-2 text-sm text-ink/80 hover:bg-ink/[0.06]">
                   Cancel
                 </button>
               )}
               {state.step === "confirm" && (
-                <button onClick={confirmDelete} className="rounded bg-red-700 px-4 py-2 text-sm font-medium text-white">
+                <button onClick={confirmDelete} className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-800">
                   Delete {kind}
                 </button>
               )}

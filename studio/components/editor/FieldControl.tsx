@@ -98,7 +98,7 @@ function SeriesSelect({
         <option value={NEW_SERIES}>New series…</option>
       </select>
       {creating && (
-        <div className="space-y-2 rounded border border-neutral-300 p-3">
+        <div className="space-y-2 rounded-md border border-ink/15 p-3">
           <label className="block text-sm">
             New series title
             <input

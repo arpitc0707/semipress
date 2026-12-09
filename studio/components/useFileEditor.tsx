@@ -165,9 +165,13 @@ export function FileBanners({
 export function EditorTitle({ title, dirty, saving, onSave }: { title: string; dirty: boolean; saving: boolean; onSave: () => void }) {
   return (
     <div className="mb-6 flex items-center gap-3">
-      <h1 className="font-serif text-2xl font-semibold">{title}</h1>
-      {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
-      <button onClick={onSave} disabled={!dirty || saving} className="ml-auto rounded bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {dirty && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">● Unsaved</span>}
+      <button
+        onClick={onSave}
+        disabled={!dirty || saving}
+        className="ml-auto rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-ink/85 disabled:bg-ink/25 disabled:shadow-none"
+      >
         {saving ? "Saving…" : "Save"}
       </button>
     </div>

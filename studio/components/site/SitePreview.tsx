@@ -54,7 +54,7 @@ export function SitePreview({ data, focused, themeCss }: { data: Record<string, 
     <div>
       <p className="mb-2 text-sm font-medium">Preview</p>
       {note && (
-        <p role="status" className="mb-2 rounded bg-neutral-100 px-3 py-2 text-xs text-muted">
+        <p role="status" className="mb-2 rounded bg-ink/[0.04] px-3 py-2 text-xs text-muted">
           {note}
         </p>
       )}
@@ -65,7 +65,7 @@ export function SitePreview({ data, focused, themeCss }: { data: Record<string, 
           sandbox="allow-same-origin"
           srcDoc={srcDoc}
           onLoad={() => setReady(true)}
-          className="h-[34rem] w-full rounded border border-neutral-200 bg-white"
+          className="h-[34rem] w-full rounded border border-ink/10 bg-white"
         />
       )}
     </div>

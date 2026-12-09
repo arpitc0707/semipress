@@ -181,13 +181,13 @@ export function DiagramDialog({
   }
 
   const frame = shown ? (format === "canvas" ? shown.content : erdPage(shown.content, PREVIEW_THEME)) : null;
-  const input = "w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-sm";
+  const input = "w-full rounded-md border border-ink/15 bg-white px-2 py-1.5 text-sm";
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-10" role="dialog" aria-label={refining ? "Refine diagram" : "Make diagram"}>
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-lg bg-paper shadow-xl">
+    <div className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 backdrop-blur-[2px] pt-10" role="dialog" aria-label={refining ? "Refine diagram" : "Make diagram"}>
+      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-xl bg-paper shadow-2xl ring-1 ring-ink/10">
         <div className="flex items-center justify-between border-b px-6 py-3">
-          <h2 className="font-serif text-xl font-semibold">{refining ? "Refine diagram" : "Make diagram"}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{refining ? "Refine diagram" : "Make diagram"}</h2>
           <button onClick={close} className="text-sm text-muted hover:text-ink">
             Close
           </button>
@@ -228,7 +228,7 @@ export function DiagramDialog({
               <button
                 onClick={() => generate()}
                 disabled={busy !== null || available === false}
-                className="w-full rounded bg-accent px-4 py-2 font-medium text-white disabled:opacity-40"
+                className="w-full rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-40"
               >
                 Generate
               </button>
@@ -239,7 +239,7 @@ export function DiagramDialog({
                 <button
                   onClick={() => generate(shown)}
                   disabled={busy !== null || !shown || !change.trim() || available === false}
-                  className="mt-2 w-full rounded bg-accent px-4 py-2 font-medium text-white disabled:opacity-40"
+                  className="mt-2 w-full rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-40"
                 >
                   Make this change
                 </button>
@@ -336,7 +336,7 @@ export function DiagramDialog({
                   <button
                     onClick={save}
                     disabled={busy !== null || !topic || !name || (refining && versions[current]?.label === "saved")}
-                    className="rounded bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                    className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-ink/85 disabled:opacity-40"
                   >
                     {busy === "saving" ? "Saving…" : refining ? "Save this version" : "Save diagram"}
                   </button>

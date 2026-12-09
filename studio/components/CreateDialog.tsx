@@ -51,9 +51,9 @@ export function CreateDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/30" role="dialog" aria-label={label}>
-      <form onSubmit={create} className="w-full max-w-md space-y-4 rounded-lg bg-paper p-6 shadow-xl">
-        <h2 className="font-serif text-xl font-semibold">{label}</h2>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/25 backdrop-blur-[2px]" role="dialog" aria-label={label}>
+      <form onSubmit={create} className="w-full max-w-md space-y-4 rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10">
+        <h2 className="text-lg font-semibold tracking-tight">{label}</h2>
         <label className="block text-sm">
           Title
           <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={`mt-1 ${INPUT}`} />
@@ -77,13 +77,13 @@ export function CreateDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded px-4 py-2 text-sm">
+          <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-sm text-ink/80 hover:bg-ink/[0.06]">
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy || !title.trim() || !effectiveSlug}
-            className="rounded bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-50"
           >
             Create
           </button>

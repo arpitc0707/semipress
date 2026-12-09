@@ -67,7 +67,7 @@ export function GitStatus() {
       <span>·</span>
       <span>{status.unpushed === null ? "no remote branch" : `${plural(status.unpushed, "commit")} not pushed`}</span>
       <Tooltip text={pushTitle}>
-        <button onClick={doPush} disabled={!canPush || pushing} className="rounded border px-2 py-1 text-ink disabled:pointer-events-none disabled:opacity-40">
+        <button onClick={doPush} disabled={!canPush || pushing} className="rounded-md border border-ink/15 px-2 py-0.5 text-ink hover:bg-ink/[0.04] disabled:pointer-events-none disabled:opacity-40">
           {pushing ? "Pushing…" : "Push"}
         </button>
       </Tooltip>

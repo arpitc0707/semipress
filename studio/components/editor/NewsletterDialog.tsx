@@ -37,7 +37,7 @@ function CopyButton({ label, onCopy, disabled = false }: { label: string; onCopy
         }
         setTimeout(() => setState("idle"), 2000);
       }}
-      className="shrink-0 rounded border border-neutral-300 px-3 py-1 text-sm disabled:opacity-40"
+      className="shrink-0 rounded-md border border-ink/15 px-3 py-1 text-sm disabled:opacity-40"
     >
       {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : label}
     </button>
@@ -82,10 +82,10 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
   const warnings = [...(dirty ? ["You have unsaved edits; this copies the saved version. Save first to include them."] : []), ...(email?.warnings ?? [])];
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/30" role="dialog" aria-label="Copy for newsletter">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg bg-paper shadow-xl">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/25 backdrop-blur-[2px]" role="dialog" aria-label="Copy for newsletter">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl bg-paper shadow-2xl ring-1 ring-ink/10">
         <div className="flex items-center justify-between border-b px-6 py-4">
-          <h2 className="font-serif text-xl font-semibold">Copy for newsletter</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Copy for newsletter</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="px-2 text-muted">
             ✕
           </button>
@@ -97,7 +97,7 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
               : "A short blurb about this post (summary, a diagram and a link) to add to another newsletter issue."}
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <div role="radiogroup" aria-label="Version" className="flex rounded border border-neutral-300 text-sm">
+            <div role="radiogroup" aria-label="Version" className="flex rounded-md border border-ink/15 text-sm">
               {(["full", "teaser"] as const).map((m) => (
                 <button
                   key={m}
@@ -132,7 +132,7 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
           )}
           {loading && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted">
-              <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-ink" />
+              <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-ink/15 border-t-ink" />
               Preparing the email and checking its diagrams are online…
             </p>
           )}
@@ -165,7 +165,7 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
                 aria-busy={loading}
                 sandbox="allow-same-origin"
                 srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${email.html}</body></html>`}
-                className={`h-[45vh] w-full rounded border border-neutral-200 bg-white transition-opacity ${loading ? "opacity-40" : ""}`}
+                className={`h-[45vh] w-full rounded border border-ink/10 bg-white transition-opacity ${loading ? "opacity-40" : ""}`}
               />
             </>
           )}

@@ -37,7 +37,7 @@ export function ThemeSection({
 
   return (
     <section aria-labelledby="theme-heading">
-      <h2 id="theme-heading" className="mb-1 font-serif text-xl font-semibold">
+      <h2 id="theme-heading" className="mb-2 border-b pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
         Theme
       </h2>
       <p className="mb-6 text-sm text-muted">Fonts and colours for the whole site. Anything left empty keeps the default.</p>
@@ -57,7 +57,7 @@ export function ThemeSection({
                         aria-label={`${label} colour picker`}
                         value={shown}
                         onChange={(e) => setColor(key, e.target.value)}
-                        className="h-9 w-12 cursor-pointer rounded border border-neutral-300 bg-white"
+                        className="h-9 w-12 cursor-pointer rounded-md border border-ink/15 bg-white"
                       />
                       <label className="flex-1">
                         <span className="block text-sm font-medium">{label} colour</span>

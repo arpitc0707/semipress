@@ -358,14 +358,14 @@ export function PostEditor({
       <SplitPane
         left={
         <>
-          <div className="flex gap-4 border-b px-6 text-sm" role="tablist">
+          <div className="flex items-center gap-1 border-b px-5 py-2 text-sm" role="tablist">
             {(["details", "write"] as const).map((t) => (
               <button
                 key={t}
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`py-2 ${tab === t ? "border-b-2 border-ink font-medium" : "text-muted"}`}
+                className={`rounded-md px-2.5 py-1 transition-colors ${tab === t ? "bg-ink/[0.07] font-medium text-ink" : "text-muted hover:bg-ink/[0.04] hover:text-ink"}`}
               >
                 {t === "details" ? "Details" : "Write"}
               </button>
@@ -390,7 +390,8 @@ export function PostEditor({
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 onSelect={(e) => setSelection({ start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd })}
-                className="h-full min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
+                spellCheck
+                className="mx-auto block h-full min-h-[60vh] w-full max-w-[74ch] resize-none bg-transparent font-mono text-[13.5px] leading-[1.8] text-ink/90 outline-none selection:bg-accent/20"
               />
             )}
             </fieldset>

@@ -26,3 +26,13 @@
     cursor: pointer;
   }
 }
+
+/* Tailwind 4 draws a bare `border` in the text colour (near-black). In the
+   Studio, borders default to a light grey instead. :where() keeps this at
+   zero specificity, so any border colour class still wins, and it stops at
+   the Studio's <body>, so previews keep the site's own look. */
+@layer base {
+  :where(.studio-ui, .studio-ui *, .studio-ui ::before, .studio-ui ::after) {
+    border-color: color-mix(in srgb, var(--color-ink) 12%, transparent);
+  }
+}
