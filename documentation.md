@@ -466,8 +466,12 @@ on your machine (`127.0.0.1`), and only that link can use it. Add
 `--port <number>` to use a port other than 4000, or `--no-open` to print the
 link without opening the browser. Stop it with Ctrl+C.
 
-- **Posts:** every post with its status and series. **New post** creates
-  `posts/<slug>/post.md` as a draft. **Delete** (in the editor) removes a
+- **Posts:** every post, drafts first, then published, with its series part
+  and when it was edited. **New post** creates
+  `posts/<slug>/post.md` as a draft. **⌘S** (Ctrl+S) saves whatever editor is
+  open, like its Save button. The header's **Push** button shows how many
+  commits aren't pushed; its tooltip says how many files aren't committed.
+  **Delete** (the trash icon in the editor) removes a
   draft's folder and commits the deletion to your content repo, so you can
   restore it from Git history (a draft never committed is gone for good).
   A published post can be deleted too: it stays on the site until the next

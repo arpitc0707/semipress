@@ -61,14 +61,21 @@ export function GitStatus() {
   const pushTitle =
     status.unpushed === null ? `This branch has no remote branch to push to. ${pushHelp}` : status.unpushed === 0 ? `Nothing to push. ${pushHelp}` : pushHelp;
 
+  // Compact: one Push button carrying the count; the full picture is in its tooltip.
+  const summary = `${plural(status.changedFiles, "file")} not committed · ${
+    status.unpushed === null ? "no remote branch" : `${plural(status.unpushed, "commit")} not pushed`
+  }.`;
   return (
     <div className="flex items-center gap-2 text-xs text-muted">
-      <span>{plural(status.changedFiles, "file")} not committed</span>
-      <span>·</span>
-      <span>{status.unpushed === null ? "no remote branch" : `${plural(status.unpushed, "commit")} not pushed`}</span>
-      <Tooltip text={pushTitle}>
-        <button onClick={doPush} disabled={!canPush || pushing} className="rounded-md border border-ink/15 px-2 py-0.5 text-ink hover:bg-ink/[0.04] disabled:pointer-events-none disabled:opacity-40">
+      <Tooltip text={`${summary} ${pushTitle}`}>
+        <button
+          onClick={doPush}
+          disabled={!canPush || pushing}
+          aria-label={canPush ? `Push ${plural(status.unpushed!, "commit")}` : "Push"}
+          className="inline-flex items-center gap-1.5 rounded-md border border-ink/15 px-2 py-0.5 text-ink hover:bg-ink/[0.04] disabled:pointer-events-none disabled:text-muted"
+        >
           {pushing ? "Pushing…" : "Push"}
+          {canPush && !pushing && <span className="rounded-full bg-ink/[0.08] px-1.5 text-[11px] font-medium tabular-nums">{status.unpushed}</span>}
         </button>
       </Tooltip>
       {message && (

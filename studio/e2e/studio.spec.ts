@@ -83,7 +83,9 @@ test("edits, previews and saves without touching other lines", async ({ page }) 
   expect(await preview.locator("body").evaluate(() => document.title)).not.toBe("pwned");
   await page.getByRole("tab", { name: "Details" }).click();
   await page.getByLabel("Subtitle").fill("A subtitle");
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("● Unsaved")).toBeVisible();
+  // ⌘S (Ctrl+S elsewhere) saves, like the Save button.
+  await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("● Unsaved")).toBeHidden();
   const raw = await fs.readFile(POST, "utf8");
   expect(raw).toContain("subtitle: A subtitle");

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/client";
+import { useSaveShortcut } from "./useSaveShortcut";
 
 type Base = { raw: string; hash: string };
 
@@ -163,6 +164,7 @@ export function FileBanners({
 
 // The title row: heading, Unsaved marker and Save button.
 export function EditorTitle({ title, dirty, saving, onSave }: { title: string; dirty: boolean; saving: boolean; onSave: () => void }) {
+  useSaveShortcut(dirty && !saving, onSave);
   return (
     <div className="mb-6 flex items-center gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
