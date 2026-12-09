@@ -17,6 +17,16 @@ const PAD = 16;
 // so it's correct everywhere the PNG is used.
 const MIN_ERD_WIDTH = 900;
 
+// Mermaid also keeps each row's height constant in absolute pixels regardless
+// of how few rows a table has, so a sparse one-table ERD can still render
+// tall — padding width (above) doesn't touch that. Scaling the whole render
+// down for low-row-count diagrams shrinks both dimensions together, so a
+// diagram's on-page footprint actually reflects how much it shows. Below
+// this row count the diagram shrinks (by width and height alike); at or
+// above it, renders at full size as before.
+const ERD_SCALE_BASELINE_ROWS = 20;
+const ERD_SCALE_MIN = 0.55;
+
 // The site displays every diagram scaled to the same column width, so the
 // watermark must stay proportional to each diagram's own native canvas size
 // to look consistent once scaled — not clamped to one flat pixel width,
@@ -207,6 +217,20 @@ async function renderHtmlFile(filePath: string) {
       await page.waitForTimeout(300);
       let box = await mermaidSvg.boundingBox();
       if (!box) throw new Error(`could not measure mermaid svg in ${filePath}`);
+
+      const rowCount = await page
+        .locator("#erd svg.erDiagram .row-rect-odd, #erd svg.erDiagram .row-rect-even")
+        .count();
+      if (rowCount > 0) {
+        const scale = clamp(Math.sqrt(rowCount / ERD_SCALE_BASELINE_ROWS), ERD_SCALE_MIN, 1);
+        if (scale < 1) {
+          await page.addStyleTag({
+            content: `#erd svg.erDiagram { transform: scale(${scale}); transform-origin: top center; }`,
+          });
+          box = await mermaidSvg.boundingBox();
+          if (!box) throw new Error(`could not re-measure mermaid svg in ${filePath}`);
+        }
+      }
 
       let width = Math.ceil(box.width) + PAD * 2;
       if (width < MIN_ERD_WIDTH) {

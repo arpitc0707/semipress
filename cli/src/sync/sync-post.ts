@@ -19,7 +19,7 @@ const DIAGRAM_SRC_RE = /^diagrams\/[^/]+\/[^/]+$/;
 // the source file's own bytes (e.g. a watermark/crop/sizing tweak) — folded
 // into each diagram's content hash below, so a pipeline-only change still
 // invalidates the cache and forces every diagram to re-render.
-const RENDERER_VERSION = "9";
+const RENDERER_VERSION = "10";
 
 function collectDiagramSrcs(tree: Root): string[] {
   const srcs: string[] = [];
