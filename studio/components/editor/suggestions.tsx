@@ -3,6 +3,7 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { api } from "@/lib/client";
 import { INPUT } from "@/lib/ui";
+import { emptyOnly, type AiField } from "@/lib/publish-fill";
 
 function formatValue(value: unknown): ReactNode {
   if (Array.isArray(value)) {
@@ -43,6 +44,8 @@ export function useSuggestions({
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<Record<string, unknown> | null>(null);
   const [undo, setUndo] = useState<Record<string, unknown> | null>(null);
+  // Filling Questions it answers and FAQ when Status becomes Published.
+  const [aiFill, setAiFill] = useState<{ state: "running" | "done" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     api<{ available: boolean }>("/api/suggest")
@@ -64,6 +67,27 @@ export function useSuggestions({
       setError((err as Error).message);
     } finally {
       setRunning(false);
+    }
+  }
+
+  // Asks Claude for the given still-empty fields and fills only those that
+  // are still empty when it answers. Nothing is written until Save.
+  async function fillOnPublish(fields: AiField[], frontmatter: Record<string, unknown>) {
+    if (!fields.length) return;
+    if (!available) {
+      setAiFill({ state: "error", message: "Couldn't fill these in: Suggest metadata needs Claude Code installed and signed in on this machine. Fill them in yourself, or leave them empty." });
+      return;
+    }
+    setAiFill({ state: "running", message: "Writing these from the post with Claude Code…" });
+    try {
+      const r = await api<{ suggestion: Record<string, unknown> }>("/api/suggest", {
+        method: "POST",
+        body: JSON.stringify({ body, frontmatter, fields }),
+      });
+      setData((d) => ({ ...d, ...emptyOnly(d, r.suggestion) }));
+      setAiFill({ state: "done", message: "Filled in from the post because you set Status to Published. Review them, then save." });
+    } catch (err) {
+      setAiFill({ state: "error", message: `Couldn't fill these in: ${(err as Error).message}` });
     }
   }
 
@@ -137,5 +161,11 @@ export function useSuggestions({
   const renderAfterField = (name: string) =>
     suggestion && name in suggestion ? <SuggestionBox value={suggestion[name]} onUse={() => applyOne(name)} /> : null;
 
-  return { panel, renderAfterField, clearUndo: () => setUndo(null) };
+  const aiNote = aiFill ? (
+    <p role={aiFill.state === "error" ? "alert" : "status"} className={`text-xs ${aiFill.state === "error" ? "text-red-700" : "text-accent"}`}>
+      {aiFill.message}
+    </p>
+  ) : null;
+
+  return { panel, renderAfterField, clearUndo: () => setUndo(null), fillOnPublish, aiNote, aiOpen: aiFill !== null || (!!suggestion && ("answers" in suggestion || "faq" in suggestion)) };
 }

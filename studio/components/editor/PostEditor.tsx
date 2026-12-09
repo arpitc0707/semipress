@@ -12,6 +12,7 @@ import { Header } from "@/components/Header";
 import { PublishButton } from "@/components/PublishButton";
 import { DetailsForm } from "./DetailsForm";
 import { useSuggestions } from "./suggestions";
+import { fieldsToFillOnPublish } from "@/lib/publish-fill";
 import { Preview } from "./Preview";
 import { SplitPane } from "./SplitPane";
 import { DeletePostButton } from "./DeletePostButton";
@@ -111,6 +112,11 @@ export function PostEditor({
   const editField = (name: string, value: unknown) => {
     suggestions.clearUndo();
     setField(name, value);
+    // Setting Status to Published fills empty Questions it answers and FAQ.
+    if (isPost && name === "status") {
+      const fields = fieldsToFillOnPublish(data.status, value, data);
+      if (fields.length) void suggestions.fillOnPublish(fields, { ...data, status: value });
+    }
   };
 
   const save = useCallback(
@@ -368,6 +374,8 @@ export function PostEditor({
                 seriesOptions={seriesOptions}
                 top={isPost ? suggestions.panel : undefined}
                 renderAfterField={isPost ? suggestions.renderAfterField : undefined}
+                aiNote={isPost ? suggestions.aiNote : undefined}
+                aiOpen={isPost && suggestions.aiOpen}
               />
             ) : (
               <textarea

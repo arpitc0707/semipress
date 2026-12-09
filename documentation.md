@@ -496,6 +496,15 @@ link without opening the browser. Stop it with Ctrl+C.
   Claude plan. Needs Claude Code installed and signed in. Each click is a
   separate run and uses some of your plan. Suggestions only fill the form;
   nothing is written until you Save.
+- **For AI tools:** Questions it answers and FAQ sit in a collapsed section
+  of Details, because readers never see them; they go only in the post's
+  `/p/<slug>.md`. Changing Status to Published (from anything else) fills
+  whichever of the two is empty, with one Suggest metadata run that asks for
+  just those fields (`fields` in `POST /api/suggest`; `lib/publish-fill.ts`
+  decides which). It never overwrites what you wrote, opens the section with
+  a note saying what happened, and writes nothing until you Save. Without
+  Claude Code the note says so and the fields stay empty. A post whose file
+  already says `status: published` isn't filled; run Suggest metadata.
 - **Publish:** shows what will change (a dry run), publishes after you
   confirm, then commits the published files in your content folder. Other
   files you've changed or staged stay out of that commit. **Push** sends

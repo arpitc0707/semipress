@@ -32,11 +32,13 @@ if (schema.properties?.content) {
   console.log(JSON.stringify({ type: "result", is_error: false, result: JSON.stringify(structured_output), structured_output }));
   process.exit(0);
 }
-const structured_output = {
+const all = {
   description: "A fake description.",
   summary: "A fake summary.",
   answers: ["What is a fake?"],
   faq: [{ q: "Is this fake?", a: "Yes." }],
   topics: ["testing"],
 };
+// Answer only the fields the schema asks for, as Claude does.
+const structured_output = Object.fromEntries(Object.keys(schema.properties ?? all).map((k) => [k, all[k]]));
 console.log(JSON.stringify({ type: "result", is_error: false, result: JSON.stringify(structured_output), structured_output }));

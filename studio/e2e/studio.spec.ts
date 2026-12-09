@@ -145,6 +145,18 @@ test("suggests metadata; Use all fills fields and Undo restores them", async ({ 
   await expect(page.getByText("● Unsaved")).toBeHidden();
 });
 
+test("setting Status to Published fills an empty FAQ and keeps the written questions", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/posts/hello-world");
+  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByLabel("Status").selectOption("published");
+  await expect(page.getByText("Filled in from the post because you set Status to Published")).toBeVisible();
+  // The FAQ was empty, so it's filled; the questions already written stay.
+  await expect(page.locator("#field-faq")).toHaveValue(/Is this fake\?/);
+  await expect(page.locator("#field-answers input").first()).toHaveValue("What is a fixture?");
+  await expect(page.getByText("● Unsaved")).toBeVisible();
+});
+
 test("publishes after a dry run and commits the published files", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Publish", exact: true }).click();

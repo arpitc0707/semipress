@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSuggestPrompt, isClaudeAvailable, parseClaudeOutput, suggestMetadata, SuggestUnavailableError } from "../lib/suggest.ts";
+import { buildSuggestPrompt, isClaudeAvailable, parseClaudeOutput, suggestMetadata, suggestSchema, SuggestUnavailableError } from "../lib/suggest.ts";
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "fake-claude.mjs");
 const input = { body: "Post body.", frontmatter: { title: "T" }, fieldHelp: { answers: "Questions this post answers" } };
@@ -38,4 +38,16 @@ test("a missing claude command is reported as unavailable", async () => {
   await assert.rejects(suggestMetadata(input, { bin: "/nonexistent/claude" }), SuggestUnavailableError);
   assert.equal(await isClaudeAvailable("/nonexistent/claude"), false);
   assert.equal(await isClaudeAvailable(FAKE), true);
+});
+
+test("a run can ask for only some fields", () => {
+  const prompt = buildSuggestPrompt({ ...input, fields: ["answers", "faq"] });
+  assert.match(prompt, /- answers:/);
+  assert.match(prompt, /- faq:/);
+  assert.doesNotMatch(prompt, /- description:|- summary:|- topics:/);
+  assert.deepEqual(suggestSchema(["answers", "faq"]).required, ["answers", "faq"]);
+  assert.deepEqual(Object.keys(suggestSchema(["answers"]).properties), ["answers"]);
+  const value = { answers: ["Why?"], faq: [] };
+  assert.deepEqual(parseClaudeOutput(JSON.stringify({ structured_output: value }), ["answers", "faq"]), value);
+  assert.throws(() => parseClaudeOutput(JSON.stringify({ structured_output: { answers: [] } }), ["answers", "faq"]), /missing/);
 });
