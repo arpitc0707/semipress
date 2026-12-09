@@ -105,6 +105,11 @@ it. (sitemap.xml and robots.txt shipped 2026-12-08.)
   meaningful update (like `publish_at` for the publish date), use it for
   `dateModified`, and show "Updated <date>" under the post's date when set.
 
+- **Optional search title for posts.** A post's title is also its title in
+  search results. If a headline is too clever or long for search, add an
+  optional field that falls back to the title (like Substack's "SEO title").
+  Not needed while titles are descriptive and under 60 characters.
+
 - **Scheduling.** `status: scheduled` with a `publish_at` date is accepted
   but does nothing yet (the post stays off the site). Cheapest version: the
   site treats a scheduled post as published once its date has passed, so it

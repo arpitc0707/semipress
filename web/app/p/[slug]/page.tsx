@@ -32,7 +32,9 @@ export async function generateMetadata({
   if (!post) return {};
   const description = post.description ?? post.subtitle ?? post.summary;
   return {
-    title: post.title,
+    // The post title alone, without the layout's " | <site title>": Google shows
+    // the site name separately and cuts titles off at about 60 characters.
+    title: { absolute: post.title },
     description: description ?? undefined,
     ...socialMetadata(settings, {
       path: `/p/${post.slug}`,

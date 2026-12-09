@@ -375,8 +375,10 @@ X card tags) and search engines what to show, from `web/lib/social.ts`:
 - **Home page:** the site title, the search description (`description`) and
   the link preview image (`images.social`: PNG or JPG, ideally 1200 × 630,
   uploaded with the other site images).
-- **Posts:** the post's title, its description (else subtitle, else
-  summary), its first diagram as the image (else the site's), and its
+- **Posts:** the post's title (in search results too: a post page's
+  `<title>` is the post title alone, without the " | <site title>" other
+  pages get, since Google shows the site name separately and cuts titles off
+  at about 60 characters), its description (else subtitle, else summary), its first diagram as the image (else the site's), and its
   publish date; previews show the site title as the site name.
 - **Pages and series:** their own title and description, with the site's
   image.
@@ -393,7 +395,11 @@ X card tags) and search engines what to show, from `web/lib/social.ts`:
   same page. Without `site_url`, Next.js uses the deploy's own address.
 
 In the Studio, the description and image are under Site → Search and
-sharing; the site title is under General.
+sharing; the site title is under General. In the post editor, Search description sits
+right after Title and Subtitle, and both Title and Search description show a
+live character count against what search results show (60 and 160), warning
+when it's over. There is no separate search title: add one only if a post's
+headline doesn't work in search (see roadmap.md).
 
 `/feed` (`web/app/feed/route.ts`, built by `web/lib/feed.ts`) is an RSS 2.0
 feed of the 20 newest published posts with their full text (links and images

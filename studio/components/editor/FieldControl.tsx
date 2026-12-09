@@ -7,6 +7,7 @@ import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
 import { INPUT } from "@/lib/ui";
 import { statusOptions, statusValue } from "@/lib/status";
+import { searchLength } from "@/lib/search-length";
 import { YamlBox } from "./YamlBox";
 
 // datetime-local needs YYYY-MM-DDTHH:MM; a date-only value shows as midnight.
@@ -203,6 +204,7 @@ export function FieldControl({
         {field.required && <span className="text-red-700"> *</span>}
       </label>
       {control}
+      <LengthHint name={field.name} value={value} />
       {field.description && <p className="text-xs text-muted">{field.description}</p>}
     </div>
   );
@@ -217,5 +219,16 @@ function StatusSelect({ id, value, onChange }: { id: string; value: unknown; onC
         </option>
       ))}
     </select>
+  );
+}
+
+function LengthHint({ name, value }: { name: string; value: unknown }) {
+  const length = searchLength(name, value);
+  if (!length || length.count === 0) return null;
+  return (
+    <p className={`text-xs ${length.over ? "text-amber-800" : "text-muted"}`}>
+      {length.count} / {length.limit} characters
+      {length.over && " · search results will cut it off"}
+    </p>
   );
 }
