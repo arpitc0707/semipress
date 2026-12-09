@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Modal } from "@/components/Modal";
 import { api, type ApiError } from "@/lib/client";
 import { Tooltip } from "@/components/Tooltip";
 
@@ -29,33 +30,47 @@ function livePath(group: (typeof GROUPS)[number][0], slug: string): string {
   return "site-wide";
 }
 
-function ItemList({ result, action }: { result: Result; action: string }) {
+const GROUP_NOUN: Record<(typeof GROUPS)[number][0], string> = { series: "Series", site: "Site", posts: "Post", pages: "Page" };
+
+function ItemList({ result, action, tone = "neutral" }: { result: Result; action: string; tone?: "neutral" | "remove" }) {
+  const items = GROUPS.flatMap(([key]) => result[key].filter((i) => i.action === action).map((item) => ({ key, item })));
+  if (!items.length) return null;
+  const border = tone === "remove" ? "border-red-200" : "border-neutral-200";
   return (
-    <div className="space-y-3">
-      {GROUPS.map(([key, label]) => {
-        const items = result[key].filter((i) => i.action === action);
-        if (!items.length) return null;
-        return (
-          <div key={key}>
-            <h3 className="text-xs font-medium uppercase text-muted">{label}</h3>
-            <ul className="mt-1 space-y-1 text-sm">
-              {items.map((i) => (
-                <li key={i.slug}>
-                  <span className="font-medium">{i.slug}</span> <span className="text-muted">{livePath(key, i.slug)}</span>
-                  {i.previousSlug && (
-                    <span className="block text-xs text-muted">
-                      Renamed from {i.previousSlug}; {livePath(key, i.previousSlug)} will redirect to {livePath(key, i.slug)} once the post is
-                      live
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+    <ul className={`divide-y rounded-lg border ${border} ${tone === "remove" ? "divide-red-100 bg-red-50/40" : "divide-neutral-200 bg-white"}`}>
+      {items.map(({ key, item }) => (
+        <li key={`${key}:${item.slug}`} className="flex items-start gap-3 px-4 py-2.5">
+          <span className="mt-0.5 w-12 shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted">{GROUP_NOUN[key]}</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span className="font-medium">{key === "site" ? "Site settings" : item.slug}</span>
+              <span className="font-mono text-xs text-muted">{livePath(key, item.slug)}</span>
+            </div>
+            {item.previousSlug && (
+              <p className="mt-0.5 text-xs text-muted">
+                Renamed from {item.previousSlug}; {livePath(key, item.previousSlug)} will redirect to {livePath(key, item.slug)} once the post is live
+              </p>
+            )}
           </div>
-        );
-      })}
-    </div>
+        </li>
+      ))}
+    </ul>
   );
+}
+
+function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {note && <p className="text-xs text-muted">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "accent" | "remove" }) {
+  const colours = { neutral: "bg-neutral-100 text-muted", accent: "bg-accent/10 text-accent", remove: "bg-red-50 text-red-800" }[tone];
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${colours}`}>{children}</span>;
 }
 
 function commitText(commit: Commit): string {
@@ -125,36 +140,50 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
         </button>
       </Tooltip>
       {state.step !== "closed" && (
-        <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label="Publish">
-          <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">
-            <h2 className="font-serif text-xl font-semibold">Publish</h2>
-            {(state.step === "checking" || state.step === "review") && (
-              <p className="text-xs text-muted">
-                Publishing copies your saved files to the database the live site reads from, then commits them in your content folder. Unsaved
-                edits aren&apos;t included. Pushing is a separate step: it backs up your commits to your remote and doesn&apos;t change the site.
-              </p>
+        <Modal label="Publish" onClose={state.step === "publishing" ? undefined : close} width="max-w-2xl">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+            <h2 className="font-serif text-xl font-semibold">{state.step === "done" ? "Published" : "Publish"}</h2>
+            {state.step === "review" && (
+              <div className="flex flex-wrap gap-2">
+                {state.result.summary.wouldSync > 0 && <Chip tone="accent">{state.result.summary.wouldSync} to publish</Chip>}
+                {state.result.summary.wouldRemove > 0 && <Chip tone="remove">{state.result.summary.wouldRemove} to remove</Chip>}
+                {state.result.summary.unchanged > 0 && <Chip>{state.result.summary.unchanged} unchanged</Chip>}
+              </div>
             )}
-            {state.step === "checking" && <p className="text-sm">Checking what changed…</p>}
-            {state.step === "review" && state.stale && <p className="text-sm text-amber-800">Files changed since the last check, so here is the updated list.</p>}
+          </div>
+
+          <div className="max-h-[60vh] space-y-6 overflow-y-auto px-6 py-5">
+            {(state.step === "checking" || state.step === "review") && (
+              <div className="grid gap-3 rounded-lg bg-neutral-100 p-4 text-xs leading-relaxed text-muted sm:grid-cols-2">
+                <p>
+                  <span className="block font-semibold text-ink">Publish</span>
+                  Updates the live site from your saved files, then commits them in your content folder. Unsaved edits aren&apos;t included.
+                </p>
+                <p>
+                  <span className="block font-semibold text-ink">Push (separate)</span>
+                  Backs up your commits to your remote, such as GitHub. It doesn&apos;t change the site.
+                </p>
+              </div>
+            )}
+            {state.step === "checking" && <p className="text-sm text-muted">Checking what changed…</p>}
+            {state.step === "review" && state.stale && (
+              <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">Files changed since the last check, so here is the updated list.</p>
+            )}
             {state.step === "review" &&
               (state.result.summary.wouldSync + state.result.summary.wouldRemove === 0 ? (
                 <p className="text-sm">Nothing to publish. Everything matches the live site.</p>
               ) : (
                 <>
                   {state.result.summary.wouldSync > 0 && (
-                    <>
-                      <p className="text-sm">These will be published:</p>
+                    <Section title="These will be published">
                       <ItemList result={state.result} action="would-sync" />
-                    </>
+                    </Section>
                   )}
                   {state.result.summary.wouldRemove > 0 && (
-                    <>
-                      <p className="text-sm font-medium text-red-800">Will be removed from the site</p>
-                      <p className="text-xs text-muted">Their files are gone from your content folder. Their addresses will stop working.</p>
-                      <ItemList result={state.result} action="would-remove" />
-                    </>
+                    <Section title="Will be removed from the site" note="Their files are gone from your content folder. Their addresses will stop working.">
+                      <ItemList result={state.result} action="would-remove" tone="remove" />
+                    </Section>
                   )}
-                  {state.result.summary.unchanged > 0 && <p className="text-xs text-muted">{state.result.summary.unchanged} unchanged</p>}
                 </>
               ))}
             {state.step === "publishing" && (
@@ -162,38 +191,43 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
             )}
             {state.step === "done" && (
               <>
-                <p className="text-sm font-medium">Published</p>
-                <ItemList result={state.result} action="synced" />
-                {state.result.summary.removed > 0 && (
-                  <>
-                    <p className="text-sm font-medium">Removed from the site</p>
-                    <ItemList result={state.result} action="removed" />
-                  </>
+                {state.result.summary.synced > 0 && (
+                  <Section title="Now live">
+                    <ItemList result={state.result} action="synced" />
+                  </Section>
                 )}
-                <p className="text-sm">{commitText(state.commit)}</p>
-                <p className="text-xs text-muted">The live site picks up these changes within about 5 minutes.</p>
+                {state.result.summary.removed > 0 && (
+                  <Section title="Removed from the site">
+                    <ItemList result={state.result} action="removed" tone="remove" />
+                  </Section>
+                )}
+                <div className="space-y-1 rounded-lg bg-neutral-100 p-4 text-sm">
+                  <p>{commitText(state.commit)}</p>
+                  <p className="text-xs text-muted">The live site picks up these changes within about 5 minutes.</p>
+                </div>
               </>
             )}
             {state.step === "error" && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
                 {state.message}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <button onClick={close} className="rounded px-4 py-2 text-sm">
-                {state.step === "done" ? "Close" : "Cancel"}
-              </button>
-              {state.step === "review" && state.result.summary.wouldSync + state.result.summary.wouldRemove > 0 && (
-                <button
-                  onClick={() => confirm(state.fingerprint, state.result.summary.wouldSync + state.result.summary.wouldRemove)}
-                  className="rounded bg-accent px-4 py-2 text-sm font-medium text-white"
-                >
-                  {publishLabel(state.result.summary)}
-                </button>
-              )}
-            </div>
           </div>
-        </div>
+
+          <div className="flex justify-end gap-2 border-t border-neutral-200 px-6 py-4">
+            <button onClick={close} disabled={state.step === "publishing"} className="rounded px-4 py-2 text-sm disabled:opacity-50">
+              {state.step === "done" ? "Close" : "Cancel"}
+            </button>
+            {state.step === "review" && state.result.summary.wouldSync + state.result.summary.wouldRemove > 0 && (
+              <button
+                onClick={() => confirm(state.fingerprint, state.result.summary.wouldSync + state.result.summary.wouldRemove)}
+                className="rounded bg-accent px-4 py-2 text-sm font-medium text-white"
+              >
+                {publishLabel(state.result.summary)}
+              </button>
+            )}
+          </div>
+        </Modal>
       )}
     </>
   );

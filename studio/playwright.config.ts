@@ -1,8 +1,6 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
-import { CONTENT_DIR, TOKEN } from "./e2e/paths.mjs";
-
-const PORT = 4100;
+import { CONTENT_DIR, PORT, TOKEN } from "./e2e/paths.mjs";
 
 export default defineConfig({
   testDir: "./e2e",

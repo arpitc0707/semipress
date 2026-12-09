@@ -355,7 +355,7 @@ test("copies a post for the newsletter, as a teaser or the full post", async ({ 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.goto("/site");
-  await page.getByLabel("Site address").fill("https://fixture.example");
+  await page.getByLabel("Site address", { exact: true }).fill("https://fixture.example");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("● Unsaved")).toBeHidden();
 

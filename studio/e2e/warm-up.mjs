@@ -1,9 +1,9 @@
 // Playwright global setup. The Studio runs on Next's dev server, which
 // compiles each page on its first visit; after a code change that can take
 // longer than a test waits. Visit every page once first.
-import { TOKEN } from "./paths.mjs";
+import { PORT, TOKEN } from "./paths.mjs";
 
-const BASE = "http://127.0.0.1:4100";
+const BASE = `http://127.0.0.1:${PORT}`;
 const PAGES = ["/", "/posts/hello-world", "/pages", "/series", "/site"];
 
 export default async function warmUp() {

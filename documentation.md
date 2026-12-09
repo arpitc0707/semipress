@@ -548,7 +548,12 @@ Designs: `docs/specs/2026-12-05-studio-slice-1-design.md` (with its plan,
 Tests: `npm test --workspace studio` (unit) and
 `npm run test:e2e --workspace studio` (Playwright, with a fake publisher and a
 fake `claude`, never a real database; run it through the workspace script,
-since paths in its config are relative to `studio/`).
+since paths in its config are relative to `studio/`). It uses port 4100 and a
+fixed scratch content folder, which each run wipes. Two runs at once (two
+checkouts or Claude sessions) break each other: give the second run its own
+port and folder, and its own checkout so Next.js's `.next` cache isn't
+shared, for example `STUDIO_E2E_PORT=4217 STUDIO_E2E_DIR=/tmp/e2e-2 npm run
+test:e2e --workspace studio` in a `git worktree`.
 
 Two things about running on Next's dev server, which `semi studio` uses:
 
