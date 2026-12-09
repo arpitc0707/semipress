@@ -36,3 +36,28 @@
     border-color: color-mix(in srgb, var(--color-ink) 12%, transparent);
   }
 }
+
+/* Loading states fade in after a moment, so quick loads don't flash. */
+@keyframes studio-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.studio-fade-in {
+  opacity: 0;
+  animation: studio-fade-in 0.2s ease-out 0.25s forwards;
+}
+
+/* Date and time fields keep the browser's calendar, with its icon toned down
+   to match the dropdown chevrons. */
+@layer components {
+  body.studio-ui input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  body.studio-ui input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.45;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  body.studio-ui input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+  body.studio-ui input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 0.8;
+  }
+}

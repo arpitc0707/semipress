@@ -26,13 +26,24 @@ function StringList({ id, value, onChange }: { id: string; value: string[]; onCh
       {value.map((item, i) => (
         <div key={i} className="flex gap-2">
           <input value={item} onChange={(e) => onChange(value.map((v, j) => (j === i ? e.target.value : v)))} className={INPUT} />
-          <button type="button" aria-label="Remove" onClick={() => onChange(value.filter((_, j) => j !== i))} className="px-2 text-muted">
-            ✕
+          <button
+            type="button"
+            aria-label="Remove"
+            onClick={() => onChange(value.filter((_, j) => j !== i))}
+            className="shrink-0 rounded-md px-2 text-muted transition-colors hover:bg-ink/[0.06] hover:text-ink"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="h-3.5 w-3.5">
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
           </button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...value, ""])} className="text-sm text-accent">
-        + Add
+      <button
+        type="button"
+        onClick={() => onChange([...value, ""])}
+        className="-mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-accent hover:bg-accent/[0.07]"
+      >
+        <span aria-hidden="true" className="text-base leading-none">+</span> Add
       </button>
     </div>
   );

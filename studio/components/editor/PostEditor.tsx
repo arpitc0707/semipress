@@ -22,6 +22,8 @@ import { diagramLineAt } from "@/lib/diagram-text";
 import { Tooltip } from "@/components/Tooltip";
 import { countWords } from "@/lib/word-count";
 import { useSaveShortcut, useSaveShortcutLabel } from "@/components/useSaveShortcut";
+import { BANNER_BUTTON } from "@/lib/ui";
+import { Loading } from "@/components/Loading";
 
 // Secondary actions in the editor's bar: quiet until hovered.
 const TOOL_BUTTON =
@@ -42,7 +44,7 @@ type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: 
 
 function Banner({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="border-b bg-amber-50 px-6 py-2 text-sm text-amber-900">
+    <div role="status" className="border-b border-amber-200/80 bg-amber-50 px-5 py-2 text-sm leading-relaxed text-amber-900">
       {children}
     </div>
   );
@@ -201,7 +203,12 @@ export function PostEditor({
       </p>
     );
   }
-  if (!loaded) return <p className="p-6 text-muted">Loading…</p>;
+  if (!loaded)
+    return (
+      <div className="grid h-screen place-items-center">
+        <Loading />
+      </div>
+    );
 
   const slug = typeof data.slug === "string" ? data.slug : "";
   const onDiagramLine = tab === "write" ? diagramLineAt(body, selection.start) : null;
@@ -314,7 +321,7 @@ export function PostEditor({
       {externalChange && !conflict && (
         <Banner>
           This file changed outside the Studio.{" "}
-          <button onClick={reload} className="underline">
+          <button onClick={reload} className={BANNER_BUTTON}>
             Reload
           </button>{" "}
           to see the new version{dirty ? " (your unsaved edits will be lost)" : ""}.
@@ -323,11 +330,11 @@ export function PostEditor({
       {conflict && (
         <Banner>
           This file changed outside the Studio, so it wasn't saved.{" "}
-          <button onClick={reload} className="underline">
+          <button onClick={reload} className={BANNER_BUTTON}>
             Reload
           </button>{" "}
           (lose your Studio edits) or{" "}
-          <button onClick={() => save(true)} className="underline">
+          <button onClick={() => save(true)} className={BANNER_BUTTON}>
             Keep mine
           </button>{" "}
           (overwrite).
@@ -336,7 +343,7 @@ export function PostEditor({
       {isPost && savedSlug && savedSlug !== folder && (
         <Banner>
           The saved slug &quot;{savedSlug}&quot; doesn&apos;t match the folder name &quot;{folder}&quot;. The post publishes at /p/{savedSlug}.{" "}
-          <button onClick={renameFolder} className="underline">
+          <button onClick={renameFolder} className={BANNER_BUTTON}>
             Rename folder to {savedSlug}
           </button>
         </Banner>

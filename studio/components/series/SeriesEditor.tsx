@@ -11,6 +11,7 @@ import { GitStatus } from "@/components/GitStatus";
 import { Header } from "@/components/Header";
 import { PublishButton } from "@/components/PublishButton";
 import { EditorTitle, FileBanners, useFileEditor, useUnsavedGuard } from "@/components/useFileEditor";
+import { Loading } from "@/components/Loading";
 
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; posts: string[] };
 type SaveResponse = { folder?: string; rename?: { status: string; message?: string }; posts?: string[] };
@@ -78,7 +79,7 @@ export function SeriesEditor({ name, fields }: { name: string; fields: Frontmatt
             {editor.loadError}
           </p>
         ) : !loaded ? (
-          <p className="mt-6 text-muted">Loading…</p>
+          <Loading className="mt-6" />
         ) : (
           <div className="mt-4">
             <EditorTitle title={String(data.title || name)} dirty={dirty} saving={editor.saving} onSave={() => save()} />

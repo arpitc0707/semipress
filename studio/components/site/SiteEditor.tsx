@@ -24,6 +24,7 @@ import { PublishButton } from "@/components/PublishButton";
 import { EditorTitle, FileBanners, useFileEditor, useUnsavedGuard } from "@/components/useFileEditor";
 import { ThemeSection, type FontFileInfo, type ThemePreview } from "./ThemeSection";
 import { SitePreview } from "./SitePreview";
+import { Loading } from "@/components/Loading";
 
 type Loaded = {
   raw: string;
@@ -175,7 +176,7 @@ export function SiteEditor({
       </p>
     );
   } else if (!loaded) {
-    content = <p className="text-muted">Loading…</p>;
+    content = <Loading />;
   } else {
     content = (
       <>

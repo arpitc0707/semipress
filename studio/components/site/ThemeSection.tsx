@@ -69,7 +69,7 @@ export function ThemeSection({
                         />
                       </label>
                       {value && (
-                        <button type="button" onClick={() => setColor(key, "")} className="self-end pb-2 text-sm text-muted underline">
+                        <button type="button" onClick={() => setColor(key, "")} className="mb-1 self-end whitespace-nowrap rounded-md px-2 py-1 text-sm text-muted hover:bg-ink/[0.06] hover:text-ink">
                           Use default
                         </button>
                       )}

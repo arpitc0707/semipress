@@ -413,7 +413,7 @@ test("makes a diagram from a selection, refines it to v2, saves it and refines t
   await expect(frame.locator("body")).toContainText("First draft");
   await expect(dialog.getByLabel("File name")).toHaveValue("fake_diagram");
 
-  await dialog.getByLabel("Change…").fill("bigger labels");
+  await dialog.getByLabel("What to change").fill("bigger labels");
   await dialog.getByRole("button", { name: "Make this change" }).click();
   await expect(frame.locator("body")).toContainText("Revised: bigger labels");
   await dialog.getByRole("tab", { name: "v1" }).click();
@@ -445,7 +445,7 @@ test("makes a diagram from a selection, refines it to v2, saves it and refines t
   const img = preview.locator('img[src*="fake_diagram"]');
   await expect(img).toHaveAttribute("src", /&v=\d+/);
   const before = await img.getAttribute("src");
-  await refine.getByLabel("Change…").fill("again");
+  await refine.getByLabel("What to change").fill("again");
   await refine.getByRole("button", { name: "Make this change" }).click();
   await expect(page.frameLocator('iframe[title="Diagram preview"]').locator("body")).toContainText("Revised: again");
   await refine.getByRole("button", { name: "Save this version" }).click();

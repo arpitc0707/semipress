@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { Modal } from "@/components/Modal";
+import { INPUT } from "@/lib/ui";
 import {
   defaultTopic,
   diagramLineAt,
@@ -182,7 +183,11 @@ export function DiagramDialog({
   }
 
   const frame = shown ? (format === "canvas" ? shown.content : erdPage(shown.content, PREVIEW_THEME)) : null;
-  const input = "w-full rounded-md border border-ink/15 bg-white px-2 py-1.5 text-sm";
+  const input = INPUT;
+  // Field labels read like the Details form; HEADING marks the dialog's parts.
+  const LABEL = "text-sm font-medium";
+  const HEADING = "text-xs font-semibold uppercase tracking-wider text-muted";
+  const QUIET = "rounded-md px-2 py-1 text-sm text-ink/75 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40";
 
   return (
     <Modal label={refining ? "Refine diagram" : "Make diagram"} onClose={close} width="max-w-5xl">
@@ -204,14 +209,18 @@ export function DiagramDialog({
             {!refining && (
               <>
                 <div>
-                  <p className="text-xs font-medium uppercase text-muted">Selected text</p>
-                  <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-muted">{selection}</p>
+                  <p className={HEADING}>Selected text</p>
+                  <p className="mt-2 line-clamp-4 whitespace-pre-wrap border-l-2 border-accent/40 pl-3 text-muted">{selection.trim()}</p>
                 </div>
-                <fieldset>
-                  <legend className="text-xs font-medium uppercase text-muted">Format</legend>
+                <fieldset className="space-y-2">
+                  <legend className={`${HEADING} mb-2`}>Format</legend>
                   {FORMATS.map((f) => (
-                    <label key={f.value} className="mt-1 flex gap-2">
-                      <input type="radio" name="format" checked={format === f.value} disabled={versions.length > 0} onChange={() => setFormat(f.value)} />
+                    // Each choice is a card; the chosen one is outlined in the accent colour.
+                    <label
+                      key={f.value}
+                      className="flex cursor-pointer gap-2.5 rounded-lg border p-3 transition-colors hover:bg-ink/[0.02] has-[:checked]:border-accent/60 has-[:checked]:bg-accent/[0.04] has-[:disabled]:cursor-default"
+                    >
+                      <input type="radio" name="format" checked={format === f.value} disabled={versions.length > 0} onChange={() => setFormat(f.value)} className="mt-0.5 accent-[var(--color-accent)]" />
                       <span>
                         {f.label}
                         <span className="block text-xs text-muted">{f.hint}</span>
@@ -220,7 +229,9 @@ export function DiagramDialog({
                   ))}
                 </fieldset>
                 <label className="block">
-                  <span className="text-xs font-medium uppercase text-muted">Instructions (optional)</span>
+                  <span className={LABEL}>
+                    Instructions <span className="font-normal text-muted">(optional)</span>
+                  </span>
                   <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={3} className={`${input} mt-1`} placeholder="For example: compare Slack and Notion side by side" />
                 </label>
               </>
@@ -235,12 +246,12 @@ export function DiagramDialog({
               </button>
             ) : (
               <label className="block">
-                <span className="text-xs font-medium uppercase text-muted">Change…</span>
+                <span className={LABEL}>What to change</span>
                 <textarea value={change} onChange={(e) => setChange(e.target.value)} rows={3} className={`${input} mt-1`} placeholder="For example: make it flow top-down" />
                 <button
                   onClick={() => generate(shown)}
                   disabled={busy !== null || !shown || !change.trim() || available === false}
-                  className="mt-2 w-full rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-40"
+                  className="mt-2 w-full rounded-md border px-4 py-2 text-sm font-medium hover:bg-ink/[0.04] disabled:opacity-40"
                 >
                   Make this change
                 </button>
@@ -250,7 +261,7 @@ export function DiagramDialog({
               <div role="status" className="flex items-center gap-2 text-muted">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-transparent" aria-hidden="true" />
                 Claude Code is drawing… this can take a minute or two.
-                <button onClick={cancel} className="ml-auto underline">
+                <button onClick={cancel} className={`ml-auto ${QUIET}`}>
                   Cancel
                 </button>
               </div>
@@ -260,7 +271,7 @@ export function DiagramDialog({
                 {error}
               </p>
             )}
-            <button onClick={copyForClaudeDesign} className="text-xs text-muted underline">
+            <button onClick={copyForClaudeDesign} className="-mx-2 rounded-md px-2 py-1 text-left text-xs text-muted hover:bg-ink/[0.05] hover:text-ink">
               {copied ? "Copied the prompt" : "Open in Claude Design (copy the prompt and style brief)"}
             </button>
           </div>
@@ -276,14 +287,14 @@ export function DiagramDialog({
                       setCurrent(i);
                       setPublished(null);
                     }}
-                    className={`rounded px-2 py-1 ${i === current ? "bg-ink text-white" : "border"}`}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${i === current ? "bg-ink/[0.07] font-medium text-ink" : "text-muted hover:bg-ink/[0.04] hover:text-ink"}`}
                   >
                     {v.label}
                   </button>
                 ))}
               </div>
             )}
-            <div className="relative flex-1 overflow-auto rounded border bg-white">
+            <div className="relative flex-1 overflow-auto rounded-lg border bg-white">
               {published ? (
                 <img src={published} alt="The diagram as it will be published" className="w-full" />
               ) : frame ? (
@@ -296,18 +307,18 @@ export function DiagramDialog({
               <>
                 <div className="flex gap-3 text-sm">
                   {published ? (
-                    <button onClick={() => setPublished(null)} className="underline">
+                    <button onClick={() => setPublished(null)} className={QUIET}>
                       Back to the live preview
                     </button>
                   ) : (
-                    <button onClick={previewPublished} disabled={busy !== null} className="underline disabled:opacity-40">
+                    <button onClick={previewPublished} disabled={busy !== null} className={QUIET}>
                       {busy === "rendering" ? "Rendering…" : "Preview as published"}
                     </button>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <label>
-                    <span className="text-xs font-medium uppercase text-muted">Folder</span>
+                    <span className={LABEL}>Folder</span>
                     <input list="diagram-topics" value={topic} onChange={(e) => setTopic(e.target.value)} disabled={refining} className={`${input} mt-1`} />
                     <datalist id="diagram-topics">
                       {topics.map((t) => (
@@ -316,15 +327,15 @@ export function DiagramDialog({
                     </datalist>
                   </label>
                   <label>
-                    <span className="text-xs font-medium uppercase text-muted">File name</span>
+                    <span className={LABEL}>File name</span>
                     <input value={name} onChange={(e) => setName(e.target.value)} disabled={refining} className={`${input} mt-1`} />
                   </label>
                   <label className="col-span-2">
-                    <span className="text-xs font-medium uppercase text-muted">Alt text</span>
+                    <span className={LABEL}>Alt text</span>
                     <input value={alt} onChange={(e) => setAlt(e.target.value)} className={`${input} mt-1`} />
                   </label>
                   <label className="col-span-2">
-                    <span className="text-xs font-medium uppercase text-muted">Caption</span>
+                    <span className={LABEL}>Caption</span>
                     <input value={caption} onChange={(e) => setCaption(e.target.value)} className={`${input} mt-1`} />
                   </label>
                 </div>
@@ -337,7 +348,7 @@ export function DiagramDialog({
                   <button
                     onClick={save}
                     disabled={busy !== null || !topic || !name || (refining && versions[current]?.label === "saved")}
-                    className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-ink/85 disabled:opacity-40"
+                    className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-40"
                   >
                     {busy === "saving" ? "Saving…" : refining ? "Save this version" : "Save diagram"}
                   </button>

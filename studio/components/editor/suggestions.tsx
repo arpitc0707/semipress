@@ -20,9 +20,12 @@ function formatValue(value: unknown): ReactNode {
 
 function SuggestionBox({ value, onUse }: { value: unknown; onUse: () => void }) {
   return (
-    <div className="mt-2 flex items-start gap-3 rounded border border-accent/30 bg-accent/5 p-2 text-sm" data-testid="suggestion">
-      <div className="flex-1">{formatValue(value)}</div>
-      <button type="button" onClick={onUse} className="text-sm font-medium text-accent">
+    <div className="mt-2 flex items-start gap-3 rounded-lg border border-accent/25 bg-accent/[0.04] px-3 py-2.5 text-sm" data-testid="suggestion">
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 text-xs font-medium text-accent">Suggested</p>
+        {formatValue(value)}
+      </div>
+      <button type="button" onClick={onUse} className="shrink-0 rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-accent/90">
         Use
       </button>
     </div>
@@ -140,7 +143,7 @@ export function useSuggestions({
           </button>
         )}
         {undo && (
-          <button type="button" onClick={undoAll} className="text-sm text-muted underline">
+          <button type="button" onClick={undoAll} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-ink/[0.06] hover:text-ink">
             Undo
           </button>
         )}

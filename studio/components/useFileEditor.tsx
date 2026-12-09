@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/client";
 import { useSaveShortcut, useSaveShortcutLabel } from "./useSaveShortcut";
+import { BANNER_BUTTON } from "@/lib/ui";
 
 type Base = { raw: string; hash: string };
 
@@ -111,7 +112,7 @@ export function useUnsavedGuard(dirty: boolean) {
 
 function Banner({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="mb-4 rounded bg-amber-50 px-4 py-2 text-sm text-amber-900">
+    <div role="status" className="mb-4 rounded-lg border border-amber-200/80 bg-amber-50 px-4 py-2.5 text-sm leading-relaxed text-amber-900">
       {children}
     </div>
   );
@@ -134,7 +135,7 @@ export function FileBanners({
       {editor.externalChange && !editor.conflict && (
         <Banner>
           {file} changed outside the Studio.{" "}
-          <button onClick={() => editor.reload(dirty)} className="underline">
+          <button onClick={() => editor.reload(dirty)} className={BANNER_BUTTON}>
             Reload
           </button>{" "}
           to see the new version{dirty ? " (your unsaved edits will be lost)" : ""}.
@@ -143,11 +144,11 @@ export function FileBanners({
       {editor.conflict && (
         <Banner>
           {file} changed outside the Studio, so it wasn&apos;t saved.{" "}
-          <button onClick={() => editor.reload(false)} className="underline">
+          <button onClick={() => editor.reload(false)} className={BANNER_BUTTON}>
             Reload
           </button>{" "}
           (lose your Studio edits) or{" "}
-          <button onClick={onKeepMine} className="underline">
+          <button onClick={onKeepMine} className={BANNER_BUTTON}>
             Keep mine
           </button>{" "}
           (apply your edits to the new version).

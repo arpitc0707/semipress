@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Loading } from "./Loading";
 
 // The pieces the Posts, Pages and Series lists share, so they look alike.
 
@@ -75,6 +76,6 @@ export function ListState({ error, loading, empty }: { error: string | null; loa
         {error}
       </p>
     );
-  if (loading) return <p className="text-sm text-muted">Loading…</p>;
+  if (loading) return <Loading />;
   return empty ? <p className="text-sm text-muted">{empty}</p> : null;
 }
