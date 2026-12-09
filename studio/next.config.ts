@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // No floating Next.js badge in the corner of the Studio.
+  devIndicators: false,
   // Keep middleware redirects on the host the browser used (Next would rewrite 127.0.0.1 to localhost).
   skipMiddlewareUrlNormalize: true,
   // The Studio runs on Next's dev server, which by default keeps only the 5

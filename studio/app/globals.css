@@ -1,1 +1,14 @@
 @import "../../web/app/globals.css";
+
+/* The Studio's own interface uses the Mac's system font, like a native app.
+   Preview frames set their own <body>, so they keep the site's fonts. */
+@theme {
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+}
+
+@layer base {
+  body.studio-ui {
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+}

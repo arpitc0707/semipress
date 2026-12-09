@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
+import { relativeTime } from "@/lib/relative-time";
 import { NewPostDialog } from "./NewPostDialog";
 
 type PostSummary = {
@@ -11,17 +12,50 @@ type PostSummary = {
   slug: string;
   status: string;
   series: string | null;
+  seriesTitle: string | null;
   seriesOrder: number | null;
   updatedAt: string;
   error?: string;
 };
 
-const STATUS_STYLES: Record<string, string> = {
-  published: "bg-green-100 text-green-800",
-  scheduled: "bg-amber-100 text-amber-800",
-  draft: "bg-neutral-100 text-neutral-700",
-  invalid: "bg-red-100 text-red-800",
-};
+// Grouped by status, drafts first since that's where the work is. A group
+// other than Drafts and Published shows only when it has posts.
+const GROUPS = [
+  { status: "invalid", label: "Can't be read", alwaysShow: false },
+  { status: "draft", label: "Drafts", alwaysShow: true },
+  { status: "scheduled", label: "Scheduled", alwaysShow: false },
+  { status: "published", label: "Published", alwaysShow: true },
+] as const;
+
+const groupOf = (status: string) => (GROUPS.some((g) => g.status === status) ? status : "draft");
+
+function PostRow({ post, partsInSeries }: { post: PostSummary; partsInSeries: number }) {
+  const seriesLine = post.seriesTitle
+    ? post.seriesOrder !== null
+      ? `Part ${post.seriesOrder} of ${partsInSeries} · ${post.seriesTitle}`
+      : post.seriesTitle
+    : null;
+  return (
+    <li>
+      <Link
+        href={`/posts/${post.folder}`}
+        className="group -mx-3 flex items-baseline justify-between gap-6 rounded-lg px-3 py-3.5 transition-colors hover:bg-ink/[0.035]"
+      >
+        <div className="min-w-0">
+          <div className="font-serif text-[19px] font-semibold leading-snug text-ink">{post.title}</div>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted">
+            {seriesLine && <span>{seriesLine}</span>}
+            {post.slug && <span className="font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100">/p/{post.slug}</span>}
+          </div>
+          {post.error && <div className="mt-1 text-xs text-red-700">{post.error}</div>}
+        </div>
+        <time dateTime={post.updatedAt} title={`Edited ${new Date(post.updatedAt).toLocaleString()}`} className="shrink-0 text-[13px] text-muted">
+          {relativeTime(post.updatedAt)}
+        </time>
+      </Link>
+    </li>
+  );
+}
 
 export function PostList() {
   const [posts, setPosts] = useState<PostSummary[] | null>(null);
@@ -36,9 +70,12 @@ export function PostList() {
 
   return (
     <section>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-semibold">Posts</h1>
-        <button onClick={() => setCreating(true)} className="rounded bg-accent px-4 py-2 text-sm font-medium text-white">
+      <div className="mb-8 flex items-end justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Posts</h1>
+          {posts && posts.length > 0 && <p className="mt-1 text-sm text-muted">{posts.length === 1 ? "1 post" : `${posts.length} posts`}</p>}
+        </div>
+        <button onClick={() => setCreating(true)} className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-accent/90">
           New post
         </button>
       </div>
@@ -47,51 +84,32 @@ export function PostList() {
           {error}
         </p>
       )}
-      {posts === null && !error && <p className="text-muted">Loading…</p>}
-      {posts?.length === 0 && <p className="text-muted">No posts yet. Create your first one.</p>}
+      {posts === null && !error && <p className="text-sm text-muted">Loading…</p>}
+      {posts?.length === 0 && <p className="text-sm text-muted">No posts yet. Choose New post to start one.</p>}
       {posts && posts.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted">
-            <tr>
-              <th className="py-2">Title</th>
-              <th>Slug</th>
-              <th>Status</th>
-              <th>Series</th>
-              <th>Edited</th>
-            </tr>
-          </thead>
-          <tbody>
-            {posts.map((p) => (
-              <tr key={p.folder} className="border-b hover:bg-neutral-50">
-                <td className="py-2">
-                  <Link href={`/posts/${p.folder}`} className="font-medium hover:underline">
-                    {p.title}
-                  </Link>
-                  {p.error && <span className="ml-2 text-xs text-red-700">{p.error}</span>}
-                </td>
-                <td className="font-mono text-xs">{p.slug}</td>
-                <td>
-                  <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLES[p.status] ?? STATUS_STYLES.draft}`}>{p.status}</span>
-                </td>
-                <td>
-                  {p.series ? (
-                    <>
-                      <div>{p.series}</div>
-                      {p.seriesOrder !== null && (
-                        <div className="text-xs text-muted">
-                          Part {p.seriesOrder} of {posts.filter((o) => o.series === p.series).length}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="text-muted">{new Date(p.updatedAt).toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="space-y-10">
+          {GROUPS.map((group) => {
+            const items = posts.filter((p) => groupOf(p.status) === group.status);
+            if (!items.length && !group.alwaysShow) return null;
+            return (
+              <section key={group.status} aria-labelledby={`group-${group.status}`}>
+                <h2 id={`group-${group.status}`} className="mb-2 flex items-baseline gap-2 border-b border-ink/10 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                  {group.label}
+                  <span className="font-normal tabular-nums">{items.length}</span>
+                </h2>
+                {items.length ? (
+                  <ul>
+                    {items.map((p) => (
+                      <PostRow key={p.folder} post={p} partsInSeries={posts.filter((o) => o.series === p.series).length} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="py-3 text-sm text-muted">{group.status === "draft" ? "No drafts. Choose New post to start one." : "Nothing published yet."}</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
       {creating && <NewPostDialog onClose={() => setCreating(false)} />}
     </section>

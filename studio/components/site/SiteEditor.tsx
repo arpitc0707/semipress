@@ -21,7 +21,6 @@ import {
 import { GitStatus } from "@/components/GitStatus";
 import { Header } from "@/components/Header";
 import { PublishButton } from "@/components/PublishButton";
-import { Tabs } from "@/components/Tabs";
 import { EditorTitle, FileBanners, useFileEditor, useUnsavedGuard } from "@/components/useFileEditor";
 import { ThemeSection, type FontFileInfo, type ThemePreview } from "./ThemeSection";
 import { SitePreview } from "./SitePreview";
@@ -237,7 +236,6 @@ export function SiteEditor({
         />
       </Header>
       <main className="mx-auto max-w-5xl px-6 py-8">
-        <Tabs active="Site" />
         {content}
       </main>
     </>
