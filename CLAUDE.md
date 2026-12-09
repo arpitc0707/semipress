@@ -30,7 +30,7 @@ Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), T
   diagrams/<topic>/*.html|*.svg   # master folder, shared across posts; path is permanent, never moved
   drafts/           # ignored by sync
 ```
-Post frontmatter: title, subtitle, slug, description, summary, answers, faq, author, series, series_order, level (beginner|intermediate|advanced), topics, status, publish_at, email, comments, attributes. Run `semi schema` for the fields the CLI actually persists today.
+Post frontmatter: title, subtitle, slug, description, summary, answers, faq, author, series, series_order, level (beginner|intermediate|advanced), topics, status, publish_at, email, comments. Run `semi schema` for the fields the CLI actually persists today.
 Custom directives: `:::prompt{title}`, `::diagram{src alt caption}`, `::testimonials`, `::subscribe`, `::series-list`, `::sponsor-stats`, `::video{youtube|bunny title}`.
 Videos: free videos on YouTube, embedded via a click-to-load thumbnail facade using youtube-nocookie; in an email version a video becomes its thumbnail linking to the post. Paid recordings (phase 4) on Bunny Stream with signed URLs. Never store video files in Supabase.
 

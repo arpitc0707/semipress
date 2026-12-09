@@ -47,13 +47,18 @@ export function DetailsForm({
           {renderAfterField?.(field.name)}
         </div>
       ))}
-      <div className="space-y-1">
-        <label htmlFor="field-other" className="block text-sm font-medium">
+      {/* Collapsed unless the file has keys the form doesn't know, so it stays out of the way. */}
+      <details className="space-y-1" open={Object.keys(other).length > 0}>
+        <summary className="cursor-pointer text-sm font-medium">Other fields</summary>
+        <p className="text-xs text-muted">
+          Lines at the top of the file that none of the fields above cover, such as leftovers from an import or a typo in a field name. The
+          Studio keeps them exactly as written, and publishing ignores them. Empty for most posts.
+        </p>
+        <label htmlFor="field-other" className="sr-only">
           Other fields
         </label>
         <YamlBox id="field-other" value={Object.keys(other).length ? other : null} onChange={changeOther} />
-        <p className="text-xs text-muted">Frontmatter the Studio has no form for. Kept as written.</p>
-      </div>
+      </details>
     </div>
   );
 }

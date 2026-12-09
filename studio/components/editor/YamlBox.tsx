@@ -6,7 +6,7 @@ import { INPUT } from "@/lib/ui";
 
 const toText = (value: unknown) => (value === undefined || value === null ? "" : stringify(value).trimEnd());
 
-// For fields without a dedicated control (faq, attributes, unknown keys): edit as YAML, applied as you type.
+// For fields without a dedicated control (faq, unknown keys): edit as YAML, applied as you type.
 export function YamlBox({ id, value, onChange }: { id: string; value: unknown; onChange: (value: unknown) => void }) {
   const [text, setText] = useState(() => toText(value));
   const [error, setError] = useState<string | null>(null);

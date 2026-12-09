@@ -53,23 +53,25 @@ export function getSchema(): ContentSchema {
     post: {
       location: "posts/<folder>/post.md",
       frontmatter: [
+        // Order is the Studio's form order: what every post needs first, the
+        // rarely-touched and not-yet-shown fields last.
+        { name: "title", required: true, type: "string", label: "Title", description: "The post's headline, on the post itself, in post lists and in link previews." },
+        { name: "subtitle", required: false, type: "string", label: "Subtitle", description: "One line under the title on the post. Link previews use it when Search description is empty." },
         { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The post's address, /p/<slug>. Keep a post's Substack slug so old links still work. Changing it renames the post's folder when you save; once the post is published, the old address redirects to the new one." },
-        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this post; each redirects to /p/<slug>. The Studio adds one when you change a published post's slug", label: "Previous slugs", description: "Old addresses of this post. Each one redirects to the current address. The Studio adds one when you change a published post's slug." },
-        { name: "title", required: true, type: "string", label: "Title", description: "The post's headline." },
-        { name: "subtitle", required: false, type: "string", label: "Subtitle", description: "One line shown under the title." },
-        { name: "description", required: false, type: "string", label: "Search description", description: "Shown in search results and link previews. Under 160 characters." },
-        { name: "summary", required: false, type: "string", label: "Summary", description: "The answer-first paragraph: two or three sentences that sum up the post." },
-        { name: "answers", required: false, type: "string[]", label: "Questions it answers", description: "Questions this post answers, in readers' own words." },
-        { name: "faq", required: false, type: "array", label: "FAQ", description: "Optional short question-and-answer pairs, each with q and a." },
-        { name: "level", required: false, type: "beginner | intermediate | advanced", label: "Level", description: "Who the post is written for." },
-        { name: "series", required: false, type: "string", notes: "must match an existing series slug", label: "Series", description: "The series this post belongs to." },
-        { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it", label: "Part number", description: "This post's position in its series." },
-        { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft", label: "Status", description: "Only published posts appear on the site." },
+        { name: "status", required: false, type: "draft | scheduled | published", notes: "defaults to draft", label: "Status", description: "Only published posts appear on the site. Empty means draft." },
         { name: "publish_at", required: false, type: "date", label: "Publish date", description: "The date and time the post is published." },
+        { name: "series", required: false, type: "string", notes: "must match an existing series slug", label: "Series", description: "The series this post belongs to. The post is listed on the series page." },
+        { name: "series_order", required: false, type: "number", notes: "required together with series, omitted together with it", label: "Part number", description: "This post's position in its series: 1 for the first part, and so on." },
+        { name: "level", required: false, type: "beginner | intermediate | advanced", label: "Level", description: "Who the post is written for." },
+        { name: "description", required: false, type: "string", label: "Search description", description: "Shown under the title in Google results and when someone shares the link on LinkedIn, X or Slack. Under 160 characters. When empty, the subtitle is used." },
+        { name: "summary", required: false, type: "string", label: "Summary", description: "Two or three sentences that sum up the post, shown under its title in the post lists on your homepage and series pages." },
+        { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase", label: "Topics", description: "Topic tags. Not saved to the site yet." },
         { name: "comments", required: false, type: "boolean", default: true, notes: "defaults to true; set to false to disable", label: "Comments", description: "Allow reader comments on this post." },
         { name: "email", required: false, type: "boolean", default: false, notes: "defaults to false", label: "Email", description: "Marks the post as one to send as a newsletter. Not used by the site yet." },
         { name: "author", required: false, type: "string", notes: "parsed but not persisted yet — single-author v1 has no author column", label: "Author", description: "Byline for a guest post. Not saved to the site yet; the site-wide author is shown." },
-        { name: "topics", required: false, type: "string[]", notes: "parsed but not persisted yet — no topic table in this phase", label: "Topics", description: "Topic tags. Not saved to the site yet." },
+        { name: "answers", required: false, type: "string[]", notes: "persisted but not shown on the site yet", label: "Questions it answers", description: "Questions this post answers, worded the way a reader would ask them. Saved when you publish, but not shown on the site yet." },
+        { name: "faq", required: false, type: "array", notes: "list of { q, a }; persisted but not shown on the site yet", label: "FAQ", description: "Short question-and-answer pairs, each with q and a. Saved when you publish, but not shown on the site yet." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this post; each redirects to /p/<slug>. The Studio adds one when you change a published post's slug", label: "Previous slugs", description: "Old addresses of this post. Each one redirects to the current address. The Studio adds one when you change a published post's slug, so you rarely need to edit this." },
       ],
       directives: [
         {
@@ -89,20 +91,20 @@ export function getSchema(): ContentSchema {
     page: {
       location: "pages/*.md",
       frontmatter: [
-        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The page's address, /<slug>. Can't be a reserved word. Changing it renames the page's file when you save; once published, the old address redirects to the new one." },
-        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this page; each redirects to /<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this page. Each one redirects to the current address. The Studio adds one when you change the slug." },
         { name: "title", required: true, type: "string", label: "Title", description: "The page's heading." },
-        { name: "description", required: false, type: "string", label: "Search description", description: "Shown in search results and link previews. Under 160 characters." },
+        { name: "slug", required: true, type: "string", notes: "lowercase letters, digits, hyphens; must not be a reserved slug", label: "URL slug", description: "The page's address, /<slug>. Can't be a reserved word. Changing it renames the page's file when you save; once published, the old address redirects to the new one." },
+        { name: "description", required: false, type: "string", label: "Search description", description: "Shown under the title in Google results and when someone shares the link on LinkedIn, X or Slack. Under 160 characters." },
         { name: "comments", required: false, type: "boolean", default: false, notes: "defaults to false", label: "Comments", description: "Allow reader comments on this page." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this page; each redirects to /<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this page. Each one redirects to the current address. The Studio adds one when you change the slug, so you rarely need to edit this." },
       ],
     },
     series: {
       location: "series/*.yml",
       fields: [
-        { name: "slug", required: true, type: "string", notes: "posts refer to a series by this slug", label: "URL slug", description: "The series address, /series/<slug>. Changing it renames the series file and updates every post in the series when you save; once published, the old address redirects to the new one." },
-        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this series; each redirects to /series/<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this series. Each one redirects to the current address." },
         { name: "title", required: true, type: "string", label: "Title", description: "The series name, shown on its page and on each post in it." },
+        { name: "slug", required: true, type: "string", notes: "posts refer to a series by this slug", label: "URL slug", description: "The series address, /series/<slug>. Changing it renames the series file and updates every post in the series when you save; once published, the old address redirects to the new one." },
         { name: "blurb", required: false, type: "string", label: "Blurb", description: "One line under the series title." },
+        { name: "previous_slugs", required: false, type: "string[]", notes: "old slugs of this series; each redirects to /series/<slug>. The Studio adds one when you change the slug", label: "Previous slugs", description: "Old addresses of this series. Each one redirects to the current address. The Studio adds one when you change the slug, so you rarely need to edit this." },
       ],
     },
     site: {
