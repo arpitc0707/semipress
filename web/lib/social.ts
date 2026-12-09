@@ -16,6 +16,7 @@ export type SocialPage = {
   image?: string | null; // falls back to the site's link-preview image
   type?: "website" | "article";
   publishedTime?: string | null;
+  modifiedTime?: string | null; // a post's updated_at: its last publish that changed it
   markdownPath?: string; // a plain-Markdown version of the page, for AI tools
 };
 
@@ -40,6 +41,7 @@ export function socialMetadata(settings: SocialSettings | null, page: SocialPage
       description,
       images,
       ...(page.type === "article" && page.publishedTime ? { publishedTime: page.publishedTime } : {}),
+      ...(page.type === "article" && page.modifiedTime ? { modifiedTime: page.modifiedTime } : {}),
     },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, images },
   };
@@ -49,4 +51,34 @@ export function socialMetadata(settings: SocialSettings | null, page: SocialPage
 export function firstImage(html: string): string | null {
   const match = /<img\b[^>]*\bsrc="([^"]+)"/i.exec(html);
   return match ? match[1].replace(/&amp;/g, "&") : null;
+}
+
+// Structured data for a post (schema.org BlogPosting), which Google reads for
+// the headline, image, author and the published and last-updated dates.
+// Returned as a JSON string with "<" escaped, ready for a
+// <script type="application/ld+json"> tag.
+export function articleJsonLd(post: {
+  url: string;
+  title: string;
+  description: string | null;
+  image: string | null;
+  publishedTime: string | null;
+  modifiedTime: string | null;
+  author: string | null;
+  siteTitle: string | null;
+}): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    url: post.url,
+    mainEntityOfPage: post.url,
+    ...(post.description ? { description: post.description } : {}),
+    ...(post.image ? { image: [post.image] } : {}),
+    ...(post.publishedTime ? { datePublished: post.publishedTime } : {}),
+    ...(post.modifiedTime ? { dateModified: post.modifiedTime } : {}),
+    ...(post.author ? { author: { "@type": "Person", name: post.author } } : {}),
+    ...(post.siteTitle ? { publisher: { "@type": "Organization", name: post.siteTitle } } : {}),
+  };
+  return JSON.stringify(data).replace(/</g, "\\u003c");
 }

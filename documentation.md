@@ -380,6 +380,14 @@ X card tags) and search engines what to show, from `web/lib/social.ts`:
   publish date; previews show the site title as the site name.
 - **Pages and series:** their own title and description, with the site's
   image.
+- **Last updated:** a post's preview tags also carry its last-modified time,
+  `updated_at`, which every publish that changed the post sets (any edit to
+  its file or its diagrams). The sitemap gives the same date.
+- **Structured data:** each post page includes a schema.org `BlogPosting`
+  block (JSON-LD) with its headline, description, image, author, publisher
+  (the site title), and `datePublished` (the date shown) and `dateModified`
+  (`updated_at`). Google uses these for the date in search results. Readers
+  don't see the updated date yet; see roadmap.md.
 - **Canonical address:** every page names its own address on `site_url`, so
   a copy on a `*.vercel.app` address or with tracking parameters counts as the
   same page. Without `site_url`, Next.js uses the deploy's own address.

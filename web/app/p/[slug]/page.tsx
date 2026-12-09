@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site";
 import { getPostBySlug, getPublishedSlugs, getSeriesSiblings } from "@/lib/posts";
 import { getRedirect } from "@/lib/redirects";
-import { firstImage, socialMetadata } from "@/lib/social";
+import { articleJsonLd, firstImage, socialMetadata } from "@/lib/social";
+import { siteBase } from "@/lib/seo";
 import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { computeReadingTime } from "@/lib/reading-time";
 import { extractToc } from "@/lib/toc";
@@ -41,6 +42,7 @@ export async function generateMetadata({
       image: firstImage(post.body_html),
       type: "article",
       publishedTime: post.published_at,
+      modifiedTime: post.updated_at,
     }),
   };
 }
@@ -68,6 +70,18 @@ export default async function PostPage({
       ? computePartLabel(post.series_order, siblings.length)
       : null;
   const readingTimeMinutes = computeReadingTime(post.body_html);
+  // Absolute only when site_url is set; a relative url is still valid JSON-LD.
+  const base = settings?.siteUrl ? siteBase(settings.siteUrl, { get: () => null }) : "";
+  const jsonLd = articleJsonLd({
+    url: `${base}/p/${post.slug}`,
+    title: post.title,
+    description: post.description ?? post.subtitle ?? post.summary,
+    image: firstImage(post.body_html) ?? settings?.socialImageUrl ?? null,
+    publishedTime: post.published_at,
+    modifiedTime: post.updated_at,
+    author: settings?.author ?? null,
+    siteTitle: settings?.siteTitle ?? null,
+  });
   const rawToc = extractToc(post.body_html);
   const toc = rawToc.length >= 3 ? rawToc : [];
 
@@ -75,6 +89,7 @@ export default async function PostPage({
     <div className="grid w-full grid-cols-1 gap-y-8 px-6 py-12 xl:grid-cols-[1fr_720px_1fr] xl:gap-x-12">
       <Sidebar toc={toc} siblings={siblings} currentSlug={slug} />
       <article className="mx-auto w-full max-w-[720px]">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         <PostHeader
           seriesSlug={post.series?.slug ?? null}
           seriesTitle={post.series?.title ?? null}

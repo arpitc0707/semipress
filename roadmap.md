@@ -98,6 +98,13 @@ navbar, subscribe box, per-page titles, link previews, canonical addresses,
 custom domain, a `.md` version of pages, and `llms-full.txt` if agents ask for
 it. (sitemap.xml and robots.txt shipped 2026-12-08.)
 
+- **A visible "Updated" date, and an author-set one.** Posts tell search
+  engines their last-modified time (`updated_at`, structured data), but any
+  edit bumps it, even a typo fix, and Google discourages changing a post's
+  date for small edits. Add a frontmatter field for the date of the last
+  meaningful update (like `publish_at` for the publish date), use it for
+  `dateModified`, and show "Updated <date>" under the post's date when set.
+
 - **Scheduling.** `status: scheduled` with a `publish_at` date is accepted
   but does nothing yet (the post stays off the site). Cheapest version: the
   site treats a scheduled post as published once its date has passed, so it

@@ -14,6 +14,7 @@ export type PostRow = {
   series_id: string | null;
   series_order: number | null;
   published_at: string | null;
+  updated_at: string; // set by each publish that changed the post
   created_at: string;
   body_html: string;
   series: { slug: string; title: string } | null;
@@ -31,7 +32,7 @@ export const getPostBySlug = cache(async (slug: string): Promise<PostRow | null>
   const { data, error } = await supabase
     .from("post")
     .select(
-      "id, slug, title, subtitle, level, description, summary, series_id, series_order, published_at, created_at, body_html, series:series_id(slug, title)",
+      "id, slug, title, subtitle, level, description, summary, series_id, series_order, published_at, updated_at, created_at, body_html, series:series_id(slug, title)",
     )
     .eq("slug", slug)
     .eq("status", "published")
