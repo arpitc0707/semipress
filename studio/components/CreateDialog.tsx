@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { slugify } from "@/lib/slug";
 import { INPUT } from "@/lib/ui";
+import { Modal } from "./Modal";
 
 // "New page" and "New series": a title, a slug suggested from it, and any
 // extra fields; POSTs to `endpoint` and opens the new item.
@@ -51,8 +52,8 @@ export function CreateDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/25 backdrop-blur-[2px]" role="dialog" aria-label={label}>
-      <form onSubmit={create} className="w-full max-w-md space-y-4 rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10">
+    <Modal label={label} onClose={onClose} width="max-w-md">
+      <form onSubmit={create} className="space-y-4 p-6">
         <h2 className="text-lg font-semibold tracking-tight">{label}</h2>
         <label className="block text-sm">
           Title
@@ -89,6 +90,6 @@ export function CreateDialog({
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

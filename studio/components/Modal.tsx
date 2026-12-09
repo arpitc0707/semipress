@@ -32,8 +32,9 @@ export function Modal({
   useEffect(() => {
     if (!mounted) return;
     // Move focus into the dialog, so the button that opened it (and its
-    // tooltip) lets go, and keyboard users land inside.
-    panel.current?.focus();
+    // tooltip) lets go, and keyboard users land inside. A field that took
+    // focus itself (autoFocus) keeps it.
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeRef.current?.();
     };

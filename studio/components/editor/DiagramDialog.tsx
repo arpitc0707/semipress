@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { Modal } from "@/components/Modal";
 import {
   defaultTopic,
   diagramLineAt,
@@ -184,8 +185,8 @@ export function DiagramDialog({
   const input = "w-full rounded-md border border-ink/15 bg-white px-2 py-1.5 text-sm";
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 backdrop-blur-[2px] pt-10" role="dialog" aria-label={refining ? "Refine diagram" : "Make diagram"}>
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-xl bg-paper shadow-2xl ring-1 ring-ink/10">
+    <Modal label={refining ? "Refine diagram" : "Make diagram"} onClose={close} width="max-w-5xl">
+      <div className="flex max-h-[85vh] flex-col">
         <div className="flex items-center justify-between border-b px-6 py-3">
           <h2 className="text-lg font-semibold tracking-tight">{refining ? "Refine diagram" : "Make diagram"}</h2>
           <button onClick={close} className="text-sm text-muted hover:text-ink">
@@ -346,6 +347,6 @@ export function DiagramDialog({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

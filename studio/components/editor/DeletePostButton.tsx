@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { Tooltip } from "@/components/Tooltip";
+import { Modal } from "@/components/Modal";
 
 type Commit = { status: "committed"; sha: string } | { status: "nothing-to-commit" } | { status: "not-a-repo" } | { status: "failed"; message: string };
 type State = { step: "closed" } | { step: "confirm" } | { step: "deleting" } | { step: "error"; message: string } | { step: "commit-failed"; message: string };
@@ -60,8 +61,12 @@ export function DeletePostButton({
         </button>
       </Tooltip>
       {state.step !== "closed" && (
-        <div className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 backdrop-blur-[2px] pt-24" role="dialog" aria-label={`Delete ${kind}`}>
-          <div className="w-full max-w-lg space-y-4 rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10">
+        <Modal
+          label={`Delete ${kind}`}
+          // Escape does nothing mid-delete; once the file is gone, it goes back to the list.
+          onClose={state.step === "deleting" ? undefined : state.step === "commit-failed" ? () => router.push(back) : close}
+        >
+          <div className="space-y-4 p-6">
             <h2 className="text-lg font-semibold tracking-tight">Delete “{title}”?</h2>
             {state.step === "confirm" && (
               <div className="space-y-2 text-sm">
@@ -112,7 +117,7 @@ export function DeletePostButton({
               )}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

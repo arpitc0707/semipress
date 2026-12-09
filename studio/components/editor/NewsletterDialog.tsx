@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { INPUT } from "@/lib/ui";
 import type { Newsletter, NewsletterMode } from "@/lib/newsletter";
+import { Modal } from "@/components/Modal";
 
 // Plain styling close to how a newsletter editor shows pasted content. The
 // copied HTML itself carries no styles.
@@ -22,7 +23,8 @@ async function copyHtml(html: string, text: string) {
   }
 }
 
-function CopyButton({ label, onCopy, disabled = false }: { label: string; onCopy: () => Promise<void>; disabled?: boolean }) {
+// `primary` marks the dialog's main action (Copy body).
+function CopyButton({ label, onCopy, disabled = false, primary = false }: { label: string; onCopy: () => Promise<void>; disabled?: boolean; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <button
@@ -37,7 +39,11 @@ function CopyButton({ label, onCopy, disabled = false }: { label: string; onCopy
         }
         setTimeout(() => setState("idle"), 2000);
       }}
-      className="shrink-0 rounded-md border border-ink/15 px-3 py-1 text-sm disabled:opacity-40"
+      className={
+        primary
+          ? "shrink-0 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-40"
+          : "shrink-0 rounded-md border border-ink/15 px-3 py-1 text-sm hover:bg-ink/[0.04] disabled:opacity-40"
+      }
     >
       {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : label}
     </button>
@@ -72,18 +78,14 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
     };
   }, [folder, mode, diagram]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // Escape closes it: Modal handles that.
 
   const plainText = () => frame.current?.contentDocument?.body?.innerText ?? "";
   const warnings = [...(dirty ? ["You have unsaved edits; this copies the saved version. Save first to include them."] : []), ...(email?.warnings ?? [])];
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/25 backdrop-blur-[2px]" role="dialog" aria-label="Copy for newsletter">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl bg-paper shadow-2xl ring-1 ring-ink/10">
+    <Modal label="Copy for newsletter" onClose={onClose} width="max-w-3xl">
+      <div className="flex max-h-[85vh] flex-col">
         <div className="flex items-center justify-between border-b px-6 py-4">
           <h2 className="text-lg font-semibold tracking-tight">Copy for newsletter</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="px-2 text-muted">
@@ -171,9 +173,9 @@ export function NewsletterDialog({ folder, dirty, onClose }: { folder: string; d
           )}
         </div>
         <div className="flex justify-end gap-2 border-t px-6 py-4">
-          <CopyButton label="Copy body" disabled={!email?.siteUrl || loading} onCopy={() => copyHtml(email!.html, plainText())} />
+          <CopyButton label="Copy body" primary disabled={!email?.siteUrl || loading} onCopy={() => copyHtml(email!.html, plainText())} />
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

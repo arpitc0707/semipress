@@ -21,7 +21,7 @@ import { DiagramDialog, type DiagramTarget } from "./DiagramDialog";
 import { diagramLineAt } from "@/lib/diagram-text";
 import { Tooltip } from "@/components/Tooltip";
 import { countWords } from "@/lib/word-count";
-import { useSaveShortcut } from "@/components/useSaveShortcut";
+import { useSaveShortcut, useSaveShortcutLabel } from "@/components/useSaveShortcut";
 
 // Secondary actions in the editor's bar: quiet until hovered.
 const TOOL_BUTTON =
@@ -167,6 +167,7 @@ export function PostEditor({
     [loaded, apiBase, folder, changes, body, load, suggestions, router, isPost, kind],
   );
   useSaveShortcut(dirty && !saving, () => void save());
+  const shortcut = useSaveShortcutLabel();
 
   // Warn early when another editor (or Claude Code) changes the file.
   useEffect(() => {
@@ -298,10 +299,16 @@ export function PostEditor({
         <button
           onClick={() => save()}
           disabled={!dirty || saving}
-          title="Save (⌘S)"
           className="shrink-0 rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-ink/85 disabled:bg-ink/25 disabled:shadow-none"
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Saving…" : (
+            <>
+              Save
+              <kbd aria-hidden="true" className="ml-2 font-sans text-xs font-normal opacity-60">
+                {shortcut}
+              </kbd>
+            </>
+          )}
         </button>
       </div>
       {externalChange && !conflict && (

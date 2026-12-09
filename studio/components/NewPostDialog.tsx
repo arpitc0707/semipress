@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { slugify } from "@/lib/slug";
 import { INPUT } from "@/lib/ui";
+import { Modal } from "./Modal";
 
 export function NewPostDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
@@ -32,8 +33,8 @@ export function NewPostDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/25 backdrop-blur-[2px]" role="dialog" aria-label="New post">
-      <form onSubmit={create} className="w-full max-w-md space-y-4 rounded-xl bg-paper p-6 shadow-2xl ring-1 ring-ink/10">
+    <Modal label="New post" onClose={onClose} width="max-w-md">
+      <form onSubmit={create} className="space-y-4 p-6">
         <h2 className="text-lg font-semibold tracking-tight">New post</h2>
         <label className="block text-sm">
           Title
@@ -69,6 +70,6 @@ export function NewPostDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
