@@ -169,6 +169,35 @@ Copy for the newsletter, renaming and removing posts, pages and series (one
   row; once comments exist they go with it (cascade). The publish preview
   should say how many.
 
+### From idea to promotion
+
+The goal for the Studio is to cover the whole path, from idea through
+writing and publishing to promotion. Two pieces are missing, one at each end:
+
+- **Ideas.** One Markdown file of ideas (`ideas.md` at the top of the
+  content folder, never synced), which the Studio shows as an interactive
+  list. The file stays readable and editable by hand, in the shape an ideas
+  doc naturally takes: `##` headings group ideas (a series candidate, a
+  theme), a paragraph under a heading describes the group, and each idea is
+  a table row whose first column is the title and whose `Status` column is
+  one of `idea`, `outline`, `drafting` or `published`; any other columns are
+  notes. In the Studio you add, edit, regroup and re-status ideas, and
+  **Start a draft** creates `posts/<slug>/post.md` (status draft, the notes
+  carried over as a comment) and sets the idea to `drafting` with a link to
+  the post; publishing it sets `published`. Saving rewrites only the rows
+  that changed.
+- **Social posts.** Write promotion posts for a published post from inside
+  the Studio, LinkedIn first and other networks later. **Suggest a LinkedIn
+  post** drafts one from the post body, in the author's voice, with headless
+  Claude Code (`claude -p`, the author's own plan, no API key, as Suggest
+  metadata does). Drafts are
+  saved next to the post (for example `posts/<folder>/social/linkedin.md`)
+  with a Copy button, and each network's limits are shown as counts.
+  Posting through each network's API comes later, if ever: it means app
+  review and OAuth tokens on the author's machine, so copy and paste comes
+  first. Open: a post-to-post history (what was shared where, when);
+  scheduling.
+
 ## Newsletter copy (Phase 6)
 
 Copy for the newsletter is built (`docs/specs/2026-12-07-copy-for-newsletter-design.md`),

@@ -28,6 +28,7 @@ Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), T
   pages/*.md        # served at /<slug>
   posts/<folder>/post.md   # served at /p/<slug>; name the folder after the slug
   diagrams/<topic>/*.html|*.svg   # master folder, shared across posts; path is permanent, never moved
+  ideas.md          # one list of content ideas (## groups, a table row per idea, a Status column); not synced; the Studio will make it interactive (roadmap)
   drafts/           # ignored by sync
 ```
 Post frontmatter: title, subtitle, slug, description, summary, answers, faq, author, series, series_order, level (beginner|intermediate|advanced), topics, status, publish_at, email, comments. Run `semi schema` for the fields the CLI actually persists today.
