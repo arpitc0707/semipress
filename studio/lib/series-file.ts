@@ -27,7 +27,7 @@ function parseSeries(raw: string, name: string): Record<string, unknown> {
   return data as Record<string, unknown>;
 }
 
-export type SeriesSummary = { name: string; slug: string; title: string; posts: number; error?: string };
+export type SeriesSummary = { name: string; slug: string; title: string; blurb: string | null; posts: number; error?: string };
 
 export async function listSeriesFiles(contentDir: string): Promise<SeriesSummary[]> {
   const dir = path.join(contentDir, "series");
@@ -39,9 +39,9 @@ export async function listSeriesFiles(contentDir: string): Promise<SeriesSummary
       try {
         const data = parseSeries(await fs.readFile(path.join(dir, file), "utf8"), name);
         const slug = String(data.slug ?? "");
-        return { name, slug, title: String(data.title ?? name), posts: posts.filter((p) => p.series === slug).length };
+        return { name, slug, title: String(data.title ?? name), blurb: data.blurb ? String(data.blurb) : null, posts: posts.filter((p) => p.series === slug).length };
       } catch (err) {
-        return { name, slug: "", title: name, posts: 0, error: (err as Error).message };
+        return { name, slug: "", title: name, blurb: null, posts: 0, error: (err as Error).message };
       }
     }),
   );

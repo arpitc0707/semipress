@@ -12,7 +12,7 @@ export default function PagesTab() {
         <GitStatus />
         <PublishButton />
       </Header>
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-3xl px-6 py-10">
         <PageList />
       </main>
     </>

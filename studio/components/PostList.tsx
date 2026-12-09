@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { relativeTime } from "@/lib/relative-time";
 import { NewPostDialog } from "./NewPostDialog";
+import { ListGroupHeading, ListHeader, ListRow, ListState, NEW_BUTTON } from "./ListParts";
 
 type PostSummary = {
   folder: string;
@@ -36,24 +36,18 @@ function PostRow({ post, partsInSeries }: { post: PostSummary; partsInSeries: nu
       : post.seriesTitle
     : null;
   return (
-    <li>
-      <Link
-        href={`/posts/${post.folder}`}
-        className="group -mx-3 flex items-baseline justify-between gap-6 rounded-lg px-3 py-3.5 transition-colors hover:bg-ink/[0.035]"
-      >
-        <div className="min-w-0">
-          <div className="font-serif text-[19px] font-semibold leading-snug text-ink">{post.title}</div>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted">
-            {seriesLine && <span>{seriesLine}</span>}
-            {post.slug && <span className="font-mono text-xs opacity-0 transition-opacity group-hover:opacity-100">/p/{post.slug}</span>}
-          </div>
-          {post.error && <div className="mt-1 text-xs text-red-700">{post.error}</div>}
-        </div>
-        <time dateTime={post.updatedAt} title={`Edited ${new Date(post.updatedAt).toLocaleString()}`} className="shrink-0 text-[13px] text-muted">
+    <ListRow
+      href={`/posts/${post.folder}`}
+      title={post.title}
+      details={seriesLine && <span>{seriesLine}</span>}
+      hover={post.slug ? `/p/${post.slug}` : undefined}
+      error={post.error}
+      aside={
+        <time dateTime={post.updatedAt} title={`Edited ${new Date(post.updatedAt).toLocaleString()}`}>
           {relativeTime(post.updatedAt)}
         </time>
-      </Link>
-    </li>
+      }
+    />
   );
 }
 
@@ -70,22 +64,17 @@ export function PostList() {
 
   return (
     <section>
-      <div className="mb-8 flex items-end justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Posts</h1>
-          {posts && posts.length > 0 && <p className="mt-1 text-sm text-muted">{posts.length === 1 ? "1 post" : `${posts.length} posts`}</p>}
-        </div>
-        <button onClick={() => setCreating(true)} className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-accent/90">
-          New post
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      )}
-      {posts === null && !error && <p className="text-sm text-muted">Loading…</p>}
-      {posts?.length === 0 && <p className="text-sm text-muted">No posts yet. Choose New post to start one.</p>}
+      <ListHeader
+        title="Posts"
+        count={posts?.length ?? null}
+        noun={["post", "posts"]}
+        action={
+          <button onClick={() => setCreating(true)} className={NEW_BUTTON}>
+            New post
+          </button>
+        }
+      />
+      <ListState error={error} loading={posts === null} empty={posts?.length === 0 ? "No posts yet. Choose New post to start one." : null} />
       {posts && posts.length > 0 && (
         <div className="space-y-10">
           {GROUPS.map((group) => {
@@ -93,10 +82,7 @@ export function PostList() {
             if (!items.length && !group.alwaysShow) return null;
             return (
               <section key={group.status} aria-labelledby={`group-${group.status}`}>
-                <h2 id={`group-${group.status}`} className="mb-2 flex items-baseline gap-2 border-b border-ink/10 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  {group.label}
-                  <span className="font-normal tabular-nums">{items.length}</span>
-                </h2>
+                <ListGroupHeading id={`group-${group.status}`} label={group.label} count={items.length} />
                 {items.length ? (
                   <ul>
                     {items.map((p) => (

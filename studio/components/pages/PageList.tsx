@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { PageSummary } from "@/lib/pages";
 import { CreateDialog } from "@/components/CreateDialog";
+import { ListHeader, ListRow, ListState, NEW_BUTTON } from "@/components/ListParts";
 
 const LINK_PLACES = [
   { value: "none", label: "Nothing" },
@@ -26,43 +26,34 @@ export function PageList() {
 
   return (
     <section>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-semibold">Pages</h1>
-        <button onClick={() => setCreating(true)} className="rounded bg-accent px-4 py-2 text-sm font-medium text-white">
-          New page
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      )}
-      {pages === null && !error && <p className="text-muted">Loading…</p>}
-      {pages?.length === 0 && <p className="text-muted">No pages yet. About, Privacy and Terms are common first pages.</p>}
+      <ListHeader
+        title="Pages"
+        count={pages?.length ?? null}
+        noun={["page", "pages"]}
+        action={
+          <button onClick={() => setCreating(true)} className={NEW_BUTTON}>
+            New page
+          </button>
+        }
+      />
+      <ListState
+        error={error}
+        loading={pages === null}
+        empty={pages?.length === 0 ? "No pages yet. About, Privacy and Terms are common first pages." : null}
+      />
       {pages && pages.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted">
-            <tr>
-              <th className="py-2">Title</th>
-              <th>Address</th>
-              <th>File</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pages.map((p) => (
-              <tr key={p.name} className="border-b hover:bg-neutral-50">
-                <td className="py-2">
-                  <Link href={`/pages/${p.name}`} className="font-medium hover:underline">
-                    {p.title}
-                  </Link>
-                  {p.error && <span className="ml-2 text-xs text-red-700">{p.error}</span>}
-                </td>
-                <td className="font-mono text-xs">{p.slug ? `/${p.slug}` : "—"}</td>
-                <td className="font-mono text-xs text-muted">pages/{p.name}.md</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="border-t border-ink/10 pt-2">
+          {pages.map((p) => (
+            <ListRow
+              key={p.name}
+              href={`/pages/${p.name}`}
+              title={p.title}
+              details={p.description && <span>{p.description}</span>}
+              hover={p.slug ? `/${p.slug}` : undefined}
+              error={p.error}
+            />
+          ))}
+        </ul>
       )}
       {creating && (
         <CreateDialog

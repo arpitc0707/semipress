@@ -28,7 +28,7 @@ const refused = (status: number, pattern?: RegExp) => (e: StudioError) => e.stat
 
 test("lists pages and saves only the changed frontmatter lines", async () => {
   const dir = await contentDir();
-  assert.deepEqual(await listPages(dir), [{ name: "about", title: "About", slug: "about" }]);
+  assert.deepEqual(await listPages(dir), [{ name: "about", title: "About", slug: "about", description: null }]);
   const { raw } = await readPage(dir, "about");
   await savePage(dir, "about", { baseRaw: raw, changes: { description: "Who I am" }, body: splitPost(raw).body + "More.\n" });
   assert.equal(
@@ -66,7 +66,7 @@ test("New page refuses reserved and taken slugs", async () => {
 
 test("lists series with their post counts and saves only changed lines", async () => {
   const dir = await contentDir();
-  assert.deepEqual(await listSeriesFiles(dir), [{ name: "basics", slug: "basics", title: "The basics", posts: 1 }]);
+  assert.deepEqual(await listSeriesFiles(dir), [{ name: "basics", slug: "basics", title: "The basics", blurb: null, posts: 1 }]);
   const { raw } = await readSeriesFile(dir, "basics");
   await saveSeriesFile(dir, "basics", { baseRaw: raw, changes: { title: "Basics", blurb: "Start here." } });
   assert.equal(

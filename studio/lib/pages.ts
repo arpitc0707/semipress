@@ -17,7 +17,7 @@ export function pagePath(contentDir: string, name: string): string {
   return path.join(contentDir, "pages", `${name}.md`);
 }
 
-export type PageSummary = { name: string; title: string; slug: string; error?: string };
+export type PageSummary = { name: string; title: string; slug: string; description: string | null; error?: string };
 
 export async function listPages(contentDir: string): Promise<PageSummary[]> {
   const dir = path.join(contentDir, "pages");
@@ -27,9 +27,9 @@ export async function listPages(contentDir: string): Promise<PageSummary[]> {
       const name = file.slice(0, -3);
       try {
         const { data } = parseFrontmatter(await fs.readFile(path.join(dir, file), "utf8"));
-        return { name, title: String(data.title ?? name), slug: String(data.slug ?? "") };
+        return { name, title: String(data.title ?? name), slug: String(data.slug ?? ""), description: data.description ? String(data.description) : null };
       } catch (err) {
-        return { name, title: name, slug: "", error: (err as Error).message };
+        return { name, title: name, slug: "", description: null, error: (err as Error).message };
       }
     }),
   );
