@@ -10,6 +10,9 @@ import { statusOptions, statusValue } from "@/lib/status";
 import { searchLength } from "@/lib/search-length";
 import { YamlBox } from "./YamlBox";
 
+// Option labels read as words ("Published"); the values in the file stay lowercase.
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 // datetime-local needs YYYY-MM-DDTHH:MM; a date-only value shows as midnight.
 function toDateTimeLocal(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -160,10 +163,10 @@ export function FieldControl({
     const options = field.type.split("|").map((s) => s.trim());
     control = (
       <select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value || null)} className={INPUT}>
-        <option value="">—</option>
+        <option value="">Not set</option>
         {options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {capitalize(o)}
           </option>
         ))}
       </select>
@@ -240,7 +243,7 @@ function StatusSelect({ id, value, onChange }: { id: string; value: unknown; onC
     <select id={id} value={statusValue(value)} onChange={(e) => onChange(e.target.value)} className={INPUT}>
       {statusOptions(value).map((o) => (
         <option key={o} value={o}>
-          {o === "scheduled" ? "scheduled (not supported yet)" : o}
+          {o === "scheduled" ? "Scheduled (not supported yet)" : capitalize(o)}
         </option>
       ))}
     </select>

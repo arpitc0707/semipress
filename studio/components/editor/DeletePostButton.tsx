@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { Tooltip } from "@/components/Tooltip";
 
 type Commit = { status: "committed"; sha: string } | { status: "nothing-to-commit" } | { status: "not-a-repo" } | { status: "failed"; message: string };
 type State = { step: "closed" } | { step: "confirm" } | { step: "deleting" } | { step: "error"; message: string } | { step: "commit-failed"; message: string };
@@ -47,9 +48,17 @@ export function DeletePostButton({
 
   return (
     <>
-      <button onClick={() => setState({ step: "confirm" })} className="text-sm text-red-700 hover:underline">
-        Delete
-      </button>
+      <Tooltip text={`Delete this ${kind}. You'll be asked to confirm.`}>
+        <button
+          onClick={() => setState({ step: "confirm" })}
+          aria-label="Delete"
+          className="inline-flex shrink-0 items-center rounded-md p-1.5 text-ink/60 transition-colors hover:bg-red-50 hover:text-red-700"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="h-4 w-4">
+            <path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10M8.5 9v5M11.5 9v5" />
+          </svg>
+        </button>
+      </Tooltip>
       {state.step !== "closed" && (
         <div className="fixed inset-0 z-30 flex items-start justify-center bg-black/30 pt-24" role="dialog" aria-label={`Delete ${kind}`}>
           <div className="w-full max-w-lg space-y-4 rounded-lg bg-paper p-6 shadow-xl">

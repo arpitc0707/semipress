@@ -22,6 +22,21 @@ import { diagramLineAt } from "@/lib/diagram-text";
 import { Tooltip } from "@/components/Tooltip";
 import { countWords } from "@/lib/word-count";
 
+// Secondary actions in the editor's bar: quiet until hovered.
+const TOOL_BUTTON =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-ink/80 transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:pointer-events-none disabled:opacity-35";
+
+// The status saved in the file (not unsaved edits): what Update site would send.
+function StatusBadge({ status }: { status: string }) {
+  const published = status === "published";
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${published ? "text-green-800" : "text-muted"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${published ? "bg-green-600" : "bg-ink/30"}`} aria-hidden="true" />
+      {published ? "Published" : status === "scheduled" ? "Scheduled" : "Draft"}
+    </span>
+  );
+}
+
 type Loaded = { raw: string; hash: string; data: Record<string, unknown>; body: string };
 
 function Banner({ children }: { children: ReactNode }) {
@@ -221,29 +236,27 @@ export function PostEditor({
           }
         />
       </Header>
-      <div className="flex items-center gap-3 border-b px-6 py-2">
+      <div className="flex h-12 items-center gap-3 border-b border-ink/10 px-5">
         <Link
           href={isPost ? "/" : "/pages"}
           onClick={(e) => {
             if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) e.preventDefault();
           }}
-          className="text-sm text-muted"
+          className="shrink-0 rounded-md px-1.5 py-1 text-sm text-muted hover:bg-ink/[0.05] hover:text-ink"
         >
           {isPost ? "← Posts" : "← Pages"}
         </Link>
-        <span className="truncate font-medium">{String(data.title ?? folder)}</span>
-        {dirty && <span className="text-sm text-amber-700">● Unsaved</span>}
-        <span className="shrink-0 text-sm text-muted" aria-live="polite">
+        <span className="h-4 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+        <span className="truncate font-serif text-[17px] font-semibold">{String(data.title ?? folder)}</span>
+        {isPost && <StatusBadge status={String(loaded.data.status ?? "draft")} />}
+        {dirty && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">● Unsaved</span>}
+        <span className="shrink-0 text-[13px] text-muted tabular-nums" aria-live="polite">
           {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}
         </span>
         {/* Pushes the actions to the right. */}
         <span className="ml-auto" />
         {isPost && (
-          <button
-            type="button"
-            onClick={() => setNewsletterOpen(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm hover:border-ink"
-          >
+          <button type="button" onClick={() => setNewsletterOpen(true)} className={TOOL_BUTTON}>
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
               <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
               <path d="M3 5.5l7 5.5 7-5.5" />
@@ -261,12 +274,7 @@ export function PostEditor({
                   : "Select text in the Write tab to diagram it, or put the cursor on a ::diagram line to refine that diagram."
             }
           >
-            <button
-              type="button"
-              onClick={openDiagram}
-              disabled={!onDiagramLine && !hasSelection}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm hover:border-ink disabled:pointer-events-none disabled:opacity-40"
-            >
+            <button type="button" onClick={openDiagram} disabled={!onDiagramLine && !hasSelection} className={TOOL_BUTTON}>
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
                 <rect x="2.5" y="3" width="6" height="5" rx="1" />
                 <rect x="11.5" y="12" width="6" height="5" rx="1" />
@@ -276,20 +284,19 @@ export function PostEditor({
             </button>
           </Tooltip>
         )}
-        {(
-          <DeletePostButton
-            kind={kind}
-            folder={folder}
-            title={String(data.title ?? folder)}
-            hash={loaded.hash}
-            savedStatus={String(loaded.data.status ?? "draft")}
-            dirty={dirty}
-          />
-        )}
+        <span className="h-4 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+        <DeletePostButton
+          kind={kind}
+          folder={folder}
+          title={String(data.title ?? folder)}
+          hash={loaded.hash}
+          savedStatus={String(loaded.data.status ?? "draft")}
+          dirty={dirty}
+        />
         <button
           onClick={() => save()}
           disabled={!dirty || saving}
-          className="rounded bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40"
+          className="shrink-0 rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-ink/85 disabled:bg-ink/25 disabled:shadow-none"
         >
           {saving ? "Saving…" : "Save"}
         </button>
