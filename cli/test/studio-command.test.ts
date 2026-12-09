@@ -50,3 +50,11 @@ test("the Studio child never inherits STUDIO_FAKE_PUBLISH but keeps other variab
   assert.equal(env.STUDIO_CONTENT_DIR, "/content");
   assert.equal(env.STUDIO_TOKEN, "tok");
 });
+
+test("the exit line says why the Studio stopped", async () => {
+  const { studioExitReason } = await import("../src/studio-command.ts");
+  assert.match(studioExitReason("SIGINT", { code: 0, signal: null }), /Ctrl\+C/);
+  assert.match(studioExitReason("SIGTERM", { code: null, signal: "SIGTERM" }), /received SIGTERM.*signal SIGTERM/);
+  assert.match(studioExitReason("SIGHUP", { code: 0, signal: null }), /received SIGHUP.*closed terminal/);
+  assert.match(studioExitReason(null, { code: 1, signal: null }), /exited on its own with code 1/);
+});

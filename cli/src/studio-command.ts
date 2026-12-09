@@ -117,12 +117,35 @@ export async function runStudio(args: string[]): Promise<void> {
     stdio: ["ignore", "inherit", "inherit"],
     env: studioChildEnv(process.env, contentDir, token),
   });
-  process.on("SIGINT", () => child.kill("SIGINT"));
-  process.on("SIGTERM", () => child.kill("SIGTERM"));
+  // Remember who asked the Studio to stop, so the exit line can say why.
+  let stopSignal: NodeJS.Signals | null = null;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => {
+      stopSignal ??= signal;
+      child.kill(signal);
+    });
+  }
 
   await waitForServer(`http://127.0.0.1:${flags.port}/`);
   const url = `http://127.0.0.1:${flags.port}/?token=${token}`;
   console.log(`\nSemipress Studio is running for ${contentDir}\nOpen: ${url}\nPress Ctrl+C to stop.\n`);
   if (flags.open) openBrowser(url);
-  await new Promise<void>((resolve) => child.on("exit", () => resolve()));
+  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
+    child.on("exit", (code, signal) => resolve({ code, signal })),
+  );
+  console.log(`\n${new Date().toISOString()} ${studioExitReason(stopSignal, exit)}`);
+  if (!stopSignal && exit.code !== 0) process.exitCode = exit.code ?? 1;
+}
+
+// One line saying why the Studio stopped: asked to (Ctrl+C is SIGINT; SIGTERM
+// and SIGHUP come from another program or a closed terminal), or the Next.js
+// server inside it exited on its own.
+export function studioExitReason(
+  stopSignal: NodeJS.Signals | null,
+  exit: { code: number | null; signal: NodeJS.Signals | null },
+): string {
+  const how = exit.signal ? `signal ${exit.signal}` : `code ${exit.code}`;
+  if (stopSignal === "SIGINT") return `Studio stopped: Ctrl+C (SIGINT). The server exited with ${how}.`;
+  if (stopSignal) return `Studio stopped: it received ${stopSignal} from another program or a closed terminal. The server exited with ${how}.`;
+  return `Studio stopped: the Next.js server exited on its own with ${how}.`;
 }
