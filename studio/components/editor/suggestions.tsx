@@ -40,6 +40,7 @@ export function useSuggestions({
 }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [instructions, setInstructions] = useState("");
+  const [showInstructions, setShowInstructions] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<Record<string, unknown> | null>(null);
@@ -117,27 +118,22 @@ export function useSuggestions({
   }
 
   const panel = (
-    <div className="space-y-2 rounded border border-neutral-200 p-3">
-      <label htmlFor="suggest-instructions" className="block text-sm font-medium">
-        Instructions for this run (optional)
-      </label>
-      <input
-        id="suggest-instructions"
-        value={instructions}
-        onChange={(e) => setInstructions(e.target.value)}
-        placeholder="For example: make the description punchier"
-        className={INPUT}
-      />
-      <div className="flex items-center gap-3">
+    <div className="space-y-3 rounded-lg border border-ink/10 bg-white/60 p-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={run}
           disabled={!available || running}
           title={available === false ? "Claude Code isn't installed or can't be run" : undefined}
-          className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-50"
         >
           {running ? "Suggesting…" : "Suggest metadata"}
         </button>
+        {!showInstructions && (
+          <button type="button" onClick={() => setShowInstructions(true)} className="text-sm text-muted hover:text-ink">
+            Add instructions
+          </button>
+        )}
         {suggestion && (
           <button type="button" onClick={applyAll} className="text-sm font-medium text-accent">
             Use all
@@ -148,7 +144,23 @@ export function useSuggestions({
             Undo
           </button>
         )}
+        <span className="ml-auto text-xs text-muted">Drafts search and AI fields from the post</span>
       </div>
+      {showInstructions && (
+        <div className="space-y-1">
+          <label htmlFor="suggest-instructions" className="block text-xs font-medium text-muted">
+            Instructions for this run
+          </label>
+          <input
+            id="suggest-instructions"
+            autoFocus
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder="For example: make the description punchier"
+            className={INPUT}
+          />
+        </div>
+      )}
       {available === false && <p className="text-xs text-muted">Suggest metadata needs Claude Code installed and signed in on this machine.</p>}
       {error && (
         <p role="alert" className="text-xs text-red-700">

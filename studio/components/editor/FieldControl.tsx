@@ -169,7 +169,26 @@ export function FieldControl({
       </select>
     );
   } else if (field.type === "boolean") {
-    control = <input id={id} type="checkbox" checked={typeof value === "boolean" ? value : field.default === true} onChange={(e) => onChange(e.target.checked)} />;
+    // A switch: a real checkbox (so it's keyboard- and test-friendly) drawn as a toggle.
+    const checked = typeof value === "boolean" ? value : field.default === true;
+    return (
+      <div className="flex items-start justify-between gap-6">
+        <div className="min-w-0">
+          <label htmlFor={id} className="block text-sm font-medium">
+            {field.label ?? field.name}
+          </label>
+          {field.description && <p className="mt-0.5 text-xs text-muted">{field.description}</p>}
+        </div>
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-ink/20 outline-none transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-4 before:w-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:content-[''] checked:bg-accent checked:before:translate-x-4 focus-visible:ring-3 focus-visible:ring-accent/25"
+        />
+      </div>
+    );
   } else if (field.type === "number") {
     control = (
       <input
@@ -197,15 +216,21 @@ export function FieldControl({
     control = <YamlBox id={id} value={value} onChange={onChange} />;
   }
 
+  // The field's help shows only while you're in the field, so the form isn't
+  // covered in small print.
   return (
-    <div className="space-y-1">
+    <div className="group/field space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium">
         {field.label ?? field.name}
         {field.required && <span className="text-red-700"> *</span>}
       </label>
       {control}
       <LengthHint name={field.name} value={value} />
-      {field.description && <p className="text-xs text-muted">{field.description}</p>}
+      {field.description && (
+        <p id={`${id}-help`} className="hidden text-xs leading-relaxed text-muted group-focus-within/field:block">
+          {field.description}
+        </p>
+      )}
     </div>
   );
 }

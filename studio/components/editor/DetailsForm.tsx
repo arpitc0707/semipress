@@ -8,6 +8,18 @@ import { FieldControl } from "./FieldControl";
 import { YamlBox } from "./YamlBox";
 import { AI_FIELDS } from "@/lib/publish-fill";
 
+// The form's sections. Fields not listed here (previous_slugs, say) go in a
+// last "More" section; Questions it answers and FAQ have their own.
+const GROUPS: Array<{ title: string; fields: string[] }> = [
+  { title: "Basics", fields: ["title", "subtitle", "slug"] },
+  { title: "Search and sharing", fields: ["description", "summary", "topics"] },
+  { title: "Publishing", fields: ["status", "publish_at", "series", "series_order", "level", "comments", "email", "author"] },
+];
+
+const SECTION = "space-y-5 border-t border-ink/10 pt-6 first:border-t-0 first:pt-0";
+const HEADING = "text-xs font-semibold uppercase tracking-wider text-muted";
+const SUMMARY = `${HEADING} cursor-pointer select-none list-none hover:text-ink [&::-webkit-details-marker]:hidden`;
+
 export function DetailsForm({
   fields,
   data,
@@ -32,6 +44,11 @@ export function DetailsForm({
   const visible = fields.filter((f) => f.name !== "series_order" || !isEmptyValue(data.series));
   const isAi = (name: string) => (AI_FIELDS as readonly string[]).includes(name);
   const main = visible.filter((f) => !isAi(f.name));
+  const grouped = new Set(GROUPS.flatMap((g) => g.fields));
+  const sections = [
+    ...GROUPS.map((g) => ({ title: g.title, fields: g.fields.flatMap((name) => main.filter((f) => f.name === name)) })),
+    { title: "More", fields: main.filter((f) => !grouped.has(f.name)) },
+  ].filter((section) => section.fields.length > 0);
   const ai = visible.filter((f) => isAi(f.name));
 
   // Keys the schema doesn't know are edited together as one YAML mapping.
@@ -58,13 +75,20 @@ export function DetailsForm({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       {top}
-      {main.map(renderField)}
+      {sections.map((section) => (
+        <section key={section.title} className={SECTION} aria-label={section.title}>
+          <h3 className={HEADING}>{section.title}</h3>
+          {section.fields.map(renderField)}
+        </section>
+      ))}
       {ai.length > 0 && (
-        <details className="space-y-3" open={aiOpen}>
-          <summary className="cursor-pointer text-sm font-medium">For AI tools</summary>
-          <p className="text-xs text-muted">
+        <details className={`group/ai ${SECTION} [&:not([open])]:space-y-0`} open={aiOpen}>
+          <summary className={SUMMARY}>
+            <span className="mr-1.5 inline-block transition-transform group-open/ai:rotate-90">›</span>For AI tools
+          </summary>
+          <p className="text-xs leading-relaxed text-muted">
             Readers never see these. They go in the post's plain-Markdown version (/p/&lt;slug&gt;.md) that AI tools and agents read. When you set
             Status to Published, the Studio fills in any that are empty from the post.
           </p>
@@ -73,9 +97,11 @@ export function DetailsForm({
         </details>
       )}
       {/* Collapsed unless the file has keys the form doesn't know, so it stays out of the way. */}
-      <details className="space-y-1" open={Object.keys(other).length > 0}>
-        <summary className="cursor-pointer text-sm font-medium">Other fields</summary>
-        <p className="text-xs text-muted">
+      <details className={`group/other ${SECTION} [&:not([open])]:space-y-0`} open={Object.keys(other).length > 0}>
+        <summary className={SUMMARY}>
+          <span className="mr-1.5 inline-block transition-transform group-open/other:rotate-90">›</span>Other fields
+        </summary>
+        <p className="text-xs leading-relaxed text-muted">
           Lines at the top of the file that none of the fields above cover, such as leftovers from an import or a typo in a field name. The
           Studio keeps them exactly as written, and the site ignores them. Empty for most posts.
         </p>
