@@ -216,7 +216,7 @@ export function PostEditor({
         <PublishButton
           beforePublish={
             dirty
-              ? async () => window.confirm(`This ${kind} has unsaved changes. Save them and continue to publish?`) && (await save())
+              ? async () => window.confirm(`This ${kind} has unsaved changes. Save them and continue to update the site?`) && (await save())
               : undefined
           }
         />
@@ -328,13 +328,13 @@ export function PostEditor({
         <Banner>
           Saving renames this post&apos;s folder to posts/{slug}/.
           {savedStatus === "published" || savedStatus === "scheduled"
-            ? ` Once you publish, /p/${savedSlug} redirects to /p/${slug}.`
+            ? ` Once you update the site, /p/${savedSlug} redirects to /p/${slug}.`
             : " The post isn't published, so no old address needs redirecting."}
         </Banner>
       )}
       {!isPost && slug && slug !== savedSlug && /^[a-z0-9-]+$/.test(slug) && (
         <Banner>
-          Saving renames this page&apos;s file to pages/{slug}.md. Once you publish, /{savedSlug} redirects to /{slug}.
+          Saving renames this page&apos;s file to pages/{slug}.md. Once you update the site, /{savedSlug} redirects to /{slug}.
         </Banner>
       )}
       {!isPost && savedSlug && savedSlug !== folder && slug === savedSlug && (

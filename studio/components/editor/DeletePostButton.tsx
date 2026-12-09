@@ -64,12 +64,12 @@ export function DeletePostButton({
                 {live ? (
                   <p className="text-amber-800">
                     {kind === "post" ? `This post is ${savedStatus}.` : "If this page is on the site,"} It stays on the site until you
-                    publish; publishing then removes it, and its old addresses stop working.
+                    next choose Update site, which removes it, and its old addresses stop working.
                   </p>
                 ) : (
                   <p className="text-muted">
                     A draft that was never committed can&apos;t be restored. If an earlier version of this {kind} is on the site, the
-                    next publish removes it.
+                    next Update site removes it.
                   </p>
                 )}
                 {dirty && <p className="text-amber-800">Your unsaved changes will be lost.</p>}

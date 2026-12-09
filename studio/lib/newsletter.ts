@@ -67,7 +67,7 @@ export async function buildNewsletter(
   const warnings: string[] = [];
   if (!siteUrl) warnings.push("Add your site's address (Site address, on the Site tab) so the email can link to the post.");
   if (String(data.status ?? "draft") !== "published") {
-    warnings.push("This post isn't published yet, so the link to it and its diagram images won't work until you publish it.");
+    warnings.push("This post isn't published yet, so the link to it and its diagram images won't work until you set Status to Published and choose Update site.");
   }
 
   const diagrams = listDiagrams(body);
@@ -82,7 +82,7 @@ export async function buildNewsletter(
     warnings.push("The Studio doesn't know your Supabase address (SUPABASE_URL in cli/.env), so diagram images can't be linked.");
   } else if (used.length) {
     const offline = (await Promise.all(used.map(async (src) => ((await checkOnline(diagramPngUrl(supabaseUrl, src))) ? null : src)))).filter(Boolean);
-    if (offline.length) warnings.push(`These diagrams aren't online yet; publish the post first: ${offline.join(", ")}`);
+    if (offline.length) warnings.push(`These diagrams aren't online yet; choose Update site first: ${offline.join(", ")}`);
   }
 
   if (input.mode === "full" && /^\s*\|?(\s*:?-+:?\s*\|)+\s*(:?-+:?)?\s*$/m.test(body)) {

@@ -159,11 +159,11 @@ test("setting Status to Published fills an empty FAQ and keeps the written quest
 
 test("publishes after a dry run and commits the published files", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish" });
+  await page.getByRole("button", { name: "Update site", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Update site" });
   await expect(dialog).toContainText("hello-world");
-  await dialog.getByRole("button", { name: /^Publish \d+ items?$/ }).click();
-  await expect(dialog).toContainText("Published");
+  await dialog.getByRole("button", { name: /^Update \d+ items?$/ }).click();
+  await expect(dialog).toContainText("Site updated");
   await expect(dialog).toContainText("Committed");
   const subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: CONTENT_DIR }).toString().trim();
   expect(subject).toMatch(/^Publish: /);
@@ -189,11 +189,11 @@ test("renames a published post's folder on save, redirects its old slug, and rem
   await fs.writeFile(path.join(dir, "post.md"), "---\ntitle: Live one\nslug: live-one\nstatus: published\n---\n\nLive.\n");
   await signIn(page);
 
-  // Publish it, so it's on the (fake) site.
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  let dialog = page.getByRole("dialog", { name: "Publish" });
-  await dialog.getByRole("button", { name: /^Publish \d+ items?/ }).click();
-  await expect(dialog).toContainText("Published");
+  // Update the site, so it's on the (fake) site.
+  await page.getByRole("button", { name: "Update site", exact: true }).click();
+  let dialog = page.getByRole("dialog", { name: "Update site" });
+  await dialog.getByRole("button", { name: /^Update \d+ items?/ }).click();
+  await expect(dialog).toContainText("Site updated");
   await dialog.getByRole("button", { name: "Close" }).click();
 
   // A new slug: the editor says what saving will do, then renames the folder.
@@ -210,21 +210,21 @@ test("renames a published post's folder on save, redirects its old slug, and rem
   expect(subject).toBe("Rename post: live-one → still-live");
 
   // The publish preview shows the rename and the redirect.
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  dialog = page.getByRole("dialog", { name: "Publish" });
+  await page.getByRole("button", { name: "Update site", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Update site" });
   await expect(dialog).toContainText("Renamed from live-one; /p/live-one will redirect to /p/still-live");
-  await dialog.getByRole("button", { name: /^Publish \d+ items?/ }).click();
-  await expect(dialog).toContainText("Published");
+  await dialog.getByRole("button", { name: /^Update \d+ items?/ }).click();
+  await expect(dialog).toContainText("Site updated");
   await dialog.getByRole("button", { name: "Close" }).click();
 
   // A published post can be deleted; the next publish removes it from the site.
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   dialog = page.getByRole("dialog", { name: "Delete post" });
-  await expect(dialog).toContainText("It stays on the site until you publish");
+  await expect(dialog).toContainText("It stays on the site until you next choose Update site");
   await dialog.getByRole("button", { name: "Delete post" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  dialog = page.getByRole("dialog", { name: "Publish" });
+  await page.getByRole("button", { name: "Update site", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Update site" });
   await expect(dialog).toContainText("Will be removed from the site");
   await expect(dialog).toContainText("still-live");
   await dialog.getByRole("button", { name: /remove 1 post/i }).click();

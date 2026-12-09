@@ -82,15 +82,15 @@ function commitText(commit: Commit): string {
     case "not-a-repo":
       return "The content folder isn't a Git repository, so nothing was committed.";
     case "failed":
-      return `Published, but the commit failed: ${commit.message}`;
+      return `The site was updated, but the commit failed: ${commit.message}`;
   }
 }
 
 function publishLabel(s: Result["summary"]): string {
   const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  if (!s.wouldRemove) return `Publish ${n(s.wouldSync, "item")}`;
+  if (!s.wouldRemove) return `Update ${n(s.wouldSync, "item")}`;
   if (!s.wouldSync) return `Remove ${n(s.wouldRemove, "post")}`;
-  return `Publish ${n(s.wouldSync, "item")}, remove ${n(s.wouldRemove, "post")}`;
+  return `Update ${n(s.wouldSync, "item")}, remove ${n(s.wouldRemove, "post")}`;
 }
 
 export function PublishButton({ beforePublish }: { beforePublish?: () => Promise<boolean> }) {
@@ -125,7 +125,7 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
       const committed = commit?.status === "committed" ? ` Some items may already be live; their files were committed (${commit.sha.slice(0, 7)}).` : " Some items may already be live.";
       setState({
         step: "error",
-        message: `Publishing stopped partway: ${(err as Error).message}.${committed} Fix the problem and publish again; items that already synced will show as unchanged.`,
+        message: `Updating the site stopped partway: ${(err as Error).message}.${committed} Fix the problem and choose Update site again; items that already went through will show as unchanged.`,
       });
     }
   }
@@ -134,18 +134,18 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
 
   return (
     <>
-      <Tooltip text="Updates the live site: copies your saved files to the database the site reads from, then commits them in your content folder. Push afterwards to back them up.">
+      <Tooltip text="Sends every saved change, not just this page: posts, pages, series and site settings. It copies your saved files to the database the site reads from, then commits them in your content folder. A post shows on the site only when its Status is Published. Push afterwards to back them up.">
         <button onClick={start} className="rounded bg-accent px-4 py-1.5 text-sm font-medium text-white">
-          Publish
+          Update site
         </button>
       </Tooltip>
       {state.step !== "closed" && (
-        <Modal label="Publish" onClose={state.step === "publishing" ? undefined : close} width="max-w-2xl">
+        <Modal label="Update site" onClose={state.step === "publishing" ? undefined : close} width="max-w-2xl">
           <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
-            <h2 className="font-serif text-xl font-semibold">{state.step === "done" ? "Published" : "Publish"}</h2>
+            <h2 className="font-serif text-xl font-semibold">{state.step === "done" ? "Site updated" : "Update site"}</h2>
             {state.step === "review" && (
               <div className="flex flex-wrap gap-2">
-                {state.result.summary.wouldSync > 0 && <Chip tone="accent">{state.result.summary.wouldSync} to publish</Chip>}
+                {state.result.summary.wouldSync > 0 && <Chip tone="accent">{state.result.summary.wouldSync} to update</Chip>}
                 {state.result.summary.wouldRemove > 0 && <Chip tone="remove">{state.result.summary.wouldRemove} to remove</Chip>}
                 {state.result.summary.unchanged > 0 && <Chip>{state.result.summary.unchanged} unchanged</Chip>}
               </div>
@@ -156,8 +156,8 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
             {(state.step === "checking" || state.step === "review") && (
               <div className="grid gap-3 rounded-lg bg-neutral-100 p-4 text-xs leading-relaxed text-muted sm:grid-cols-2">
                 <p>
-                  <span className="block font-semibold text-ink">Publish</span>
-                  Updates the live site from your saved files, then commits them in your content folder. Unsaved edits aren&apos;t included.
+                  <span className="block font-semibold text-ink">Update site</span>
+                  Sends every saved change in your content folder to the live site, then commits those files. Unsaved edits aren&apos;t included. Drafts are sent but stay hidden until their Status is Published.
                 </p>
                 <p>
                   <span className="block font-semibold text-ink">Push (separate)</span>
@@ -171,11 +171,11 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
             )}
             {state.step === "review" &&
               (state.result.summary.wouldSync + state.result.summary.wouldRemove === 0 ? (
-                <p className="text-sm">Nothing to publish. Everything matches the live site.</p>
+                <p className="text-sm">Nothing to update. Everything matches the live site.</p>
               ) : (
                 <>
                   {state.result.summary.wouldSync > 0 && (
-                    <Section title="These will be published">
+                    <Section title="Changes to send">
                       <ItemList result={state.result} action="would-sync" />
                     </Section>
                   )}
@@ -187,7 +187,7 @@ export function PublishButton({ beforePublish }: { beforePublish?: () => Promise
                 </>
               ))}
             {state.step === "publishing" && (
-              <p className="text-sm">Publishing {state.count} item(s)… Rendering diagrams can take a few seconds each.</p>
+              <p className="text-sm">Updating the site with {state.count} item(s)… Rendering diagrams can take a few seconds each.</p>
             )}
             {state.step === "done" && (
               <>

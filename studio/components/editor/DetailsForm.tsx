@@ -77,7 +77,7 @@ export function DetailsForm({
         <summary className="cursor-pointer text-sm font-medium">Other fields</summary>
         <p className="text-xs text-muted">
           Lines at the top of the file that none of the fields above cover, such as leftovers from an import or a typo in a field name. The
-          Studio keeps them exactly as written, and publishing ignores them. Empty for most posts.
+          Studio keeps them exactly as written, and the site ignores them. Empty for most posts.
         </p>
         <label htmlFor="field-other" className="sr-only">
           Other fields

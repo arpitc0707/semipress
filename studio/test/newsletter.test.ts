@@ -68,7 +68,7 @@ test("warns about a draft, a missing summary, offline diagrams and a missing sit
   assert.match(text, /Site address/);
   assert.match(text, /isn't published yet/);
   assert.match(text, /no Summary or search description/);
-  assert.match(text, /aren't online yet; publish the post first: diagrams\/erd\/users\.html/);
+  assert.match(text, /aren't online yet; choose Update site first: diagrams\/erd\/users\.html/);
   const noSupabase = await buildNewsletter(dir, "why-schemas", { mode: "full" }, { supabaseUrl: "", checkOnline: async () => true });
   assert.match(noSupabase.warnings.join("\n"), /SUPABASE_URL/);
 });

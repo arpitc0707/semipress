@@ -470,7 +470,7 @@ link without opening the browser. Stop it with Ctrl+C.
 - **Pages:** saving a new slug renames `pages/<old>.md` to `pages/<new>.md`,
   adds the old slug to `previous_slugs` and commits ("Rename page: old →
   new"); a banner says so first. **Delete** commits the deletion; the page
-  stays on the site until the next publish. Nav and footer links in
+  stays on the site until the next Update site. Nav and footer links in
   `site.yml` aren't rewritten: the old address redirects.
 - **Series:** the slug is editable on the Series tab. Saving a new one renames
   `series/<old>.yml`, adds `previous_slugs`, and rewrites `series:` in every
@@ -525,14 +525,20 @@ link without opening the browser. Stop it with Ctrl+C.
   a note saying what happened, and writes nothing until you Save. Without
   Claude Code the note says so and the fields stay empty. A post whose file
   already says `status: published` isn't filled; run Suggest metadata.
-- **Publish:** shows what will change (a dry run), publishes after you
-  confirm, then commits the published files in your content folder. Other
-  files you've changed or staged stay out of that commit. **Push** sends
-  those commits to your remote; the Studio never pulls or force-pushes.
-  Pushing doesn't publish: the site reads only from the database, so Publish
-  is what changes the site and Push is a backup. Publish first, then Push.
-  The Publish dialog and the Push button's tooltip say this in the Studio.
-  Publishing uses the same credentials as `semi publish` (`cli/.env`).
+- **Update site** (runs `semi publish`): sends every saved change in the
+  content folder (posts, pages, series, site settings), not just the item
+  open in the editor. It shows what will change (a dry run), sends it after
+  you confirm, then commits those files in your content folder. Drafts are
+  sent but stay hidden; a post's Status decides whether it's on the site.
+  Nothing is deployed: the site's code isn't rebuilt, it just reads the
+  database. It was called Publish until 2026-12-09; it was renamed because,
+  in a post's editor, Publish read as "publish this post". Other files
+  you've changed or staged stay out of the commit (its message still starts
+  `Publish:`). **Push** sends those commits to your remote; the Studio never
+  pulls or force-pushes. Pushing doesn't change the site: Update site does,
+  and Push is a backup. Update site first, then Push. The dialog and the Push
+  button's tooltip say this in the Studio. Updating uses the same
+  credentials as `semi publish` (`cli/.env`).
 - **Pages:** every page in `pages/` with its address. **New page** creates
   `pages/<slug>.md` (refusing reserved slugs and ones another page uses) and
   can add a link to it in the nav or the footer (Footer by default). A page
@@ -666,9 +672,9 @@ theme:
 
 1. **Save** (in the Studio's Site tab) or edit `site.yml` by hand. This only
    changes the file on your machine.
-2. **Publish** (in the Studio, or `semi publish`). This uploads any new font
-   files and stores the theme in the database. If the Studio has unsaved theme
-   edits, Publish offers to save them first.
+2. **Update site** (in the Studio), or `semi publish`. This uploads any new
+   font files and stores the theme in the database. If the Studio has unsaved
+   theme edits, Update site offers to save them first.
 3. **Commit and push** the content repo (the Studio commits on Publish; Push
    sends it), so GitHub matches what's live.
 4. **Wait up to 5 minutes.** The site refreshes each page from the database

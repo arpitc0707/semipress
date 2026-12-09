@@ -57,7 +57,7 @@ export function GitStatus() {
   if (!status.repo) return <span className="text-xs text-muted">Content folder isn&apos;t a Git repository</span>;
 
   const canPush = status.unpushed !== null && status.unpushed > 0;
-  const pushHelp = "Sends your commits to your remote (GitHub, for example) as a backup. It doesn't change the live site; Publish does that.";
+  const pushHelp = "Sends your commits to your remote (GitHub, for example) as a backup. It doesn't change the live site; Update site does that.";
   const pushTitle =
     status.unpushed === null ? `This branch has no remote branch to push to. ${pushHelp}` : status.unpushed === 0 ? `Nothing to push. ${pushHelp}` : pushHelp;
 

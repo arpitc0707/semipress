@@ -42,7 +42,7 @@ export function SeriesEditor({ name, fields }: { name: string; fields: Frontmatt
 
   async function remove() {
     if (!loaded) return;
-    if (!window.confirm(`Delete series/${name}.yml? It stays on the site until you publish; publishing then removes it.`)) return;
+    if (!window.confirm(`Delete series/${name}.yml? It stays on the site until you next choose Update site, which removes it.`)) return;
     setDeleting(true);
     try {
       await api(`/api/series/${name}`, { method: "DELETE", body: JSON.stringify({ hash: loaded.hash }) });
@@ -60,7 +60,7 @@ export function SeriesEditor({ name, fields }: { name: string; fields: Frontmatt
       <Header>
         <GitStatus />
         <PublishButton
-          beforePublish={dirty ? async () => window.confirm("This series has unsaved changes. Save them and continue to publish?") && (await save()) : undefined}
+          beforePublish={dirty ? async () => window.confirm("This series has unsaved changes. Save them and continue to update the site?") && (await save()) : undefined}
         />
       </Header>
       <main className="mx-auto max-w-2xl px-6 py-8">
@@ -97,7 +97,7 @@ export function SeriesEditor({ name, fields }: { name: string; fields: Frontmatt
                 <p role="status" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">
                   Saving renames series/{name}.yml to series/{slug}.yml
                   {posts.length ? ` and changes the series of ${posts.length === 1 ? "this post" : `these ${posts.length} posts`}: ${posts.join(", ")}` : ""}
-                  , in one commit. Once you publish, /series/{savedSlug} redirects to /series/{slug}.
+                  , in one commit. Once you update the site, /series/{savedSlug} redirects to /series/{slug}.
                 </p>
               )}
               {(["title", "blurb"] as const).map((key) => (

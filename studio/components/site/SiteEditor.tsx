@@ -181,7 +181,7 @@ export function SiteEditor({
     content = (
       <>
         <EditorTitle title="Site" dirty={dirty} saving={editor.saving} onSave={() => save()} />
-        <p className="-mt-4 mb-6 text-sm text-muted">Settings for the whole site, saved to site.yml. Publish to make a change live.</p>
+        <p className="-mt-4 mb-6 text-sm text-muted">Settings for the whole site, saved to site.yml. Choose Update site to make a change live.</p>
         <FileBanners file="site.yml" dirty={dirty} editor={editor} onKeepMine={() => save(true)} />
         <fieldset disabled={editor.saving} className="space-y-10">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -233,7 +233,7 @@ export function SiteEditor({
       <Header>
         <GitStatus />
         <PublishButton
-          beforePublish={dirty ? async () => window.confirm("The site settings have unsaved changes. Save them and continue to publish?") && (await save()) : undefined}
+          beforePublish={dirty ? async () => window.confirm("The site settings have unsaved changes. Save them and continue to update the site?") && (await save()) : undefined}
         />
       </Header>
       <main className="mx-auto max-w-5xl px-6 py-8">
