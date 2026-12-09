@@ -16,6 +16,7 @@ export type SocialPage = {
   image?: string | null; // falls back to the site's link-preview image
   type?: "website" | "article";
   publishedTime?: string | null;
+  markdownPath?: string; // a plain-Markdown version of the page, for AI tools
 };
 
 export function socialMetadata(settings: SocialSettings | null, page: SocialPage): Metadata {
@@ -26,7 +27,10 @@ export function socialMetadata(settings: SocialSettings | null, page: SocialPage
   return {
     alternates: {
       canonical: page.path,
-      types: { "application/rss+xml": [{ url: "/feed", title: settings?.siteTitle ?? "RSS" }] },
+      types: {
+        "application/rss+xml": [{ url: "/feed", title: settings?.siteTitle ?? "RSS" }],
+        ...(page.markdownPath ? { "text/markdown": page.markdownPath } : {}),
+      },
     },
     openGraph: {
       type: page.type ?? "website",

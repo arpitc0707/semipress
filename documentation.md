@@ -391,6 +391,33 @@ engines could see a preview address, so set `site_url` before launch. Submit
 `<site_url>/sitemap.xml` in Google Search Console and Bing Webmaster Tools
 once the domain points at the site.
 
+#### AI tools and agents
+
+`/llms.txt` (`web/app/llms.txt/route.ts`, built by `buildLlmsTxt` in
+`web/lib/markdown-export.ts`) follows the llmstxt.org proposal: the site
+title, its description from `site.yml`, the author, then a one-line entry for
+every published post (linking to its `.md` version), series and page.
+
+`/p/<slug>.md` is the post as plain Markdown. `next.config.ts` rewrites it to
+`web/app/md/p/[slug]/route.ts`, because `/p/[slug]` owns that path. It starts
+with YAML details (title, description, address, publish date, author, level,
+series and part), then the title, subtitle, summary and **Questions it
+answers**, the body, and the **FAQ** at the end. The web page and the
+newsletter copy never show Questions it answers or FAQ; this file is where
+they're used. In the body, `::diagram` lines become images with their public
+PNG and an italic caption (left out if the diagram has no PNG),
+`:::prompt` blocks become blockquotes led by their title, and site-relative
+links become absolute. The response carries `X-Robots-Tag: noindex` and a
+canonical `Link` header so search engines list the web page instead, and the
+web page links to it with `<link rel="alternate" type="text/markdown">`. An old
+slug redirects to the current `.md`; an unknown one is a 404 (no fallback to
+the previous site, which has no `.md` versions).
+
+`robots.txt` still blocks the training crawlers. Tools fetching a page because
+a person asked (ChatGPT, Claude or Perplexity answering a question) aren't
+training crawlers, so they can read both. No major AI company has said its
+crawler reads `llms.txt`; today it mostly helps agents pointed at the site.
+
 ## The Studio
 
 A local app for writing and publishing without editing Markdown, frontmatter

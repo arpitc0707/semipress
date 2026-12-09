@@ -35,6 +35,7 @@ export async function generateMetadata({
     description: description ?? undefined,
     ...socialMetadata(settings, {
       path: `/p/${post.slug}`,
+      markdownPath: `/p/${post.slug}.md`,
       title: post.title,
       description,
       image: firstImage(post.body_html),

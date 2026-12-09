@@ -93,10 +93,10 @@ code grows.
 
 Built: homepage, `/p/<slug>`, `/series/<slug>`, generic `/<slug>` pages,
 navbar, subscribe box, per-page titles, link previews, canonical addresses,
-`/feed` (RSS). Still to build: `/topics/<slug>`,
-`/links`, `/testimonials`, `/p/<slug>.md`, `/llms.txt`,
-`/go/<id>` sponsor redirect, custom domain. (sitemap.xml and robots.txt
-shipped 2026-12-08.)
+`/feed` (RSS), `/p/<slug>.md` and `/llms.txt` (2026-12-09). Still to build:
+`/topics/<slug>`, `/links`, `/testimonials`, `/go/<id>` sponsor redirect,
+custom domain, a `.md` version of pages, and `llms-full.txt` if agents ask for
+it. (sitemap.xml and robots.txt shipped 2026-12-08.)
 
 - **Richer footer.** Today it is a copyright line plus a row of links from
   `site.yml`. Later: social links, an RSS link to `/feed`, and a
