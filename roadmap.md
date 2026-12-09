@@ -98,6 +98,13 @@ navbar, subscribe box, per-page titles, link previews, canonical addresses,
 custom domain, a `.md` version of pages, and `llms-full.txt` if agents ask for
 it. (sitemap.xml and robots.txt shipped 2026-12-08.)
 
+- **Scheduling.** `status: scheduled` with a `publish_at` date is accepted
+  but does nothing yet (the post stays off the site). Cheapest version: the
+  site treats a scheduled post as published once its date has passed, so it
+  appears within the usual five-minute refresh, with no extra service. Until
+  then `publish_at` only overrides the date shown (see documentation.md,
+  *Status and publish date*), and the Studio hides Scheduled.
+
 - **Richer footer.** Today it is a copyright line plus a row of links from
   `site.yml`. Later: social links, an RSS link to `/feed`, and a
   newsletter blurb if wanted.

@@ -100,9 +100,11 @@ export async function syncPost(
   );
 
   const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
+  // Checked before any database work, so a dry run reports a bad date too.
+  const publishAt = parsePublishAt(data.publish_at, filePath);
 
   // Found by file, then slug, then previous_slugs (see identity.ts).
-  const existing = await findRow(sql, "post", { sourcePath, slug, previousSlugs, filePath, columns: ["content_hash", "published_at"] });
+  const existing = await findRow(sql, "post", { sourcePath, slug, previousSlugs, filePath, columns: ["content_hash", "first_published_at"] });
   const previousSlug = existing && existing.slug !== slug ? String(existing.slug) : undefined;
   const moved = !!existing && existing.source_path !== sourcePath;
   const base = { slug, sources, ...(previousSlug ? { previousSlug } : {}), ...(existing ? { id: String(existing.id) } : {}) };
@@ -155,7 +157,11 @@ export async function syncPost(
   const bodyHtml = renderHtml(tree, diagramUrls, diagramDims);
 
   const status = String(data.status ?? "draft");
-  const isFirstPublish = status === "published" && !existing?.published_at;
+  // first_published_at is when the post first went live; published_at is the
+  // date the site shows and orders by: publish_at when set, else that moment.
+  const firstPublishedAt: Date | null =
+    (existing?.first_published_at as Date | null | undefined) ?? (status === "published" ? new Date() : null);
+  const shownAt = firstPublishedAt ? (publishAt ?? firstPublishedAt) : null;
 
   let postId = existing ? String(existing.id) : "";
   await sql.begin(async (tx) => {
@@ -169,7 +175,7 @@ export async function syncPost(
       faq: tx.json((data.faq ?? []) as never),
       seriesId: seriesRow?.id ?? null,
       seriesOrder: (data.series_order as number | null | undefined) ?? null,
-      publishAt: (data.publish_at as string | Date | null | undefined) ?? null,
+      publishAt,
     };
     if (existing) {
       // Updated by id, so a changed slug or a moved folder keeps the row.
@@ -179,7 +185,7 @@ export async function syncPost(
           description = ${v.description}, summary = ${v.summary}, answers = ${v.answers}, faq = ${v.faq},
           series_id = ${v.seriesId}, series_order = ${v.seriesOrder},
           status = ${status}, publish_at = ${v.publishAt},
-          published_at = coalesce(published_at, ${isFirstPublish ? tx`now()` : null}),
+          first_published_at = ${firstPublishedAt}, published_at = ${shownAt},
           source_path = ${sourcePath}, body_md = ${body}, body_html = ${bodyHtml},
           content_hash = ${contentHash}, comments_enabled = ${data.comments !== false},
           email = ${Boolean(data.email)}, updated_at = now()
@@ -189,11 +195,11 @@ export async function syncPost(
       const [inserted] = await tx`
         insert into post (
           slug, title, subtitle, level, description, summary, answers, faq,
-          series_id, series_order, status, publish_at, published_at,
+          series_id, series_order, status, publish_at, first_published_at, published_at,
           source_path, body_md, body_html, content_hash, comments_enabled, email
         ) values (
           ${slug}, ${v.title}, ${v.subtitle}, ${v.level}, ${v.description}, ${v.summary}, ${v.answers}, ${v.faq},
-          ${v.seriesId}, ${v.seriesOrder}, ${status}, ${v.publishAt}, ${isFirstPublish ? tx`now()` : null},
+          ${v.seriesId}, ${v.seriesOrder}, ${status}, ${v.publishAt}, ${firstPublishedAt}, ${shownAt},
           ${sourcePath}, ${body}, ${bodyHtml}, ${contentHash}, ${data.comments !== false}, ${Boolean(data.email)}
         )
         returning id
@@ -204,7 +210,7 @@ export async function syncPost(
 
     // Old addresses redirect here: every slug in previous_slugs, plus the
     // slug a published post had until now (a rename made outside the Studio).
-    const redirectFrom = [...previousSlugs, ...(previousSlug && existing?.published_at && !previousSlugs.includes(previousSlug) ? [previousSlug] : [])];
+    const redirectFrom = [...previousSlugs, ...(previousSlug && existing?.first_published_at && !previousSlugs.includes(previousSlug) ? [previousSlug] : [])];
     await writeRedirects(tx, "post", postId, slug, redirectFrom);
 
     const diagramIds: string[] = [];
@@ -241,4 +247,15 @@ export async function syncPost(
   });
 
   return { action: "synced", ...base, id: postId };
+}
+
+// publish_at from frontmatter: YAML gives a Date for an unquoted date, a
+// string for a quoted one or the Studio's "2026-12-01T10:00".
+function parsePublishAt(value: unknown, filePath: string): Date | null {
+  if (value === undefined || value === null || value === "") return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.getTime())) {
+    throw new ValidationError(`Invalid "publish_at" in ${filePath}: "${String(value)}" isn't a date (use 2026-12-01 or 2026-12-01T10:00)`);
+  }
+  return date;
 }

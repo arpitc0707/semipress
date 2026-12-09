@@ -180,3 +180,46 @@ for (const [label, front] of [
     );
   });
 }
+
+test("publish_at overrides the shown date; clearing it brings back the first-publish time", { skip: !RUN_DB_TESTS }, async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-test-"));
+  const postDir = path.join(dir, "posts", "dated-post");
+  await fs.mkdir(postDir, { recursive: true });
+  const postFile = path.join(postDir, "post.md");
+  const write = (lines: string[]) =>
+    fs.writeFile(postFile, ["---", "title: Dated", "slug: dated-post", ...lines, "---", "", "Body.", ""].join("\n"));
+  const sql = getSql();
+  const row = async () => (await sql`select published_at, first_published_at from post where slug = 'dated-post'`)[0];
+  try {
+    // A draft has no dates, even with publish_at set.
+    await write(["status: draft", "publish_at: 2024-05-01"]);
+    await syncPost(postFile, dir);
+    assert.deepEqual(await row(), { published_at: null, first_published_at: null });
+
+    // Publishing records the real moment and shows publish_at.
+    await write(["status: published", "publish_at: 2024-05-01"]);
+    await syncPost(postFile, dir);
+    const published = await row();
+    assert.ok(Date.now() - published.first_published_at.getTime() < 60_000);
+    assert.equal(published.published_at.toISOString(), "2024-05-01T00:00:00.000Z");
+
+    // Changing it moves the shown date; the first-publish time stays.
+    await write(["status: published", 'publish_at: "2024-06-02T09:30:00Z"']);
+    await syncPost(postFile, dir);
+    const moved = await row();
+    assert.equal(moved.published_at.toISOString(), "2024-06-02T09:30:00.000Z");
+    assert.equal(moved.first_published_at.getTime(), published.first_published_at.getTime());
+
+    // Clearing it shows the first-publish time again.
+    await write(["status: published"]);
+    await syncPost(postFile, dir);
+    const cleared = await row();
+    assert.equal(cleared.published_at.getTime(), published.first_published_at.getTime());
+
+    // A bad date is rejected, even on a dry run.
+    await write(["status: published", "publish_at: next tuesday"]);
+    await assert.rejects(() => syncPost(postFile, dir, { dryRun: true }), /Invalid "publish_at".*isn't a date/);
+  } finally {
+    await sql`delete from post where slug = 'dated-post'`;
+  }
+});

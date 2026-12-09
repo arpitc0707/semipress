@@ -63,10 +63,12 @@ of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
 cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 `site_setting` (see *Links to a previous site*), `0013` `site_url` on
 `site_setting` (see *Search engines*), and `0014` `social_image_url` on
-`site_setting` (see *Link previews and the feed*). 0008 and 0009 are a
+`site_setting` (see *Link previews and the feed*), and `0015`
+`first_published_at` on `post` (see *Status and publish date*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0014 applied (0010–0014 on 2026-12-08 and 2026-12-09). A new
+hosted project has 0001–0014 applied (0010–0014 on 2026-12-08 and 2026-12-09);
+0015 must be applied before the next `semi publish`. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -271,6 +273,24 @@ nothing needs publishing:
   `synced` to match what the dry run's `wouldSync` said.
 - A post counts as changed when its text or any diagram it references changed.
   Changing the watermark image re-renders every diagram.
+
+#### Status and publish date
+
+- **Status.** `draft` (the default when a post has none) or `published`; only
+  published posts appear on the site. `scheduled` is accepted but does
+  nothing yet: the post stays off the site like a draft. The Studio offers
+  Draft and Published, plus Scheduled only for a file that already says it.
+  Scheduling is on the roadmap.
+- **Publish date (`publish_at`).** Overrides the date the site shows for a
+  post, for example the date it first appeared elsewhere. The site orders
+  posts by that same date, so it also moves the post in the home list and the
+  feed, and its link preview reports it. Publishing keeps the real moment the
+  post first went live in `first_published_at` (migration 0015), and
+  `published_at` holds the date shown: `publish_at` when set, otherwise that
+  moment. Clear the field and publish to show the real date again. It doesn't
+  schedule: a published post with a future date is live now and shows the
+  future date. In a feed reader, a post whose date changes keeps its address
+  as its id, so it isn't sent again.
 
 #### Renaming and removing
 

@@ -6,6 +6,7 @@ import { slugify } from "@/lib/slug";
 import type { FrontmatterField } from "@semipress/cli/lib";
 import type { SeriesOption } from "@/lib/series";
 import { INPUT } from "@/lib/ui";
+import { statusOptions, statusValue } from "@/lib/status";
 import { YamlBox } from "./YamlBox";
 
 // datetime-local needs YYYY-MM-DDTHH:MM; a date-only value shows as midnight.
@@ -152,6 +153,8 @@ export function FieldControl({
 
   if (field.name === "series") {
     control = <SeriesSelect id={id} value={value} onChange={onChange} options={seriesOptions} />;
+  } else if (field.name === "status") {
+    control = <StatusSelect id={id} value={value} onChange={onChange} />;
   } else if (field.type.includes("|")) {
     const options = field.type.split("|").map((s) => s.trim());
     control = (
@@ -202,5 +205,17 @@ export function FieldControl({
       {control}
       {field.description && <p className="text-xs text-muted">{field.description}</p>}
     </div>
+  );
+}
+
+function StatusSelect({ id, value, onChange }: { id: string; value: unknown; onChange: (value: unknown) => void }) {
+  return (
+    <select id={id} value={statusValue(value)} onChange={(e) => onChange(e.target.value)} className={INPUT}>
+      {statusOptions(value).map((o) => (
+        <option key={o} value={o}>
+          {o === "scheduled" ? "scheduled (not supported yet)" : o}
+        </option>
+      ))}
+    </select>
   );
 }
