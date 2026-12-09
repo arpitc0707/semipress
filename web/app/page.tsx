@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site";
+import { socialMetadata } from "@/lib/social";
 import { getRecentPosts } from "@/lib/posts";
 import { Hero } from "@/components/home/Hero";
 import { PostListItem } from "@/components/PostListItem";
 import { Subscribe } from "@/components/Subscribe";
 
 export const revalidate = 300;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return socialMetadata(await getSiteSettings(), { path: "/" });
+}
 
 export default async function Home() {
   const [settings, posts] = await Promise.all([getSiteSettings(), getRecentPosts(20)]);

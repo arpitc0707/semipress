@@ -22,6 +22,7 @@ export type SiteSettings = {
   logoUrl: string | null;
   iconUrl: string | null;
   faviconUrl: string | null;
+  socialImageUrl: string | null; // site.yml images.social: the link-preview image
   themeCss: string | null; // from site.yml's theme; null keeps the built-in look
 };
 
@@ -35,7 +36,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
   const { data, error } = await supabase
     .from("site_setting")
     .select(
-      "site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_html, description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url, theme_css",
+      "site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_html, description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url, social_image_url, theme_css",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -58,6 +59,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     logo_url: string | null;
     icon_url: string | null;
     favicon_url: string | null;
+    social_image_url: string | null;
     theme_css: string | null;
   };
   return {
@@ -77,6 +79,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
     logoUrl: row.logo_url,
     iconUrl: row.icon_url,
     faviconUrl: row.favicon_url,
+    socialImageUrl: row.social_image_url,
     themeCss: row.theme_css || null,
   };
 });

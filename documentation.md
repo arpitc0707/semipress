@@ -61,11 +61,13 @@ across), `0009`, which drops `bio_md` / `bio_html`, `0010`
 and `series`, and one `redirect` table for every kind (old path → exactly one
 of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
 cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
-`site_setting` (see *Links to a previous site*), and `0013` `site_url` on
-`site_setting` (see *Search engines*). 0008 and 0009 are a
+`site_setting` (see *Links to a previous site*), `0013` `site_url` on
+`site_setting` (see *Search engines*), and `0014` `social_image_url` on
+`site_setting` (see *Link previews and the feed*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0013 applied (0010–0013 on 2026-12-08). A new
+hosted project has 0001–0013 applied (0010–0013 on 2026-12-08); 0014 must be
+applied before a site that reads it runs against that project. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -165,15 +167,15 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 85 unit tests plus 23 DB-gated ones that run only with
+`cli`: 87 unit tests plus 23 DB-gated ones that run only with
 `SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
-Postgres with the migrations applied works (on 2026-12-08 all 108 passed
+Postgres with the migrations applied works (on 2026-12-08 all 110 passed
 against one, with a stub `storage.buckets` table for `0006`). `studio`: 133
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
-[The Studio](#the-studio)). `web`: 29 unit tests (helpers and data layer;
+[The Studio](#the-studio)). `web`: 37 unit tests (helpers and data layer;
 DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
@@ -347,6 +349,32 @@ database unreachable). `robots.txt` still works without the database;
 `sitemap.xml` returns an error until it's back. A build (deploy) fails while
 the database is unreachable, which leaves the previous deploy live.
 
+#### Link previews and the feed
+
+Every page tells link previews (LinkedIn, X, Slack, iMessage; Open Graph and
+X card tags) and search engines what to show, from `web/lib/social.ts`:
+
+- **Home page:** the site title, the search description (`description`) and
+  the link preview image (`images.social`: PNG or JPG, ideally 1200 × 630,
+  uploaded with the other site images).
+- **Posts:** the post's title, its description (else subtitle, else
+  summary), its first diagram as the image (else the site's), and its
+  publish date; previews show the site title as the site name.
+- **Pages and series:** their own title and description, with the site's
+  image.
+- **Canonical address:** every page names its own address on `site_url`, so
+  a copy on a `*.vercel.app` address or with tracking parameters counts as the
+  same page. Without `site_url`, Next.js uses the deploy's own address.
+
+In the Studio, the description and image are under Site → Search and
+sharing; the site title is under General.
+
+`/feed` (`web/app/feed/route.ts`, built by `web/lib/feed.ts`) is an RSS 2.0
+feed of the 20 newest published posts with their full text (links and images
+made absolute), the post's description, publish date and the site-wide
+author. Every page links to it, so feed readers find it from the site's
+address. It's cached for five minutes like the pages.
+
 #### Search engines
 
 `/robots.txt` (`web/app/robots.ts`) allows every crawler except the ones that
@@ -510,7 +538,7 @@ navbar itself always shows), `creator_bio` (Markdown, under the description;
 `bio` is its old name), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
 `subscribe_url`, `site_url` (your site's public address, used for links in
 newsletter copies and the sitemap), `previous_site_url` (see *Links to a
-previous site*), `empty_state`, `images` (`logo`, `icon`, `favicon`,
+previous site*), `empty_state`, `images` (`logo`, `icon`, `favicon`, `social`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see
 `CLAUDE.md`'s Content folder section for the shape. Edit it in the
 Studio's Site tab, or directly with any editor.

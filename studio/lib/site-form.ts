@@ -10,7 +10,8 @@ type Section = { title: string; fields: string[] };
 // Field names are schema names (cli/src/schema.ts); labels and hints come from
 // the schema. Theme is its own section, after these.
 export const SITE_SECTIONS: Section[] = [
-  { title: "General", fields: ["site_title", "site_url", "previous_site_url", "description", "author", "home_label", "empty_state"] },
+  { title: "General", fields: ["site_title", "site_url", "previous_site_url", "author", "home_label", "empty_state"] },
+  { title: "Search and sharing", fields: ["description", "images.social"] },
   { title: "Homepage", fields: ["hero.headline", "hero.subheadline", "creator_bio"] },
   { title: "Navigation", fields: ["nav"] },
   { title: "Footer", fields: ["footer.copyright", "footer.links"] },
@@ -20,7 +21,7 @@ export const SITE_SECTIONS: Section[] = [
 
 export const LINK_FIELDS = new Set(["nav", "footer.links"]);
 export const TEXTAREA_FIELDS = new Set(["creator_bio"]);
-export const IMAGE_FIELDS = new Set(["images.logo", "images.icon", "images.favicon", "images.watermark"]);
+export const IMAGE_FIELDS = new Set(["images.logo", "images.icon", "images.favicon", "images.watermark", "images.social"]);
 
 export function getPath(data: Record<string, unknown>, name: string): unknown {
   return name.split(".").reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), data);
@@ -85,6 +86,11 @@ export function siteChanges(
   return changes;
 }
 
-// Image files a field accepts: the watermark can't be an .ico.
+// Image files a field accepts: the watermark can't be an .ico, and link
+// previews only reliably show PNG and JPG.
 export const imageChoices = (field: string, files: string[]) =>
-  field === "images.watermark" ? files.filter((f) => !f.toLowerCase().endsWith(".ico")) : files;
+  field === "images.watermark"
+    ? files.filter((f) => !f.toLowerCase().endsWith(".ico"))
+    : field === "images.social"
+      ? files.filter((f) => /\.(png|jpe?g)$/i.test(f))
+      : files;

@@ -130,3 +130,11 @@ test("rejects a previous_site_url with a path, even on a dry run", async () => {
   );
   await assert.rejects(() => syncSite(siteFile, { dryRun: true }), /previous_site_url/);
 });
+
+test("rejects a link preview image that isn't PNG or JPG, even on a dry run", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-site-test-"));
+  await fs.writeFile(path.join(dir, "share.svg"), "<svg/>");
+  const siteFile = path.join(dir, "site.yml");
+  await fs.writeFile(siteFile, yaml.dump({ site_title: "T", hero: { headline: "x" }, nav: [], bio: "b", images: { social: "share.svg" } }));
+  await assert.rejects(() => syncSite(siteFile, { dryRun: true }), /images\.social.*\.png, \.jpg, \.jpeg/);
+});

@@ -29,6 +29,7 @@ test("changes are per top-level key; blanks and empty sections are removed", () 
 test("the watermark can't be an .ico", () => {
   assert.deepEqual(imageChoices("images.watermark", ["a.png", "b.ico"]), ["a.png"]);
   assert.deepEqual(imageChoices("images.favicon", ["a.png", "b.ico"]), ["a.png", "b.ico"]);
+  assert.deepEqual(imageChoices("images.social", ["a.png", "b.JPG", "c.jpeg", "d.svg", "e.webp", "f.ico"]), ["a.png", "b.JPG", "c.jpeg"]);
 });
 
 test("a file that still says `bio` shows it as the creator bio and renames it when edited", () => {

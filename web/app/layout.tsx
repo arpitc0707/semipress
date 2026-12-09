@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Source_Serif_4, Inter } from "next/font/google";
 import { DEFAULT_HOME_LABEL, getSiteSettings } from "@/lib/site";
+import { socialMetadata } from "@/lib/social";
 import { Navbar } from "@/components/nav/Navbar";
 import { Footer } from "@/components/Footer";
 import "./globals.css";
@@ -29,13 +30,20 @@ async function loadSettings() {
   }
 }
 
+const pick = ({ openGraph, twitter }: Metadata): Metadata => ({ openGraph, twitter });
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await loadSettings();
   const siteTitle = settings?.siteTitle;
   return {
+    // site_url makes canonical and preview addresses absolute; without it
+    // Next.js uses the deploy's own address.
+    metadataBase: settings?.siteUrl ? new URL(settings.siteUrl) : undefined,
     title: siteTitle ? { default: siteTitle, template: `%s | ${siteTitle}` } : undefined,
     description: settings?.description ?? undefined,
     icons: settings?.faviconUrl ? { icon: settings.faviconUrl } : undefined,
+    // Defaults for pages that set none (each page passes its own path).
+    ...(settings ? pick(socialMetadata(settings, { path: "/" })) : {}),
   };
 }
 

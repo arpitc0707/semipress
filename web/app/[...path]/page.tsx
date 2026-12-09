@@ -2,6 +2,8 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getPageBySlug } from "@/lib/pages";
 import { getRedirect } from "@/lib/redirects";
+import { getSiteSettings } from "@/lib/site";
+import { socialMetadata } from "@/lib/social";
 import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { PostBody } from "@/components/post/PostBody";
 
@@ -17,9 +19,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { path } = await params;
   if (path.length !== 1) return {};
-  const page = await getPageBySlug(path[0]);
+  const [page, settings] = await Promise.all([getPageBySlug(path[0]), getSiteSettings()]);
   if (!page) return {};
-  return { title: page.title, description: page.description ?? undefined };
+  return {
+    title: page.title,
+    description: page.description ?? undefined,
+    ...socialMetadata(settings, { path: `/${path[0]}`, title: page.title, description: page.description }),
+  };
 }
 
 export default async function GenericPage({

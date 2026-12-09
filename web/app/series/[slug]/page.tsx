@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { DEFAULT_EMPTY_STATE, getSiteSettings } from "@/lib/site";
 import { getSeriesBySlug, getSeriesPosts } from "@/lib/series";
 import { getRedirect } from "@/lib/redirects";
+import { socialMetadata } from "@/lib/social";
 import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { PostListItem } from "@/components/PostListItem";
 
@@ -17,7 +18,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const series = await getSeriesBySlug(slug);
   if (!series) return {};
-  return { title: series.title, description: series.blurb ?? undefined };
+  const settings = await getSiteSettings();
+  return {
+    title: series.title,
+    description: series.blurb ?? undefined,
+    ...socialMetadata(settings, { path: `/series/${slug}`, title: series.title, description: series.blurb }),
+  };
 }
 
 export default async function SeriesPage({

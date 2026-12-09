@@ -11,11 +11,11 @@ import { FONT_TYPES, resolveThemeFonts, themeCss, validateTheme, type Theme } fr
 
 type NavItem = { label: string; href: string };
 
-const IMAGE_KEYS = ["logo", "icon", "favicon", "watermark"] as const;
+const IMAGE_KEYS = ["logo", "icon", "favicon", "watermark", "social"] as const;
 type ImageKey = (typeof IMAGE_KEYS)[number];
 // Images the web app displays; they are uploaded to Storage. The watermark is
 // only read locally by the diagram renderer, so it is never uploaded.
-const UPLOADED_IMAGE_KEYS = ["logo", "icon", "favicon"] as const;
+const UPLOADED_IMAGE_KEYS = ["logo", "icon", "favicon", "social"] as const;
 
 const IMAGE_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -27,6 +27,8 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 // sharp (the watermark compositor) cannot take an .ico.
 const WATERMARK_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg"]);
+// Link previews (LinkedIn, X, Slack, iMessage) don't all show SVG or WebP.
+const SOCIAL_EXTENSIONS = new Set([".png", ".jpg", ".jpeg"]);
 
 const SITE_ASSETS_BUCKET = "site-assets";
 
@@ -136,7 +138,8 @@ export async function resolveSiteImages(
       throw new ValidationError(`Invalid "images.${key}" in ${siteFile}: "${rel}" must be inside the content folder`);
     }
     const ext = path.extname(absPath).toLowerCase();
-    const allowed = key === "watermark" ? WATERMARK_EXTENSIONS : new Set(Object.keys(IMAGE_TYPES));
+    const allowed =
+      key === "watermark" ? WATERMARK_EXTENSIONS : key === "social" ? SOCIAL_EXTENSIONS : new Set(Object.keys(IMAGE_TYPES));
     if (!allowed.has(ext)) {
       throw new ValidationError(
         `Invalid "images.${key}" in ${siteFile}: "${rel}" must be one of ${[...allowed].join(", ")}`,
@@ -204,6 +207,7 @@ export async function syncSite(
     logo: null,
     icon: null,
     favicon: null,
+    social: null,
   };
   const storage = getStorageClient();
   for (const key of UPLOADED_IMAGE_KEYS) {
@@ -234,13 +238,13 @@ export async function syncSite(
   await sql`
     insert into site_setting (
       id, site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_md, creator_bio_html,
-      description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url,
+      description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url, social_image_url,
       theme_css, content_hash
     )
     values (
       1, ${data.site_title}, ${data.hero.headline}, ${subheadline}, ${sql.json(nav)}, ${sql.json(data.footer ?? {})}, ${bio}, ${bioHtml},
       ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.previous_site_url ?? null}, ${data.site_url?.replace(/\/$/, "") ?? null}, ${data.empty_state ?? null},
-      ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon},
+      ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon}, ${imageUrls.social},
       ${css || null}, ${contentHash}
     )
     on conflict (id) do update set
@@ -250,7 +254,7 @@ export async function syncSite(
       creator_bio_md = excluded.creator_bio_md, creator_bio_html = excluded.creator_bio_html,
       description = excluded.description, author = excluded.author, home_label = excluded.home_label,
       subscribe_url = excluded.subscribe_url, previous_site_url = excluded.previous_site_url, site_url = excluded.site_url, empty_state = excluded.empty_state,
-      logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url,
+      logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url, social_image_url = excluded.social_image_url,
       theme_css = excluded.theme_css, content_hash = excluded.content_hash, updated_at = now()
   `;
 

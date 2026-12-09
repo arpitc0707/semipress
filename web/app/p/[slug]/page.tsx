@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/site";
 import { getPostBySlug, getPublishedSlugs, getSeriesSiblings } from "@/lib/posts";
 import { getRedirect } from "@/lib/redirects";
+import { firstImage, socialMetadata } from "@/lib/social";
 import { fallbackToPreviousSite } from "@/lib/fallback-redirect";
 import { computeReadingTime } from "@/lib/reading-time";
 import { extractToc } from "@/lib/toc";
@@ -26,9 +27,21 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPostBySlug(slug);
+  const [post, settings] = await Promise.all([getPostBySlug(slug), getSiteSettings()]);
   if (!post) return {};
-  return { title: post.title, description: post.description ?? post.summary ?? undefined };
+  const description = post.description ?? post.subtitle ?? post.summary;
+  return {
+    title: post.title,
+    description: description ?? undefined,
+    ...socialMetadata(settings, {
+      path: `/p/${post.slug}`,
+      title: post.title,
+      description,
+      image: firstImage(post.body_html),
+      type: "article",
+      publishedTime: post.published_at,
+    }),
+  };
 }
 
 export default async function PostPage({
