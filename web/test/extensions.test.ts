@@ -10,6 +10,13 @@ const ext: RegisteredExtension = {
   web: {
     api: {
       greeting: { GET: (_req, ctx) => Response.json({ settings: ctx.settings, params: ctx.params, q: ctx.searchParams.get("q") }) },
+      welcome: {
+        POST: async (_req, ctx) => {
+          if (!ctx.mailConfigured) return Response.json({ sent: false });
+          const { id } = await ctx.sendMail({ to: "a@b.com", subject: "Hi", html: "<p>Hi</p>" });
+          return Response.json({ sent: true, id });
+        },
+      },
       boom: { GET: () => { throw new Error("secret detail"); } },
     },
   },
@@ -66,4 +73,17 @@ test("a thrown error is a 500 without its details", async () => {
 
 test("toSearchParams keeps repeated keys", () => {
   assert.equal(toSearchParams({ a: "1", b: ["2", "3"], c: undefined }).toString(), "a=1&b=2&b=3");
+});
+
+test("routes get sendMail and mailConfigured", async () => {
+  const sent: string[] = [];
+  const mail = { configured: true, sendMail: async (m: { to: string }) => (sent.push(m.to), { id: "m1" }) };
+  const req = (m?: typeof mail) => dispatchApi({
+    registry: [ext], id: "hello", path: ["welcome"], method: "POST",
+    request: new Request("http://x/api/ext/hello/welcome", { method: "POST" }),
+    lookup: on, site, supabase: {}, env: { HELLO_API_KEY: "k" }, mail: m,
+  });
+  assert.deepEqual(await (await req(mail)).json(), { sent: true, id: "m1" });
+  assert.deepEqual(sent, ["a@b.com"]);
+  assert.deepEqual(await (await req()).json(), { sent: false });
 });

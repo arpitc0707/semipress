@@ -1,7 +1,8 @@
 // web/lib/extensions.ts
 // Finds an extension's route or page for a request and builds its context.
 // Kept free of Next.js imports so it can be unit-tested. See the design's §7–§8.
-import type { HttpMethod, RegisteredExtension, WebContext, WebExtension } from "@semipress/extension-api";
+import { isMailError, type HttpMethod, type RegisteredExtension, type WebContext, type WebExtension } from "@semipress/extension-api";
+import { NO_MAIL, type Mail } from "./mail";
 
 export type SettingsLookup = (id: string) => Promise<{ enabled: boolean; settings: unknown }>;
 type Env = Record<string, string | undefined>;
@@ -29,6 +30,7 @@ export async function resolveTarget<T>(opts: {
   site: WebContext["site"];
   supabase: unknown;
   env?: Env;
+  mail?: Mail;
   pick: (web: WebExtension, key: string) => T | undefined;
 }): Promise<Resolved<T>> {
   const ext = opts.registry.find((e) => e.id === opts.id);
@@ -39,7 +41,16 @@ export async function resolveTarget<T>(opts: {
   if (!enabled) return { kind: "not-found" };
   const missing = missingSecrets(ext, opts.env);
   if (missing.length) return { kind: "unavailable", missing };
-  return { kind: "ok", target, ctx: { settings, params, searchParams: opts.searchParams, site: opts.site, supabase: opts.supabase } };
+  const mail = opts.mail ?? NO_MAIL;
+  return {
+    kind: "ok",
+    target,
+    ctx: {
+      settings, params, searchParams: opts.searchParams, site: opts.site, supabase: opts.supabase,
+      sendMail: (m) => mail.sendMail(m),
+      mailConfigured: mail.configured,
+    },
+  };
 }
 
 export async function dispatchApi(opts: {
@@ -52,6 +63,7 @@ export async function dispatchApi(opts: {
   site: WebContext["site"];
   supabase: unknown;
   env?: Env;
+  mail?: Mail;
 }): Promise<Response> {
   const where = `/api/ext/${opts.id}/${opts.path.join("/")}`;
   const r = await resolveTarget({ ...opts, searchParams: new URL(opts.request.url).searchParams, pick: (web, key) => web.api?.[key] });
@@ -65,7 +77,7 @@ export async function dispatchApi(opts: {
   try {
     return await handler(opts.request, r.ctx);
   } catch (err) {
-    console.error(`Extension "${opts.id}" failed on ${opts.method} ${where}:`, err);
+    console.error(`Extension "${opts.id}" failed on ${opts.method} ${where}:`, isMailError(err) ? `MailError ${err.code}: ${err.message}` : err);
     return Response.json({ error: "Something went wrong." }, { status: 500 });
   }
 }

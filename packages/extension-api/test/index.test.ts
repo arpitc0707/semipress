@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ID_RE, SettingsError, escapeHtml, parseWidgetMarker, secretPrefix, settingsError, tablePrefix, widgetHtml } from "../src/index.ts";
+import { ID_RE, isMailError, SettingsError, escapeHtml, parseWidgetMarker, secretPrefix, settingsError, tablePrefix, widgetHtml } from "../src/index.ts";
 
 test("ids are lowercase words joined by single hyphens", () => {
   for (const ok of ["hello", "my-ext", "a1"]) assert.ok(ID_RE.test(ok), ok);
@@ -38,4 +38,11 @@ test("parseWidgetMarker rejects malformed markers", () => {
   assert.equal(parseWidgetMarker("hello:greet", "not json"), null);
   assert.equal(parseWidgetMarker("hello:greet", "[1]"), null);
   assert.deepEqual(parseWidgetMarker("hello:greet", null), { id: "hello", name: "greet", props: {} });
+});
+
+test("isMailError recognises a MailError by name and code", () => {
+  const err = Object.assign(new Error("x"), { name: "MailError", code: "rejected" });
+  assert.ok(isMailError(err));
+  assert.ok(!isMailError(new Error("x")));
+  assert.ok(!isMailError("MailError"));
 });

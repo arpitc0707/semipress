@@ -14,7 +14,7 @@ function extensionPackages(): string[] {
 }
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@semipress/extension-api", ...extensionPackages()],
+  transpilePackages: ["@semipress/extension-api", "@semipress/mail", ...extensionPackages()],
   async rewrites() {
     // /p/<slug>.md is the post as plain Markdown. /p/[slug] owns that path, so
     // it's served by its own route, checked before the dynamic post page.
