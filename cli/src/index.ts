@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { publishContent } from "./publish.js";
+// publish, schema and studio import the generated extension registry, which
+// imports every installed extension package. They're loaded only when their
+// command runs, so a missing or broken package can't break the other commands
+// (`semi extension regenerate` and `remove` in particular).
 import type { SyncAction } from "./sync/shared.js";
 import { closeSql } from "./db.js";
-import { getSchema, formatSchemaHuman } from "./schema.js";
 import { ConfigError, classifyError, UsageError } from "./errors.js";
-import { runStudio } from "./studio-command.js";
 import { addExtension, checkRegistries, listExtensions, npmInstaller, regenerate, removeExtension } from "./extensions/commands.js";
 import { repoRoot } from "./extensions/paths.js";
 
@@ -96,7 +97,11 @@ async function runExtension(args: string[]): Promise<void> {
     const r = await removeExtension({ repoRoot: root, contentDir, id: target, installer: npmInstaller(root) });
     out(r, [
       `Removed ${r.package}.`,
-      r.siteEntryRemoved ? `Took extensions.${target} out of site.yml.` : `Take extensions.${target} out of your site.yml.`,
+      r.siteEntryRemoved
+        ? `Took extensions.${target} out of site.yml.`
+        : r.siteEntryError
+          ? `Couldn't edit site.yml (${r.siteEntryError}); take extensions.${target} out of site.yml yourself.`
+          : `Take extensions.${target} out of your site.yml, if it's there.`,
       `Its content folder (${r.folder}) and its database tables (${r.tablePrefix}*) were left as they are.`,
       "Commit this Semipress folder and redeploy your site.",
     ].join("\n"));
@@ -148,6 +153,7 @@ async function runPublish(args: string[]): Promise<void> {
     throw new UsageError("Missing required flag: --content-dir <path>");
   }
 
+  const { publishContent } = await import("./publish.js");
   const result = await publishContent(contentDir, {
     dryRun,
     onItem: json ? undefined : (kind, item) => console.log(`${kind}: ${item.slug} (${describeAction(item.action, dryRun, item.previousSlug)})`),
@@ -167,12 +173,13 @@ async function runPublish(args: string[]): Promise<void> {
   );
 }
 
-function runSchema(args: string[]): void {
+async function runSchema(args: string[]): Promise<void> {
   const { json, help } = parseFlags(args);
   if (help) {
     console.log(SCHEMA_HELP);
     return;
   }
+  const { getSchema, formatSchemaHuman } = await import("./schema.js");
   const schema = getSchema();
   if (json) {
     console.log(JSON.stringify({ ok: true, command: "schema", schema }));
@@ -193,10 +200,11 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "schema") {
-    runSchema(rest);
+    await runSchema(rest);
     return;
   }
   if (command === "studio") {
+    const { runStudio } = await import("./studio-command.js");
     await runStudio(rest);
     return;
   }

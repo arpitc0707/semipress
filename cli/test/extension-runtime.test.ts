@@ -49,6 +49,9 @@ test("folders must stay inside the content folder, out of core folders and apart
   assert.throws(folder("/abs"), /must be a folder inside the content folder/);
   assert.throws(folder("."), /must be a folder inside the content folder/);
   assert.throws(folder("posts/hello"), /can't be inside posts\//);
+  // Case-insensitive file systems (macOS, Windows) treat Posts/ as posts/.
+  assert.throws(folder("Posts/hello"), /can't be inside Posts\//);
+  assert.throws(folder("DRAFTS"), /can't be inside DRAFTS\//);
   assert.throws(
     () => resolveEnabled({ extensions: { hello: { folder: "x" }, other: { folder: "x/y" } } }, "site.yml", installed),
     /"other" and "hello" both use the folder/,

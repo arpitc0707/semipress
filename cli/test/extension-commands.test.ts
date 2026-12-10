@@ -143,3 +143,46 @@ test("remove uninstalls, regenerates and removes the entry, leaving content alon
   assert.equal(await fs.readFile(path.join(content, "hello", "a.md"), "utf8"), "A");
   await assert.rejects(removeExtension({ repoRoot: root, contentDir: content, id: "hello", installer }), /isn't installed/);
 });
+
+test("remove with a broken site.yml fails before anything changes", async () => {
+  const { root, content, installer, calls } = await setup();
+  await addExtension({ repoRoot: root, contentDir: content, spec: "hello", installer });
+  const extensionsJson = await fs.readFile(path.join(root, "extensions.json"), "utf8");
+  const generated = await fs.readFile(path.join(root, "cli/src/extensions.generated.ts"), "utf8");
+  await fs.writeFile(path.join(content, "site.yml"), "a: [1\nb: : 2\n");
+  await assert.rejects(removeExtension({ repoRoot: root, contentDir: content, id: "hello", installer }), ConfigError);
+  assert.ok(!calls.includes("uninstall semipress-ext-hello"));
+  assert.equal(await fs.readFile(path.join(root, "extensions.json"), "utf8"), extensionsJson);
+  assert.equal(await fs.readFile(path.join(root, "cli/src/extensions.generated.ts"), "utf8"), generated);
+});
+
+test("remove updates extensions.json and the registries before it uninstalls the package", async () => {
+  const { root, content, installer } = await setup();
+  await addExtension({ repoRoot: root, contentDir: content, spec: "hello", installer });
+  let seen = "";
+  const watching: Installer = {
+    install: installer.install,
+    async uninstall(pkg) {
+      seen = await fs.readFile(path.join(root, "extensions.json"), "utf8");
+      await installer.uninstall(pkg);
+    },
+  };
+  await removeExtension({ repoRoot: root, contentDir: content, id: "hello", installer: watching });
+  assert.deepEqual(JSON.parse(seen), { extensions: [] });
+});
+
+test("when the site.yml edit fails after the package is removed, remove reports it instead of throwing", async () => {
+  const { root, content, installer, calls } = await setup();
+  await addExtension({ repoRoot: root, contentDir: content, spec: "hello", installer });
+  const site = path.join(content, "site.yml");
+  await fs.chmod(site, 0o444);
+  try {
+    const result = await removeExtension({ repoRoot: root, contentDir: content, id: "hello", installer });
+    assert.equal(result.siteEntryRemoved, false);
+    assert.match(result.siteEntryError ?? "", /./);
+    assert.ok(calls.includes("uninstall semipress-ext-hello"));
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, "extensions.json"), "utf8")), { extensions: [] });
+  } finally {
+    await fs.chmod(site, 0o644);
+  }
+});

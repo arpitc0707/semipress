@@ -24,7 +24,12 @@ export async function readExtensionsFile(repoRoot: string): Promise<ExtensionsFi
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { extensions: [] };
     throw err;
   }
-  const data = JSON.parse(raw) as Partial<ExtensionsFile>;
+  let data: Partial<ExtensionsFile>;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new ConfigError(`${EXTENSIONS_FILE} in ${repoRoot} isn't valid JSON (${(err as Error).message}). Fix it, or restore it from Git.`);
+  }
   if (!Array.isArray(data?.extensions)) throw new ConfigError(`${EXTENSIONS_FILE} must hold { "extensions": [...] }.`);
   return { extensions: data.extensions };
 }

@@ -94,17 +94,45 @@ export async function addExtension(opts: { repoRoot: string; contentDir?: string
   return { id: info.id, package: pkg, secrets: meta.secrets ?? [], migrations: await migrationsOf(info), siteEntry };
 }
 
-export async function removeExtension(opts: { repoRoot: string; contentDir?: string; id: string; installer: Installer }) {
+export type RemoveResult = {
+  package: string;
+  folder: string;
+  tablePrefix: string;
+  siteEntryRemoved: boolean;
+  /** Set when the package was removed but taking its entry out of site.yml failed. */
+  siteEntryError?: string;
+};
+
+// Order: check site.yml first (a broken one fails before anything changes),
+// then extensions.json and the registries, then npm uninstall, then the
+// site.yml entry. A failure on that last step doesn't undo the removal: the
+// result says so and the command tells the author to edit site.yml.
+export async function removeExtension(opts: { repoRoot: string; contentDir?: string; id: string; installer: Installer }): Promise<RemoveResult> {
   const { repoRoot, contentDir, id, installer } = opts;
   const file = await readExtensionsFile(repoRoot);
   const entry = file.extensions.find((e) => e.id === id);
   if (!entry) throw new ConfigError(`The extension "${id}" isn't installed. Run \`semi extension list\` to see what is.`);
-  await installer.uninstall(entry.package);
+  const siteYml = contentDir ? path.join(contentDir, "site.yml") : undefined;
+  const hasEntry = siteYml ? await hasSiteEntry(siteYml, id) : false;
   file.extensions = file.extensions.filter((e) => e.id !== id);
   await writeExtensionsFile(repoRoot, file);
   await writeRegistries(repoRoot, await installedInfos(repoRoot));
-  const siteEntryRemoved = contentDir ? await removeSiteEntry(path.join(contentDir, "site.yml"), id) : false;
-  return { package: entry.package, folder: `${id}/`, tablePrefix: tablePrefix(id), siteEntryRemoved };
+  try {
+    await installer.uninstall(entry.package);
+  } catch (err) {
+    throw new ConfigError(
+      `Took ${entry.package} out of extensions.json and the registry files, but npm couldn't uninstall it (${(err as Error).message}). Run \`npm uninstall ${entry.package}\` in your Semipress folder.`,
+    );
+  }
+  const result: RemoveResult = { package: entry.package, folder: `${id}/`, tablePrefix: tablePrefix(id), siteEntryRemoved: false };
+  if (siteYml && hasEntry) {
+    try {
+      result.siteEntryRemoved = await removeSiteEntry(siteYml, id);
+    } catch (err) {
+      result.siteEntryError = (err as Error).message;
+    }
+  }
+  return result;
 }
 
 export type ListRow = {

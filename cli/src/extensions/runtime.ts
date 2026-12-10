@@ -18,7 +18,7 @@ function normalizeFolder(raw: string, id: string, siteYmlPath: string): string {
     throw new ValidationError(`"extensions.${id}.folder" in ${siteYmlPath} must be a folder inside the content folder, such as "${id}/"`);
   }
   const top = posix.split("/")[0];
-  if ((CORE_FOLDERS as readonly string[]).includes(top)) {
+  if ((CORE_FOLDERS as readonly string[]).includes(top.toLowerCase())) {
     throw new ValidationError(`"extensions.${id}.folder" in ${siteYmlPath} can't be inside ${top}/, which Semipress itself uses`);
   }
   return posix;

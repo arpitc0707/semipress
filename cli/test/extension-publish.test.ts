@@ -92,3 +92,18 @@ test("taking an entry out of site.yml removes its settings row", { skip: !RUN_DB
   const result = await publishContent(dir, { dryRun: true, installed: [hello] });
   assert.deepEqual(result.extensions.map((i) => [i.slug, i.action]), [["hello/settings", "would-remove"]]);
 });
+
+test("with no extensions installed and none enabled, publishing never touches extension_setting", { skip: !RUN_DB_TESTS }, async () => {
+  const sql = getSql();
+  // Hide the table: any query against it would now fail.
+  await sql.unsafe("alter table extension_setting rename to extension_setting_hidden");
+  try {
+    const dir = await content("");
+    const dry = await publishContent(dir, { dryRun: true, installed: [] });
+    assert.deepEqual(dry.extensions, []);
+    const real = await publishContent(dir, { dryRun: false, installed: [] });
+    assert.deepEqual(real.extensions, []);
+  } finally {
+    await sql.unsafe("alter table extension_setting_hidden rename to extension_setting");
+  }
+});
