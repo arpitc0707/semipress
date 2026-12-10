@@ -34,7 +34,7 @@ project.
 **1. Clone and install.**
 
 ```bash
-git clone https://github.com/arpitc0707/semipress.git
+git clone https://github.com/semipress/semipress.git
 cd semipress
 npm ci
 npx playwright install chromium   # renders diagrams to PNG
