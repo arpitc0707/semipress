@@ -31,7 +31,8 @@ re-running on unchanged files is a no-op.
   (site title, hero headline and publication description, nav, creator bio).
 - **Validation** — slugs must be lowercase letters, digits and hyphens;
   posts and pages may not use a reserved slug (`p`, `series`, `topics`,
-  `feed`, `api`, `go`); series need a valid slug and a title; `site.yml`
+  `feed`, `api`, `go`, `ext`; `ext` is new with extensions, so rename an
+  existing page whose slug is `ext`); series need a valid slug and a title; `site.yml`
   needs `site_title` and `hero.headline`; `hero.subheadline` (string), `nav`
   (list of `{label, href}`), `creator_bio` (string; its old name `bio` is
   still accepted, but not both) and `footer` (`copyright` string, `links` list
@@ -663,7 +664,7 @@ An installed extension does nothing until `site.yml` has an entry for it
 checks its own `settings` and an error names the field. **Settings are public:** they are synced to the
 database and the site can read them, so never put a secret there. The folder
 must be inside the content folder, and can't be `posts`, `pages`, `series`,
-`diagrams`, `assets` or `drafts`, nor overlap another extension's folder. An
+`diagrams`, `assets` or `drafts` (in any letter case), nor overlap another extension's folder. An
 entry for an extension that isn't installed stops `semi publish` and tells you
 to run `semi extension add`.
 
@@ -681,8 +682,14 @@ publishing works before migration `0016` is applied.
 npm run semi -- extension remove hello --content-dir ~/my-publication
 ```
 
-This uninstalls the package, regenerates the registries and deletes the `site.yml` entry (Git keeps the old settings). It leaves
-the content folder and the extension's tables alone, and prints where they are.
+This checks `site.yml` can be edited (a broken one stops the command before
+anything changes), takes the extension out of `extensions.json`, regenerates
+the registries, uninstalls the package, then deletes the `site.yml` entry (Git
+keeps the old settings). If that last edit fails, the extension is still
+removed and the command says to take `extensions.<id>` out of `site.yml`
+yourself. It leaves the content folder and the extension's tables alone, and
+prints where they are. Both `add` and `remove` edit `site.yml` as text, so your
+comments and spacing stay as they were.
 
 ## Writing an extension
 
@@ -742,7 +749,22 @@ transaction), `dryRun` and `warn(message, file?)`, and returns items
 `container`), `html(node, ctx)` for the site (run at publish time),
 `email(node, ctx)` for the newsletter copy and an optional `check(node, ctx)`
 that returns a warning. `email` returns Markdown (or `null` to leave the directive out), because the newsletter keeps only plain
-semantic HTML. A post's saved version includes a fingerprint of the settings of the extensions whose directives it uses, so changing those settings re-renders it on the next publish.
+semantic HTML. That Markdown may hold directives too; after five nested levels
+they are left out. If `html`, `email` or `check` throws, publish stops with an
+error naming the extension, the directive and the file.
+
+The `node` (`DirectiveNode`) has `name`, `kind` (`leaf` or `container`),
+`attributes` (strings) and `children` (the container's Markdown syntax tree,
+empty for a leaf). The `ctx` (`DirectiveContext`) has the validated
+`settings`, `siteUrl` (`site_url` from `site.yml`, or `null`) and
+`renderChildren()`, which returns a container's children as HTML.
+
+The CLI part is compiled into the Studio's server code too (the Studio
+publishes with it). A native or heavy dependency may need adding to
+`serverExternalPackages` in `studio/next.config.ts`, as Semipress does for
+`sharp` and `playwright`.
+
+A post's saved version includes a fingerprint of the settings of the extensions whose directives it uses, so changing those settings re-renders it on the next publish.
 
 ### Directive widgets
 
@@ -771,7 +793,7 @@ export default defineWebExtension({
 `api.greeting` answers `/api/ext/hello/greeting/...`; `pages.notes` renders at
 `/ext/hello/notes/...` inside the site layout. The context has `settings`, the
 path segments after the key (`params`), `searchParams`, the site's title and
-address, and a read-only Supabase client. Extension pages are always dynamic (not cached). A missing secret answers `503`, an unknown or disabled extension `404`, and an error `500` with no details. Extension routes only exist for extensions that have a
+address, and a read-only Supabase client. Extension pages are always dynamic (not cached). Next's `notFound()` and `redirect()` work inside a page's `render`. A missing secret answers `503`, an unknown or disabled extension `404`, and an error `500` with no details. Extension routes only exist for extensions that have a
 `site.yml` entry.
 
 ### `./studio`: the panel
@@ -783,7 +805,10 @@ export default defineStudioExtension({ panel: { label: "Notes", entry: "panel/in
 The panel is a page in your package. The Studio adds a nav item with the label and
 loads the page in a sandboxed frame (`allow-scripts` only, no
 `allow-same-origin`), so it can't read the Studio's cookies or call its API.
-Files are served from `/ext-assets/<id>/` and can be read without the Studio cookie, because the sandboxed frame sends none. The
+Files are served from `/ext-assets/<id>/` and can be read without the Studio cookie, because the sandboxed frame sends none. They carry a
+`Content-Security-Policy: sandbox allow-scripts` header (plus `allow-downloads`
+or `allow-popups` when the panel's `allow` lists them), so opening a panel file
+directly in a tab runs it in the same sandbox, never as the Studio. The
 panel talks to the Studio with `postMessage`: send `{ id, op, args }` and get back `{ id, ok, result }` or `{ id, ok: false, error }`. The operations:
 
 - `list({ dir? })`: files and folders in the extension's content folder.
@@ -793,7 +818,8 @@ panel talks to the Studio with `postMessage`: send `{ id, op, args }` and get ba
 - `context()`: the extension's settings and the site's theme.
 
 Paths are relative to the extension's folder. Absolute paths, any `..`, NUL bytes and anything that
-resolves (through symlinks) outside the folder are refused. Writes are plain file changes, so they show in the Studio's
+resolves (through symlinks) outside the folder are refused, and so is a
+symlink that points nowhere. Writes are plain file changes, so they show in the Studio's
 Git status like any edit. `panel/panel.js` in the example is a complete client.
 
 ### Migrations and testing

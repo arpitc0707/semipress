@@ -126,8 +126,17 @@ semi extension regenerate
    migrations to apply (§9), and "commit, then redeploy".
 
 `remove` reverses 1–4 and deletes the `site.yml` entry (Git keeps its old
-settings). It never deletes the extension's content folder or tables; it
-prints where they are.
+settings), in this order: check that `site.yml` parses (a broken one stops
+the command before anything changes); update `extensions.json` and
+regenerate the registries; `npm uninstall`; take the `site.yml` entry out. If
+that last edit fails, the command still succeeds (exit 0) and says to take
+`extensions.<id>` out of `site.yml` by hand. It never deletes the extension's
+content folder or tables; it prints where they are.
+
+Only `publish`, `schema` and `studio` load the generated CLI registry, and
+only when they run, so a missing or broken extension package never stops
+`semi extension regenerate` or `remove`. A corrupt `extensions.json` is a
+config error naming the file.
 
 `regenerate` rewrites the registries from `extensions.json` and changes
 nothing else.
@@ -180,7 +189,7 @@ extensions:
   never go here (§8), and the docs say so.
 - The content folder named by `folder` must be inside the content folder, not
   overlap a core folder (`posts/`, `pages/`, `series/`, `diagrams/`,
-  `assets/`, `drafts/`) or another extension's folder. `walkContent` skips
+  `assets/`, `drafts/`, in any letter case) or another extension's folder. `walkContent` skips
   extension folders.
 
 ## 5. Sync
@@ -240,6 +249,10 @@ directives: {
   rather than a new `::video` source.
 - `email` returns Markdown, not HTML: the newsletter keeps only plain
   semantic HTML, so the Markdown is rendered with the rest of the post.
+  Directives in it are rendered the same way, up to five nested levels;
+  deeper ones are dropped.
+- If `html`, `email` or `check` throws, publish fails with a validation
+  error naming the extension, the directive and the file.
 - A post's content hash includes a fingerprint of the settings of each
   extension whose directives it uses, so changing those settings re-renders
   the post on the next publish.
@@ -330,7 +343,12 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
   because a sandboxed frame's requests carry no cookie. It loads the entry in an `<iframe sandbox="allow-scripts">`
   (no `allow-same-origin`): the panel can't read the Studio's cookies, call
   its API routes or touch its DOM. Downloads and pop-ups are allowed only if
-  the panel declares them (`allow-downloads`, `allow-popups`).
+  the panel declares them (`allow-downloads`, `allow-popups`). Every file
+  from `/ext-assets/` carries `Content-Security-Policy: sandbox allow-scripts`
+  plus those declared extras, so a top-level visit to a panel file also runs
+  with an opaque origin, never the Studio's.
+- **Navigation data.** The Studio's root layout reads the enabled panels on
+  the server and passes them to the nav, so there is no extra request.
 - **File API, over `postMessage`.** The panel sends
   `{ id, op, args }`; the Studio replies `{ id, ok, result | error }`. The
   Studio only answers messages whose `source` is that panel's iframe window.
@@ -345,7 +363,11 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
 
   Every path is relative to the extension's content folder. The Studio
   rejects absolute paths, any `..` segment, and anything whose resolved real
-  path (after following symlinks) is outside the folder. Writes cap at 10 MB.
+  path (after following symlinks) is outside the folder. Each existing part
+  of the path is checked with `lstat`; a symlink must resolve inside the
+  folder, so a dangling symlink is refused too (a write would follow it).
+  Resolving a path never creates anything; the file operations create the
+  extension's folder on first use. Writes cap at 10 MB.
 - **Git.** Writes are ordinary file changes, so they appear in the Studio's
   Git status and Push button like any edit.
 - **Hosted later.** The protocol is the whole contract: a hosted Studio can
