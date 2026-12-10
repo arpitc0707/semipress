@@ -3,8 +3,10 @@ import { publishContent } from "./publish.js";
 import type { SyncAction } from "./sync/shared.js";
 import { closeSql } from "./db.js";
 import { getSchema, formatSchemaHuman } from "./schema.js";
-import { classifyError, UsageError } from "./errors.js";
+import { ConfigError, classifyError, UsageError } from "./errors.js";
 import { runStudio } from "./studio-command.js";
+import { addExtension, checkRegistries, listExtensions, npmInstaller, regenerate, removeExtension } from "./extensions/commands.js";
+import { repoRoot } from "./extensions/paths.js";
 
 const TOP_LEVEL_HELP = `semi — publish your content folder to Supabase
 
@@ -15,6 +17,7 @@ Commands:
   publish   Sync posts, pages, series, and site settings (site.yml) from a content folder into Supabase
   schema    Describe the content model: frontmatter fields, directives, reserved slugs
   studio    Open the local Studio to edit and publish posts
+  extension Install, remove and list extensions
 
 Run \`semi <command> --help\` for command-specific options and an example.`;
 
@@ -46,6 +49,77 @@ Options:
 
 Example:
   semi schema --json`;
+
+const EXTENSION_HELP = `semi extension — install, remove and list extensions
+
+Usage:
+  semi extension add <package> [--content-dir <path>] [--json]
+  semi extension remove <id> [--content-dir <path>] [--json]
+  semi extension list [--content-dir <path>] [--json] [--check]
+  semi extension regenerate
+
+<package> is anything npm installs: a package name, a Git URL or a local folder.
+With --content-dir, add also adds the extension's entry to site.yml and remove takes it out.
+--check fails if the generated registry files don't match extensions.json.
+
+Example:
+  semi extension add semipress-ext-hello --content-dir ~/my-publication
+
+After add or remove: commit the Semipress folder, then redeploy your site.
+
+Exit codes:
+  0 success   2 usage error   4 config error (refused or out of date)`;
+
+async function runExtension(args: string[]): Promise<void> {
+  const { json, help, contentDir } = parseFlags(args);
+  const [sub, target] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--content-dir");
+  if (help || !sub) {
+    console.log(EXTENSION_HELP);
+    return;
+  }
+  const root = repoRoot();
+  const out = (value: unknown, text: string) => console.log(json ? JSON.stringify({ ok: true, command: `extension ${sub}`, ...(value as object) }) : text);
+  if (sub === "add") {
+    if (!target) throw new UsageError("Missing the package to add: semi extension add <package>");
+    const r = await addExtension({ repoRoot: root, contentDir, spec: target, installer: npmInstaller(root) });
+    const lines = [`Installed the extension "${r.id}" (${r.package}).`];
+    if (r.siteEntry === "added") lines.push(`Added extensions.${r.id} to site.yml; edit its settings there.`);
+    if (r.siteEntry === "no-content-dir") lines.push(`Turn it on in your content folder's site.yml:\n  extensions:\n    ${r.id}: {}`);
+    if (r.secrets.length) lines.push(`Set these on your web host (and in web/.env.local to run it locally):\n${r.secrets.map((s) => `  ${s.name}${s.required ? "" : " (optional)"}: ${s.description}`).join("\n")}`);
+    if (r.migrations.length) lines.push(`Apply these database migrations, in order, after Semipress's own:\n${r.migrations.map((m) => `  ${m}`).join("\n")}`);
+    lines.push("Then commit this Semipress folder and redeploy your site.");
+    out(r, lines.join("\n\n"));
+    return;
+  }
+  if (sub === "remove") {
+    if (!target) throw new UsageError("Missing the extension id: semi extension remove <id>");
+    const r = await removeExtension({ repoRoot: root, contentDir, id: target, installer: npmInstaller(root) });
+    out(r, [
+      `Removed ${r.package}.`,
+      r.siteEntryRemoved ? `Took extensions.${target} out of site.yml.` : `Take extensions.${target} out of your site.yml.`,
+      `Its content folder (${r.folder}) and its database tables (${r.tablePrefix}*) were left as they are.`,
+      "Commit this Semipress folder and redeploy your site.",
+    ].join("\n"));
+    return;
+  }
+  if (sub === "list") {
+    if (args.includes("--check")) {
+      const stale = await checkRegistries(root);
+      if (stale.length) throw new ConfigError(`These generated files don't match extensions.json: ${stale.join(", ")}. Run \`semi extension regenerate\`.`);
+    }
+    const rows = await listExtensions({ repoRoot: root, contentDir });
+    out({ extensions: rows }, rows.length
+      ? rows.map((r) => `${r.id}  ${r.package}@${r.version}${r.siteEntry === false ? "  (not turned on in site.yml)" : ""}${r.secrets.length ? `\n  secrets: ${r.secrets.map((s) => s.name).join(", ")}` : ""}`).join("\n")
+      : "No extensions installed.");
+    return;
+  }
+  if (sub === "regenerate") {
+    await regenerate(root);
+    out({}, "Regenerated the extension registry files from extensions.json.");
+    return;
+  }
+  throw new UsageError(`Unknown subcommand: semi extension ${sub}. Run \`semi extension --help\`.`);
+}
 
 function parseFlags(args: string[]) {
   const json = args.includes("--json");
@@ -123,6 +197,10 @@ async function main(): Promise<void> {
   }
   if (command === "studio") {
     await runStudio(rest);
+    return;
+  }
+  if (command === "extension") {
+    await runExtension(rest);
     return;
   }
   throw new UsageError(`Unknown command: ${command}. Run \`semi --help\` for usage.`);
