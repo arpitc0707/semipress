@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import type { ExtensionPage } from "@semipress/extension-api";
@@ -36,9 +36,15 @@ async function resolvePage({ params, searchParams }: Props) {
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { resolved } = await resolvePage(props);
+  const { id, resolved } = await resolvePage(props);
   if (resolved.kind !== "ok" || !resolved.target.metadata) return {};
-  return await resolved.target.metadata(resolved.ctx);
+  try {
+    return await resolved.target.metadata(resolved.ctx);
+  } catch (err) {
+    unstable_rethrow(err); // notFound() / redirect() keep working
+    console.error(`Extension "${id}" failed generating page metadata:`, err);
+    return {};
+  }
 }
 
 export default async function ExtensionPageRoute(props: Props) {
@@ -55,6 +61,7 @@ export default async function ExtensionPageRoute(props: Props) {
   try {
     return <>{(await resolved.target.render(resolved.ctx)) as ReactNode}</>;
   } catch (err) {
+    unstable_rethrow(err); // notFound() / redirect() keep working
     console.error(`Extension "${id}" failed on /ext/${id}/${path.join("/")}:`, err);
     throw new Error("This page failed to load.");
   }
