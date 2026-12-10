@@ -21,6 +21,12 @@ them so the API is shaped by use rather than guessed:
 - a **Studio extension**: a panel in the Studio that edits files in its own
   content folder.
 
+Features planned as extensions rather than core: testimonials, sponsorships
+(sponsor files, stats, click redirects) and paid video. They need two seams
+the first two extensions don't; §14 designs them now so the API won't need
+breaking changes, and each is built with the first extension that uses it.
+Free YouTube embeds (`::video{youtube}`) stay in the core.
+
 ## Decisions
 
 - **Full trust, curated.** An extension is ordinary code that runs with the
@@ -28,7 +34,7 @@ them so the API is shaped by use rather than guessed:
   site's server environment, a panel in the Studio. Safety comes from the
   author choosing what to install. There is no permission system in v1.
   Namespacing (below) is a convention the core checks where it cheaply can,
-  not a security boundary. The one real sandbox is the Studio panel (§7),
+  not a security boundary. The one real sandbox is the Studio panel (§10),
   because it runs in the author's browser next to the Studio's own session.
 - **Installed at build time.** The site is a Next.js build, so installing a
   site extension means adding a package and redeploying, never a runtime
@@ -49,9 +55,12 @@ optional client widget and an email fallback; site routes under
 `/api/ext/<id>/` and `/ext/<id>/`; declared secrets; extension migrations
 (applied by hand); a Studio panel with a file API.
 
+Designed but built later (§14): Studio server handlers; top-level route
+prefixes.
+
 Not in: a registry, marketplace or licence keys; extensions in the Studio
-beyond one panel (no editor toolbar buttons, no Studio settings UI); routes
-at top-level addresses; a permission system; a migration runner; extensions
+beyond one panel (no editor toolbar buttons, no Studio settings UI); a
+permission system; a migration runner; extensions
 changing core tables, core directives or core routes; publishing extension
 content as members-only files (see roadmap).
 
@@ -217,8 +226,11 @@ directives: {
 
 - Directive names are global in Markdown, so the registry generator fails if
   two extensions, or an extension and the core, claim the same name. Core
-  names are reserved: `prompt`, `diagram`, `testimonials`, `subscribe`,
-  `series-list`, `sponsor-stats`, `video`.
+  names, built or planned, are reserved: `prompt`, `diagram`, `subscribe`,
+  `series-list`, `video`. (`::testimonials` and `::sponsor-stats` belong to
+  the planned testimonials and sponsorships extensions.) Core `::video`
+  handles `youtube` only; a paid-video extension adds its own directive
+  rather than a new `::video` source.
 - `renderHtml` and `renderEmailHtml` call extension directives where they
   handle core ones today. `check` warnings go through the existing warning
   path (never block). A directive from an installed extension with no
@@ -367,10 +379,56 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
   entries, secrets, migrations) and a *Writing an extension* section built
   around the example package.
 - `roadmap.md`: add *Extensions platform* under *Extension points*; list
-  later work: a `semi migrate` runner, extension buttons in the Studio
-  editor, Studio settings UI, top-level extension routes, members-only
+  later work: the §14 seams and the testimonials, sponsorships and paid-video
+  extensions that need them, a `semi migrate` runner, extension buttons in
+  the Studio editor, Studio settings UI, members-only
   extension content, a registry, and publishing `@semipress/extension-api`
   to npm (until then, extensions depend on it by Git URL or local path).
 - `CLAUDE.md`: add `extensions` to the `site.yml` line, `ext` to the reserved
   slugs, and a short *Extensions* rule: features that aren't core ship as
   extensions; nothing extension-specific goes into core code.
+
+## 14. Designed now, built later
+
+Two seams the planned testimonials and sponsorships extensions need. Their
+shapes are fixed here so v1's API can grow into them without breaking
+changes; each is built, with tests and docs, alongside the first extension
+that uses it.
+
+### 14a. Studio server handlers
+
+Testimonials are approved in the Studio, but they are reader data in
+Supabase, not files, so the panel's file API can't reach them.
+
+- An extension's `./studio` may also export
+  `handlers: { [op]: (args, ctx) => Promise<json> }`. They run in the
+  Studio's server process on the author's machine (full trust), with `ctx`
+  giving the extension's settings, its content folder path, and the same
+  database connection `semi publish` uses.
+- The panel calls them with one more message, `call({ op, args })`. The
+  Studio routes it to `POST /api/ext/<id>/<op>` on itself, behind the
+  Studio's existing token check, so the sandboxed panel still never holds the
+  Studio's credentials. Arguments and results are JSON, capped at 1 MB.
+- A hosted Studio implements `call` over its authenticated API, as with the
+  file operations.
+
+### 14b. Top-level route prefixes
+
+Sponsor click links (`/go/<id>`) go into newsletters and on other sites, and
+a testimonials page reads better at `/testimonials` than at
+`/ext/testimonials/`.
+
+- The package's `semipress` field may claim prefixes:
+  `"routes": ["go"]`. A claimed prefix serves the extension's pages under
+  `/<prefix>/...` in addition to `/ext/<id>/...`.
+- `semi extension add` refuses a prefix that is a core reserved slug or
+  already claimed by another installed extension. Claimed prefixes of enabled
+  extensions join the reserved slugs, so `semi publish` rejects a page whose
+  slug collides, and `semi schema` lists them with the owning extension.
+- The site resolves a claimed prefix before the generic page route and the
+  previous-site fallback, the same order as core routes. Implemented with
+  one generated rewrite per prefix in `web/next.config.ts` (from the
+  registry) to `/ext/<id>/...`, so no per-extension route files are added
+  to `web/app`.
+- `go` moves out of the core's reserved slugs when the sponsorships
+  extension ships, because the extension claims it.
