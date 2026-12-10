@@ -21,11 +21,12 @@ them so the API is shaped by use rather than guessed:
 - a **Studio extension**: a panel in the Studio that edits files in its own
   content folder.
 
-Features planned as extensions rather than core: testimonials, sponsorships
-(sponsor files, stats, click redirects) and paid video. They need two seams
-the first two extensions don't; §14 designs them now so the API won't need
-breaking changes, and each is built with the first extension that uses it.
-Free YouTube embeds (`::video{youtube}`) stay in the core.
+Features planned as extensions rather than core: comments (with private
+reactions, questions and @mentions), testimonials, sponsorships (sponsor
+files, stats, click redirects) and paid video. They need seams the first two
+extensions don't; §14 designs them now so the API won't need breaking
+changes, and each is built with the first extension that uses it. Free
+YouTube embeds (`::video{youtube}`) and reader auth stay in the core.
 
 ## Decisions
 
@@ -56,7 +57,7 @@ optional client widget and an email fallback; site routes under
 (applied by hand); a Studio panel with a file API.
 
 Designed but built later (§14): Studio server handlers; top-level route
-prefixes.
+prefixes; post-page slots; reader context and a mail helper.
 
 Not in: a registry, marketplace or licence keys; extensions in the Studio
 beyond one panel (no editor toolbar buttons, no Studio settings UI); a
@@ -390,8 +391,8 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
 
 ## 14. Designed now, built later
 
-Two seams the planned testimonials and sponsorships extensions need. Their
-shapes are fixed here so v1's API can grow into them without breaking
+Seams the planned comments, testimonials and sponsorships extensions need.
+Their shapes are fixed here so v1's API can grow into them without breaking
 changes; each is built, with tests and docs, alongside the first extension
 that uses it.
 
@@ -432,3 +433,41 @@ a testimonials page reads better at `/testimonials` than at
   to `web/app`.
 - `go` moves out of the core's reserved slugs when the sponsorships
   extension ships, because the extension claims it.
+
+### 14c. Post-page slots
+
+Comments sit beside paragraphs, below the post and in the navbar; a sponsor
+banner sits on the post page. None of that is placed by the author in
+Markdown, so directives don't fit.
+
+- The core renders a fixed set of named slots: `post.margin` (once per
+  block, with its stable block id), `post.after`, `post.sidebar` and
+  `nav.right`. Pages get `page.after`.
+- An extension's `./web-client` exports `slots: { "post.margin": Component,
+  ... }`. Each slot component gets `{ postId, blockId?, settings, reader }`.
+  Several extensions may fill one slot; they render in `extensions.json`
+  order.
+- Stable block ids stay in the core (they are part of sync); the published
+  HTML already carries them, so `post.margin` is mounted next to each block
+  the same way widgets are (§6).
+- Server-side data for a slot comes from the extension's own API routes; slot
+  components are client-only, so cached pages stay cached.
+
+### 14d. Reader context and mail
+
+Reader auth is core (built in the readers phase): Supabase Auth with magic
+links and Google, the `profile` table, and the sign-in UI in the navbar's
+right-hand slot. The sign-in UI shows only when an enabled extension
+declares `"readers": true` in its `semipress` field, so a site with no
+reader features has no sign-in.
+
+- Site route and page `ctx` gains `reader`: the signed-in profile
+  (`id`, `full_name`, `handle`, photo) or `null`, and
+  `requireReader()`, which returns a 401 for API routes and redirects to
+  sign-in for pages. Slot and widget components get `reader` as a prop.
+- Extension tables reference `profile(id)` and write RLS policies against
+  `auth.uid()` like core tables.
+- `ctx.sendMail({ to, subject, html, text })` sends transactional mail
+  through the core's Resend setup (the one that sends magic links), so an
+  extension (an @mention alert, an answered question) needs no mail secrets
+  of its own. Newsletter sending stays out of scope (CLAUDE.md, Email v1).
