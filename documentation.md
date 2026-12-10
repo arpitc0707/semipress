@@ -66,10 +66,13 @@ cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 `site_setting` (see *Search engines*), and `0014` `social_image_url` on
 `site_setting` (see *Link previews and the feed*), and `0015`
 `first_published_at` on `post` (see *Status and publish date*), and `0016`
-`extension_setting` (see *Extensions*). 0008 and 0009 are a
+`extension_setting` (see *Extensions*), and `0017` `email_from`,
+`email_reply_to` and `theme_values` on `site_setting` (see *Email*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0016 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 on 2026-12-10). A new
+hosted project has 0001–0016 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 on 2026-12-10).
+`0017` isn't applied there yet: apply it before deploying a site that reads it
+and before the next `semi publish`, which now writes those columns. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -793,8 +796,34 @@ export default defineWebExtension({
 `api.greeting` answers `/api/ext/hello/greeting/...`; `pages.notes` renders at
 `/ext/hello/notes/...` inside the site layout. The context has `settings`, the
 path segments after the key (`params`), `searchParams`, the site's title and
-address, and a read-only Supabase client. Extension pages are always dynamic (not cached). Next's `notFound()` and `redirect()` work inside a page's `render`. A missing secret answers `503`, an unknown or disabled extension `404`, and an error `500` with no details. Extension routes only exist for extensions that have a
+address, a read-only Supabase client, and `sendMail` with `mailConfigured` (see *Sending email*). Extension pages are always dynamic (not cached). Next's `notFound()` and `redirect()` work inside a page's `render`. A missing secret answers `503`, an unknown or disabled extension `404`, and an error `500` with no details. Extension routes only exist for extensions that have a
 `site.yml` entry.
+
+### Sending email
+
+`ctx.sendMail({ to, subject, html, text?, replyTo?, reason? })` is on the
+context of web API routes and pages. It sends one email in the publication's
+layout (see *Email*) and returns `{ id }`. `html` is the body only; `text` is
+derived from it when absent; `reason` becomes the footer line ("You joined the
+waitlist on example.com."); `replyTo` overrides `site.yml`'s `reply_to` for
+this message. `to` is exactly one address: one recipient per call, by design,
+which keeps this transactional. Check `ctx.mailConfigured` before promising an
+email: it is false when `email.from` or `RESEND_API_KEY` is missing.
+
+Escape anything a reader typed before putting it in `html`, with `escapeHtml`
+from `@semipress/extension-api`. The body is otherwise trusted and passes
+through as written.
+
+`sendMail` throws a `MailError`. Catch it with `isMailError(err)` and read
+`err.code`: `not-configured` (a missing piece, named in the message),
+`invalid` (more than one recipient, an empty subject or body), `rejected`
+(Resend refused it; for example an unverified domain or a bad key; `err.status`
+has Resend's status) or `failed` (the request didn't finish, or took more than
+10 seconds). Decide what the reader sees, and log what you want to keep: an
+error you catch isn't logged for you, and an uncaught one is logged on the
+server with the extension id and answers a generic `500`. There are no
+retries (retry yourself if you want one), and no limit on how often a route
+can send, so rate-limit your own forms.
 
 ### `./studio`: the panel
 
@@ -833,6 +862,66 @@ Test the pure parts with `node:test`: call `parseSettings`, a directive's `html`
 `check` with a hand-made node and context, and check the output. See
 `packages/example-extension/test/hello.test.ts`. Run `semi publish --dry-run` against a throwaway database for the sync.
 
+## Email
+
+The site can send one email at a time for the extensions you install, for
+example a confirmation when someone joins a waitlist. Newsletters still go out
+from your provider, such as Substack; the site never sends to a list. With no
+installed extension that sends mail, the site sends nothing, whatever you set
+up here.
+
+### Setting it up
+
+1. Create a [Resend](https://resend.com) account.
+2. Add your domain in Resend and verify it. Resend shows the DNS records to
+   add at your domain host.
+3. Create an API key with sending access, limited to that domain.
+4. Set `RESEND_API_KEY` in your web host's environment variables and redeploy.
+   It lives only there (and in `web/.env.local` for local work), never in
+   `site.yml`, the database or Git.
+5. Set `email.from` in `site.yml`, and optionally `email.reply_to`, or fill in
+   Studio → Site → Email:
+
+   ```yaml
+   email:
+     from: "Your Publication <hello@example.com>"   # a name and address, or just an address
+     reply_to: "you@example.com"                    # optional; replies go to `from` without it
+   ```
+
+   The address's domain must be one you verified in Resend. Semipress can't
+   check that, so Resend's error says so on the first send. These two values
+   are public (they're in `site_setting`, like the rest of the site's
+   settings), so don't put anything private in them.
+6. Run `semi publish`.
+
+Mail counts as set up when both `email.from` and `RESEND_API_KEY` are present.
+`semi publish` checks that both values are a well-formed address (at most one
+`<...>`). It needs migration `0017_site_setting_email.sql` applied first: it
+adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`.
+`theme_values` is the theme's font names and colours with defaults filled in,
+stored next to `theme_css` because that column holds only CSS.
+
+### Working locally
+
+Without `RESEND_API_KEY`, `npm run dev` doesn't send anything. It prints each
+email (headers and plain text) to the terminal and saves the finished HTML to
+a file in your system's temp folder, printing its path so you can open it in a
+browser. To send for real, set `MAIL_TRANSPORT=resend` with a key. To force
+printing even with a key set, use `MAIL_TRANSPORT=log`. In production a
+missing key is never a silent print: sending fails with `not-configured`.
+
+### How the email looks
+
+Every email uses one layout: your logo (or the site title as text when there's
+no logo), linked to the site; the message in a white card; then a footer with
+the reason line the extension gives (why the reader got this) and your site
+address. Text and link colours, the background and the fonts come from your
+theme. Custom font files aren't embedded, since most mail apps ignore them, so
+the theme's font name is followed by a safe fallback (Georgia for a serif
+heading font, otherwise the system sans-serif). The HTML is table-based with
+inline styles and a 600 px maximum width, so Gmail, Outlook and Apple Mail
+render it alike.
+
 ## Editing site-wide copy (site.yml) and publishing changes
 
 `site.yml` lives in the content repo, not in this codebase
@@ -841,7 +930,7 @@ the homepage hero `headline`, and optional `hero.subheadline` (the
 publication description, under the headline), `nav` (links after Home; the
 navbar itself always shows), `creator_bio` (Markdown, under the description;
 `bio` is its old name), `footer` (`copyright`, `links`), `description`, `author`, `home_label`,
-`subscribe_url`, `site_url` (your site's public address, used for links in
+`subscribe_url`, `email` (`from` and `reply_to`, see *Email*), `site_url` (your site's public address, used for links in
 newsletter copies and the sitemap), `previous_site_url` (see *Links to a
 previous site*), `empty_state`, `images` (`logo`, `icon`, `favicon`, `social`,
 `watermark`) and `theme` (fonts and colours) — run `semi schema` for every field, or see

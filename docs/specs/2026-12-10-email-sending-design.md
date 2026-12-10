@@ -1,6 +1,6 @@
 # Email sending
 
-Status: designed, not built. Date: 2026-12-10.
+Status: built. Date: 2026-12-10.
 
 ## Goal
 
@@ -52,6 +52,9 @@ email:
   (one migration, the next free number). Like the rest of `site_setting`
   they are publicly readable; a sender address is public anyway, and the
   docs say not to put anything private there.
+- `theme_values` (the theme's font names and colours, defaults filled in) is
+  stored alongside in `site_setting`, in the same migration, because
+  `theme_css` keeps the theme only as CSS and the layout needs the values.
 - `semi schema` and the Studio's Site screen list them in a new **Email**
   section, with the hint: "Emails the site sends (for example a waitlist
   confirmation) come from this address. Verify its domain in Resend first.
