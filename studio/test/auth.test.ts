@@ -87,3 +87,10 @@ test("a path with leading slashes cannot redirect off the Studio", () => {
   const e = decideAccess(req({ url: `${BASE}///evil.com?token=secret&x=1` }), "secret");
   assert.deepEqual(e, { kind: "set-cookie", redirectTo: "/evil.com?x=1" });
 });
+
+test("panel files can be fetched without the cookie, but only with GET", () => {
+  assert.deepEqual(decideAccess(req({ url: `${BASE}/ext-assets/hello/index.html` }), "tok"), { kind: "allow" });
+  assert.equal(decideAccess(req({ method: "POST", url: `${BASE}/ext-assets/hello/index.html`, origin: BASE }), "tok").kind, "deny");
+  assert.equal(decideAccess(req({ url: `${BASE}/ext/hello` }), "tok").kind, "deny");
+  assert.equal(decideAccess(req({ url: `${BASE}/ext-assets/hello/index.html`, host: "evil.com:80" }), "tok").kind, "deny");
+});

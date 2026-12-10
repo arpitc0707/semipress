@@ -35,6 +35,10 @@ export function decideAccess(
   }
   const selfOrigin = `http://${req.host}`;
   const url = new URL(req.url);
+  // A sandboxed panel iframe has no origin, so its requests for its own
+  // script and style files carry no cookie. Those files are the extension
+  // package's public assets; reading them is all this allows.
+  if ((req.method === "GET" || req.method === "HEAD") && url.pathname.startsWith("/ext-assets/")) return { kind: "allow" };
   const queryToken = url.searchParams.get("token");
   if (queryToken !== null) {
     if (queryToken !== expectedToken) return deny("This Studio link is invalid. Use the link `semi studio` printed.");
