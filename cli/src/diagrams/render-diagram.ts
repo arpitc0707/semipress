@@ -110,6 +110,13 @@ async function regionIsClear(
   return matching / pixels >= BACKGROUND_MATCH_THRESHOLD;
 }
 
+function rectsOverlap(
+  a: { left: number; top: number; width: number; height: number },
+  b: { left: number; top: number; width: number; height: number },
+) {
+  return a.left < b.left + b.width && a.left + a.width > b.left && a.top < b.top + b.height && a.top + a.height > b.top;
+}
+
 // Stamped onto every diagram here when site.yml provides a watermark, rather
 // than relying on each source file to include it, so the mark is consistent regardless of
 // source shape (mermaid ERD, raw SVG, Design-canvas export) or whether the
@@ -122,7 +129,13 @@ async function regionIsClear(
 // guide mermaid ERDs) instead get a thin band appended below, so the logo
 // never covers content — at the cost of a slightly taller image only for
 // those.
-async function applyWatermark(png: Buffer, diagramWidth: number, diagramHeight: number, watermarkPath: string) {
+async function applyWatermark(
+  png: Buffer,
+  diagramWidth: number,
+  diagramHeight: number,
+  watermarkPath: string,
+  contentRect?: { left: number; top: number; width: number; height: number },
+) {
   const margin = clamp(Math.round(diagramWidth * WATERMARK_MARGIN_RATIO), WATERMARK_MARGIN_MIN, WATERMARK_MARGIN_MAX);
 
   // The source file has its own (asymmetric) transparent padding baked in —
@@ -156,7 +169,17 @@ async function applyWatermark(png: Buffer, diagramWidth: number, diagramHeight: 
     height: Math.min(logoHeight, diagramHeight - logoTop),
   };
 
-  if (await regionIsClear(png, targetRegion, background)) {
+  // For a mermaid crop we know the real content's exact rectangle, so test
+  // for overlap directly rather than guessing from pixel colour — sampling
+  // alone can misjudge a table row whose fill happens to read close enough
+  // to the page background near its own border. No known rect (Design-canvas
+  // crops, which rely on clearance drawn into the artwork itself) falls back
+  // to the colour sample as before.
+  const isClear = contentRect
+    ? !rectsOverlap(targetRegion, contentRect)
+    : await regionIsClear(png, targetRegion, background);
+
+  if (isClear) {
     const composed = await sharp(png)
       .composite([{ input: logo, left: logoLeft, top: logoTop }])
       .png()
@@ -212,6 +235,7 @@ async function renderHtmlFile(filePath: string) {
     const hasMermaid = (await page.locator("#erd").count()) > 0;
 
     let clip: { x: number; y: number; width: number; height: number };
+    let contentRect: { left: number; top: number; width: number; height: number } | undefined;
     if (hasMermaid) {
       await mermaidSvg.waitFor({ timeout: 15000 });
       await page.waitForTimeout(300);
@@ -251,12 +275,18 @@ async function renderHtmlFile(filePath: string) {
         width = Math.min(MIN_ERD_WIDTH, pageWidth - x);
       }
 
+      const y = Math.max(0, box.y - PAD);
       clip = {
         x,
-        y: Math.max(0, box.y - PAD),
+        y,
         width,
         height: Math.ceil(box.height) + PAD * 2,
       };
+      // Exact bounds of the real content within the crop, in the final
+      // image's own coordinates — lets the watermark step test for overlap
+      // directly instead of guessing from pixel colour, which can misjudge
+      // a table row whose fill happens to be close to the page background.
+      contentRect = { left: box.x - x, top: box.y - y, width: box.width, height: box.height };
     } else {
       const box = await page.locator("body > div").first().boundingBox();
       if (!box) throw new Error(`could not find a root div to crop to in ${filePath}`);
@@ -264,7 +294,7 @@ async function renderHtmlFile(filePath: string) {
     }
 
     const png = await page.screenshot({ clip });
-    return { png, width: Math.round(clip.width), height: Math.round(clip.height) };
+    return { png, width: Math.round(clip.width), height: Math.round(clip.height), contentRect };
   } finally {
     await browser.close();
   }
@@ -276,10 +306,12 @@ export async function renderDiagramToPng(
   filePath: string,
   opts: { watermarkPath?: string | null } = {},
 ): Promise<{ png: Buffer; width: number; height: number }> {
-  const { png, width, height } = filePath.endsWith(".svg")
-    ? await renderSvgFile(filePath)
+  const { png, width, height, contentRect } = filePath.endsWith(".svg")
+    ? { ...(await renderSvgFile(filePath)), contentRect: undefined }
     : await renderHtmlFile(filePath);
-  return opts.watermarkPath ? applyWatermark(png, width, height, opts.watermarkPath) : { png, width, height };
+  return opts.watermarkPath
+    ? applyWatermark(png, width, height, opts.watermarkPath, contentRect)
+    : { png, width, height };
 }
 
 // The size of the box renderDiagramToPng would crop an HTML diagram to (the
