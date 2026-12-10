@@ -1,0 +1,20 @@
+{
+  "name": "semipress-ext-hello",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Example Semipress extension, used by the core's tests and docs.",
+  "semipress": { "id": "hello", "api": 1 },
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts",
+    "./web": "./src/web.tsx",
+    "./web-client": "./src/web-client.tsx",
+    "./studio": "./src/studio.ts"
+  },
+  "files": ["src", "migrations", "panel"],
+  "scripts": { "test": "node --import tsx --test test/**/*.test.ts" },
+  "dependencies": { "@semipress/extension-api": "*" },
+  "peerDependencies": { "react": "^19.0.0" },
+  "devDependencies": { "tsx": "^4.19.1", "typescript": "^5.6.3" }
+}
