@@ -4,7 +4,7 @@
 // Next.js imports so it can be unit-tested.
 import type { MailMessage } from "@semipress/extension-api";
 import { DEFAULT_MAIL_THEME, createMailer, transportFromEnv, type Transport } from "@semipress/mail";
-import type { SiteSettings } from "./site";
+import type { MailSettings } from "./mail-settings";
 
 export type Mail = { configured: boolean; sendMail: (message: MailMessage) => Promise<{ id: string }> };
 
@@ -14,7 +14,7 @@ export const NO_MAIL: Mail = createMailer({
 });
 
 export function mailerFor(
-  site: Pick<SiteSettings, "siteTitle" | "siteUrl" | "logoUrl" | "emailFrom" | "emailReplyTo" | "themeValues"> | null,
+  site: MailSettings | null,
   env: Record<string, string | undefined> = process.env,
   transport?: Transport,
 ): Mail {

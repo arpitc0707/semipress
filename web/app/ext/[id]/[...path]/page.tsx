@@ -6,6 +6,7 @@ import { extensions } from "@/extensions.generated";
 import { resolveTarget, toSearchParams } from "@/lib/extensions";
 import { getExtensionSetting } from "@/lib/extension-settings";
 import { mailerFor } from "@/lib/mail";
+import { getMailSettings } from "@/lib/mail-settings";
 import { getSiteSettings } from "@/lib/site";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -31,7 +32,7 @@ async function resolvePage({ params, searchParams }: Props) {
       lookup: getExtensionSetting,
       site: { siteTitle: site?.siteTitle ?? "", siteUrl: site?.siteUrl ?? null },
       supabase: getSupabaseClient(),
-      mail: mailerFor(site),
+      mail: mailerFor(await getMailSettings()),
       pick: (web, key) => web.pages?.[key],
     }),
   };

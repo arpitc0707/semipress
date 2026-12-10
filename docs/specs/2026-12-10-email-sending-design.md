@@ -147,11 +147,16 @@ sendMail: (message: Message) => Promise<{ id: string }>;
 mailConfigured: boolean;
 ```
 
-`web/lib/extensions.ts` builds one mailer per request from the site settings
-(`email_from`, `email_reply_to`, title, address, logo, theme) and the
+The extension route and page build one mailer per request from the email
+settings (`email_from`, `email_reply_to`, title, address, logo, theme) and the
 environment, and passes it into the context for extension API routes and
 pages. Extensions can check `mailConfigured` to decide, for example, whether
 to promise a confirmation email.
+
+The site reads the email settings in their own query (`getMailSettings`,
+`web/lib/mail-settings.ts`), and only when an extension route or page runs, so
+ordinary pages never touch the migration 0017 columns. Before 0017 is applied
+that query fails, the site logs one line and mail counts as not set up.
 
 ## 6. Errors
 

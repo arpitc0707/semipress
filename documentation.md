@@ -71,8 +71,10 @@ cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
 hosted project has 0001–0016 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 on 2026-12-10).
-`0017` isn't applied there yet: apply it before deploying a site that reads it
-and before the next `semi publish`, which now writes those columns. A new
+`0017` isn't applied there yet: apply it before the next `semi publish`, which
+now writes those columns. The site itself reads them only when an extension
+route or page runs, so ordinary pages work without it (mail just counts as not
+set up, with a log line). A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -901,7 +903,12 @@ development without a key, the log transport counts as set up
 set. `MAIL_TRANSPORT=resend` without a key is not set up anywhere.
 `semi publish` checks that both values are a well-formed address (at most one
 `<...>`). It needs migration `0017_site_setting_email.sql` applied first: it
-adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`.
+adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`. The
+site reads these columns only when an extension route or page runs (a separate
+query, `getMailSettings` in `web/lib/mail-settings.ts`), never for ordinary
+pages. Before 0017 is applied that query fails, the site logs `Email settings
+unavailable (apply migration 0017_site_setting_email.sql?)` and mail is simply
+not set up.
 `theme_values` is the theme's font names and colours with defaults filled in,
 stored next to `theme_css` because that column holds only CSS.
 
