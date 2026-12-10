@@ -5,7 +5,7 @@ import { getSchema, formatSchemaHuman } from "../src/schema.ts";
 
 test("lists the reserved slugs enforced by the sync", () => {
   const schema = getSchema();
-  assert.deepEqual(schema.reservedSlugs, ["p", "series", "topics", "feed", "api", "go"]);
+  assert.deepEqual(schema.reservedSlugs, ["p", "series", "topics", "feed", "api", "go", "ext"]);
 });
 
 test("describes the post frontmatter fields the CLI actually persists", () => {
