@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { bridgeMessage } from "@/lib/panel-bridge";
+import { panelSandbox } from "@/lib/panel-sandbox";
 
 // Hosts an extension's panel in a sandboxed iframe (no same-origin access to
 // the Studio) and answers its file requests through the Studio's API.
@@ -32,7 +33,7 @@ export function ExtensionPanel({ id, label, entryFile, allow }: { id: string; la
     return () => window.removeEventListener("message", onMessage);
   }, [id]);
 
-  const sandbox = ["allow-scripts", ...allow.filter((a) => a === "downloads" || a === "popups").map((a) => `allow-${a}`)].join(" ");
+  const sandbox = panelSandbox(allow);
   return (
     <iframe
       ref={frame}

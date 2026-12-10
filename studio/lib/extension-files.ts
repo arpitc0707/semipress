@@ -11,27 +11,45 @@ type Encoding = "utf8" | "base64";
 
 const outside = (rel: string) => new StudioError(`"${rel}" must be a path inside the extension's folder.`, 400);
 
+function isInside(realRoot: string, real: string): boolean {
+  const relReal = path.relative(realRoot, real);
+  return relReal !== ".." && !relReal.startsWith(".." + path.sep) && !path.isAbsolute(relReal);
+}
+
+// Resolves `rel` inside `root` without creating anything. Every part of the
+// path that exists is checked: a symlink must resolve (a dangling one is
+// refused, since a write would follow it) and land inside the root.
 export async function resolveInside(root: string, rel: unknown): Promise<string> {
   if (typeof rel !== "string" || !rel) throw new StudioError("Expected a path.", 400);
   if (path.isAbsolute(rel) || /^[a-zA-Z]:/.test(rel) || rel.includes("\0")) throw outside(rel);
-  if (rel.split(/[\\/]+/).includes("..")) throw outside(rel);
+  const segments = rel.split(/[\\/]+/).filter(Boolean);
+  if (segments.includes("..")) throw outside(rel);
   const full = path.join(root, rel);
-  await fs.mkdir(root, { recursive: true });
-  const realRoot = await fs.realpath(root);
-  // Follow symlinks on the deepest part of the path that exists.
-  let probe = full;
-  for (;;) {
+  let realRoot: string;
+  try {
+    realRoot = await fs.realpath(root);
+  } catch {
+    throw new StudioError("The extension's folder doesn't exist.", 404);
+  }
+  let probe = root;
+  for (const segment of segments) {
+    probe = path.join(probe, segment);
+    let stat;
     try {
-      const real = await fs.realpath(probe);
-      const relReal = path.relative(realRoot, real);
-      if (relReal.startsWith("..") || path.isAbsolute(relReal)) throw outside(rel);
-      break;
+      stat = await fs.lstat(probe);
     } catch (err) {
-      if (err instanceof StudioError) throw err;
-      const parent = path.dirname(probe);
-      if (parent === probe) break;
-      probe = parent;
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw err;
     }
+    let real: string;
+    try {
+      real = await fs.realpath(probe);
+    } catch {
+      // Only a symlink can exist yet fail to resolve: a dangling one.
+      throw outside(rel);
+    }
+    if (!isInside(realRoot, real)) throw outside(rel);
+    if (!stat.isSymbolicLink() && !stat.isDirectory()) break;
   }
   return full;
 }

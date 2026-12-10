@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { StudioError } from "./errors";
 import { listEntries, readEntry, removeEntry, writeEntry } from "./extension-files";
 
@@ -5,6 +6,8 @@ type Panel = { folderAbs: string; settings: unknown; theme: unknown };
 
 export async function handlePanelOp(panel: Panel, op: unknown, rawArgs: unknown): Promise<unknown> {
   const args = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Record<string, unknown>;
+  // The extension's folder is created on first use; resolving a path never creates it.
+  if (op === "list" || op === "read" || op === "write" || op === "remove") await fs.mkdir(panel.folderAbs, { recursive: true });
   switch (op) {
     case "list":
       return { entries: await listEntries(panel.folderAbs, args.dir) };

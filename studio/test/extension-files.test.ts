@@ -61,3 +61,48 @@ test("handlePanelOp dispatches operations and returns context", async () => {
   await assert.rejects(handlePanelOp(panel, "exec", {}), status(400));
   await assert.rejects(handlePanelOp(panel, "read", { path: "a.md", encoding: "latin1" }), status(400));
 });
+
+test("a dangling symlink that points outside the folder is refused, and nothing is created outside", async () => {
+  const { parent, root } = await folder();
+  await fs.symlink("../outside.txt", path.join(root, "link.md"));
+  await assert.rejects(writeEntry(root, "link.md", "pwned"), status(400));
+  await assert.rejects(fs.access(path.join(parent, "outside.txt")));
+  await assert.rejects(readEntry(root, "link.md"), status(400));
+  await assert.rejects(removeEntry(root, "link.md"), status(400));
+});
+
+test("a new file under a symlinked folder that points outside is refused", async () => {
+  const { parent, root } = await folder();
+  await fs.mkdir(path.join(parent, "elsewhere"));
+  await fs.symlink(path.join(parent, "elsewhere"), path.join(root, "out"), "dir");
+  await assert.rejects(writeEntry(root, "out/new.md", "x"), status(400));
+  await assert.rejects(writeEntry(root, "out/deeper/new.md", "x"), status(400));
+  await assert.rejects(listEntries(root, "out"), status(400));
+  assert.deepEqual(await fs.readdir(path.join(parent, "elsewhere")), []);
+});
+
+test("a symlink that points inside the folder still works", async () => {
+  const { root } = await folder();
+  await fs.mkdir(path.join(root, "real"));
+  await fs.symlink("real", path.join(root, "alias"), "dir");
+  await writeEntry(root, "alias/a.md", "A");
+  assert.deepEqual(await readEntry(root, "real/a.md"), { content: "A" });
+  await fs.symlink("real/a.md", path.join(root, "a-link.md"));
+  assert.deepEqual(await readEntry(root, "a-link.md"), { content: "A" });
+});
+
+test("a top-level name that starts with two dots is allowed", async () => {
+  const { root } = await folder();
+  await writeEntry(root, "..foo", "x");
+  assert.deepEqual(await readEntry(root, "..foo"), { content: "x" });
+});
+
+test("resolving a path doesn't create a missing root; panel operations do", async () => {
+  const { parent } = await folder();
+  const missing = path.join(parent, "not-yet");
+  await assert.rejects(resolveInside(missing, "a.md"), status(404));
+  await assert.rejects(fs.access(missing));
+  const panel = { folderAbs: missing, settings: null, theme: null };
+  assert.deepEqual(await handlePanelOp(panel, "list", {}), { entries: [] });
+  await fs.access(missing);
+});
