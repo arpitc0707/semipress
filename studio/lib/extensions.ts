@@ -36,6 +36,15 @@ export async function panelsFor(contentDir: string, registry: RegisteredExtensio
   }
 }
 
+// The panels for the Studio's header, read on the server so every page has
+// them on first render. Never throws: without a content folder there are none.
+export async function navPanels(
+  contentDir: string | undefined = process.env.STUDIO_CONTENT_DIR,
+  registry: RegisteredExtension[] = extensions,
+): Promise<{ id: string; label: string }[]> {
+  return contentDir ? panelsFor(path.resolve(contentDir), registry) : [];
+}
+
 export async function panelFor(contentDir: string, id: string, registry: RegisteredExtension[] = extensions): Promise<PanelInfo> {
   const { site, list } = await enabled(contentDir, registry);
   const e = list.find((x) => x.id === id);

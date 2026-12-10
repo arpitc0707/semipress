@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { usePanels } from "./PanelsContext";
 
 const SECTIONS = [
   { href: "/", label: "Posts", match: (p: string) => p === "/" || p.startsWith("/posts") },
@@ -14,13 +14,7 @@ const SECTIONS = [
 // The Studio's top-level sections, in the header on every screen.
 export function SectionNav() {
   const pathname = usePathname() ?? "/";
-  const [panels, setPanels] = useState<{ id: string; label: string }[]>([]);
-  useEffect(() => {
-    fetch("/api/ext")
-      .then((res) => (res.ok ? res.json() : { panels: [] }))
-      .then((body) => setPanels(body.panels ?? []))
-      .catch(() => setPanels([]));
-  }, []);
+  const panels = usePanels();
   const sections = [
     ...SECTIONS,
     ...panels.map((p) => ({ href: `/ext/${p.id}`, label: p.label, match: (path: string) => path.startsWith(`/ext/${p.id}`) })),
