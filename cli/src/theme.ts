@@ -233,3 +233,12 @@ export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+// The theme as plain values with defaults filled in, for places that can't use
+// the CSS (the email layout). Same shape as @semipress/mail's MailTheme.
+export function themeValues(theme: Theme | undefined): { fonts: Record<FontRole, string>; colors: Record<ColorKey, string> } {
+  return {
+    fonts: { heading: theme?.fonts?.heading?.name ?? DEFAULT_FONT_NAMES.heading, body: theme?.fonts?.body?.name ?? DEFAULT_FONT_NAMES.body },
+    colors: { ...DEFAULT_COLORS, ...(theme?.colors ?? {}) },
+  };
+}

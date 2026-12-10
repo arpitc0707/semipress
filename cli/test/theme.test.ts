@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import { contrastRatio, DEFAULT_COLORS, readFontFile, resolveThemeFonts, themeCss, validateTheme } from "../src/theme.ts";
+import { contrastRatio, DEFAULT_COLORS, readFontFile, resolveThemeFonts, themeCss, themeValues, validateTheme } from "../src/theme.ts";
 import { parseSiteYml } from "../src/sync/sync-site.ts";
 import { ValidationError } from "../src/errors.ts";
 
@@ -141,4 +141,12 @@ test("globals.css's built-in colours match the theme's defaults", async () => {
   assert.equal(read("color-paper"), DEFAULT_COLORS.background);
   assert.equal(read("color-accent"), DEFAULT_COLORS.accent);
   assert.equal(read("color-muted"), DEFAULT_COLORS.muted);
+});
+
+test("themeValues fills defaults", () => {
+  assert.deepEqual(themeValues(undefined), {
+    fonts: { heading: "Source Serif 4", body: "Inter" },
+    colors: { text: "#1a1a1a", background: "#fdfcfa", accent: "#00576c", muted: "#6b6b6b" },
+  });
+  assert.equal(themeValues({ fonts: { body: { name: "Lora", files: [] } } }).fonts.body, "Lora");
 });
