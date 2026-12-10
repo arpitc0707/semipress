@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromFile, getPath, imageChoices, normalizeSite, setPath, siteChanges } from "../lib/site-form.ts";
+import { fromFile, getPath, imageChoices, normalizeSite, setPath, SITE_SECTIONS, siteChanges } from "../lib/site-form.ts";
 
 const DATA = { site_title: "T", hero: { headline: "H", subheadline: "S" }, nav: [{ label: "About", href: "/about" }], creator_bio: "Hi" };
 
@@ -41,4 +41,16 @@ test("a file that still says `bio` shows it as the creator bio and renames it wh
     creator_bio: "Me",
     bio: null,
   });
+});
+
+test("Email has its own section after Newsletter", () => {
+  const titles = SITE_SECTIONS.map((s) => s.title);
+  assert.equal(titles[titles.indexOf("Newsletter") + 1], "Email");
+  assert.deepEqual(SITE_SECTIONS.find((s) => s.title === "Email")!.fields, ["email.from", "email.reply_to"]);
+});
+
+test("a saved site with only email.from leaves email.reply_to out", () => {
+  const onlyFrom = setPath(DATA, "email.from", "Pub <hello@example.com>");
+  assert.deepEqual(normalizeSite(setPath(onlyFrom, "email.reply_to", ""), {}).email, { from: "Pub <hello@example.com>" });
+  assert.deepEqual(normalizeSite(setPath(DATA, "email.from", ""), {}).email, undefined);
 });
