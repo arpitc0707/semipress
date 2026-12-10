@@ -98,14 +98,15 @@ export async function publishContent(
     report("site", result.site, { slug: r.slug, action: r.action, sources: await siteSources(siteYml, contentDir) });
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
-  const sql = getSql();
   // A Semipress with no extensions never touches extension_setting, so sites
-  // keep publishing before migration 0016 is applied.
+  // keep publishing before migration 0016 is applied (and validation errors
+  // surface before any database connection is needed).
   if (enabled.length || installed.length) {
+    const sql = getSql();
     for (const i of await syncExtensionSettings(sql, enabled, dryRun)) report("extension", result.extensions, i);
-  }
-  for (const e of enabled) {
-    for (const i of await named(() => runExtensionSync(sql, contentDir, e, dryRun, warn))) report("extension", result.extensions, i);
+    for (const e of enabled) {
+      for (const i of await named(() => runExtensionSync(sql, contentDir, e, dryRun, warn))) report("extension", result.extensions, i);
+    }
   }
   for (const file of posts) {
     const r = await named(() => syncPost(file, contentDir, { dryRun, watermark, pendingSeries: seriesSlugs }));
