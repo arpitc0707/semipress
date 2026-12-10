@@ -1,7 +1,7 @@
 import { notFound, unstable_rethrow } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import type { ExtensionPage } from "@semipress/extension-api";
+import { isMailError, type ExtensionPage } from "@semipress/extension-api";
 import { extensions } from "@/extensions.generated";
 import { resolveTarget, toSearchParams } from "@/lib/extensions";
 import { getExtensionSetting } from "@/lib/extension-settings";
@@ -64,7 +64,7 @@ export default async function ExtensionPageRoute(props: Props) {
     return <>{(await resolved.target.render(resolved.ctx)) as ReactNode}</>;
   } catch (err) {
     unstable_rethrow(err); // notFound() / redirect() keep working
-    console.error(`Extension "${id}" failed on /ext/${id}/${path.join("/")}:`, err);
+    console.error(`Extension "${id}" failed on /ext/${id}/${path.join("/")}:`, isMailError(err) ? `MailError ${err.code}: ${err.message}` : err);
     throw new Error("This page failed to load.");
   }
 }

@@ -6,7 +6,7 @@ import type { MailMessage } from "@semipress/extension-api";
 import { DEFAULT_MAIL_THEME, createMailer, transportFromEnv, type Transport } from "@semipress/mail";
 import type { SiteSettings } from "./site";
 
-export type Mail = { configured: boolean; sendMail(message: MailMessage): Promise<{ id: string }> };
+export type Mail = { configured: boolean; sendMail: (message: MailMessage) => Promise<{ id: string }> };
 
 export const NO_MAIL: Mail = createMailer({
   from: null, replyTo: null, transport: null,

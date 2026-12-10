@@ -198,3 +198,9 @@ test("email.from and reply_to round-trip, with the theme's values", { skip: !RUN
     }
   }
 });
+
+test("email.from: an unquoted display name with a comma is rejected; a quoted one is accepted", () => {
+  assert.throws(() => parseSiteYml(yml({ email: { from: "Notes, Inc <hi@example.com>" } }), "site.yml"), /"email\.from"/);
+  const ok = '"Notes, Inc" <hi@example.com>';
+  assert.equal(parseSiteYml(yml({ email: { from: ok } }), "site.yml").email?.from, ok);
+});

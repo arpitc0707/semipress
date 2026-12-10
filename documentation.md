@@ -895,9 +895,10 @@ up here.
 6. Run `semi publish`.
 
 In production, mail counts as set up only when both `email.from` and
-`RESEND_API_KEY` are present. In development without a key, the log transport
-counts as set up (`mailConfigured` is true and emails are printed), as long as
-`email.from` is set.
+`RESEND_API_KEY` are present (`MAIL_TRANSPORT=log` isn't allowed there). In
+development without a key, the log transport counts as set up
+(`mailConfigured` is true and emails are printed), as long as `email.from` is
+set. `MAIL_TRANSPORT=resend` without a key is not set up anywhere.
 `semi publish` checks that both values are a well-formed address (at most one
 `<...>`). It needs migration `0017_site_setting_email.sql` applied first: it
 adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`.
@@ -909,9 +910,10 @@ stored next to `theme_css` because that column holds only CSS.
 Without `RESEND_API_KEY`, `npm run dev` doesn't send anything. It prints each
 email (headers and plain text) to the terminal and saves the finished HTML to
 a file in your system's temp folder, printing its path so you can open it in a
-browser. To send for real, set `MAIL_TRANSPORT=resend` with a key. To force
-printing even with a key set, use `MAIL_TRANSPORT=log`. In production a
-missing key is never a silent print: sending fails with `not-configured`.
+browser. A key alone sends for real. To force printing even with a key set,
+use `MAIL_TRANSPORT=log` (development only). In production a missing key is
+never a silent print: sending fails with `not-configured`, and
+`MAIL_TRANSPORT=log` is treated as not set up.
 
 ### How the email looks
 

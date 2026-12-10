@@ -28,13 +28,19 @@ export function createMailer(opts: {
     configured,
     async sendMail(message: Message): Promise<{ id: string }> {
       if (!configured) throw new MailError("not-configured", `Email isn't set up: missing ${missing.join(" and ")}.`);
-      const to = message.to?.trim() ?? "";
-      if (!ADDRESS_RE.test(to)) throw new MailError("invalid", `"to" must be one email address, got "${message.to}".`);
+      if (typeof message.to !== "string") throw new MailError("invalid", '"to" must be one email address.');
+      const to = message.to.trim();
+      if (!ADDRESS_RE.test(to)) throw new MailError("invalid", '"to" must be one email address.');
       if (!message.subject?.trim()) throw new MailError("invalid", "The subject is empty.");
+      if (/[\r\n]/.test(message.subject)) throw new MailError("invalid", "The subject can't contain line breaks.");
       if (!message.html?.trim()) throw new MailError("invalid", "The body is empty.");
       const footer = [message.reason, opts.site.url].filter(Boolean).join("\n\n");
       const text = [message.text ?? htmlToText(message.html), footer].filter(Boolean).join("\n\n");
-      const replyTo = message.replyTo ?? opts.replyTo ?? undefined;
+      const ownReplyTo = typeof message.replyTo === "string" ? message.replyTo.trim() : message.replyTo;
+      if (ownReplyTo && (typeof ownReplyTo !== "string" || !ADDRESS_RE.test(ownReplyTo))) {
+        throw new MailError("invalid", '"replyTo" must be one email address.');
+      }
+      const replyTo = ownReplyTo || opts.replyTo || undefined;
       return opts.transport!({
         from: opts.from!,
         to,

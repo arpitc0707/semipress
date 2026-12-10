@@ -54,3 +54,27 @@ test("invalid messages are refused before sending", async () => {
   }
   assert.equal(sent.length, 0);
 });
+
+test("invalid inputs: non-string to, bad replyTo, header injection in subject, no raw address in errors", async () => {
+  const { sent, transport } = fake();
+  const mailer = createMailer({ from: "hi@example.com", replyTo: "me@example.com", site, transport });
+  const base = { subject: "S", html: "<p>x</p>" };
+  const code = async (m: object) => mailer.sendMail({ ...base, ...m } as never).then(() => "ok", (e) => (e as MailError).code);
+  assert.equal(await code({ to: ["a@b.com"] }), "invalid");
+  assert.equal(await code({ to: 5 }), "invalid");
+  assert.equal(await code({ to: "a@b.com", replyTo: "not an address" }), "invalid");
+  assert.equal(await code({ to: "a@b.com", subject: "Hi\r\nBcc: x@y.com" }), "invalid");
+  assert.equal(await code({ to: "a@b.com", subject: "Hi\nthere" }), "invalid");
+  const err = await mailer.sendMail({ ...base, to: "secret person@x" }).catch((e) => e as MailError);
+  assert.doesNotMatch(err.message, /secret/);
+  assert.equal(sent.length, 0);
+});
+
+test("an empty or blank replyTo falls back to the site's reply-to", async () => {
+  const { sent, transport } = fake();
+  const mailer = createMailer({ from: "hi@example.com", replyTo: "me@example.com", site, transport });
+  await mailer.sendMail({ to: "a@b.com", subject: "S", html: "<p>x</p>", replyTo: "" });
+  await mailer.sendMail({ to: "a@b.com", subject: "S", html: "<p>x</p>", replyTo: "  " });
+  assert.equal(sent[0].replyTo, "me@example.com");
+  assert.equal(sent[1].replyTo, "me@example.com");
+});

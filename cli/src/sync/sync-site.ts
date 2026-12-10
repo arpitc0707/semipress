@@ -69,7 +69,11 @@ export const isEmailAddress = (value: string) => ADDRESS_RE.test(value.trim());
 export function isFromAddress(value: string): boolean {
   const m = value.trim().match(/^(.*?)\s*<([^<>]+)>$/);
   if (!m) return isEmailAddress(value);
-  return !m[1].includes("<") && !m[1].includes(">") && isEmailAddress(m[2]);
+  const name = m[1].trim();
+  const quoted = name.length >= 2 && name.startsWith('"') && name.endsWith('"') && !name.slice(1, -1).includes('"');
+  if (!quoted && /[,;:@"()<>]/.test(name)) return false;
+  if (quoted && /[<>]/.test(name)) return false;
+  return isEmailAddress(m[2]);
 }
 
 const isMapping = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -122,7 +126,7 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
     if (!isMapping(data.email)) throw invalid('"email" (mapping with "from" and optional "reply_to")');
     const { from, reply_to } = data.email as { from?: unknown; reply_to?: unknown };
     if (typeof from !== "string" || !isFromAddress(from)) {
-      throw invalid('"email.from" (the sender, such as "Your Publication <hello@example.com>")');
+      throw invalid('"email.from" (the sender, such as "Your Publication <hello@example.com>"; put the name in double quotes if it contains a comma)');
     }
     if (reply_to !== undefined && (typeof reply_to !== "string" || !isEmailAddress(reply_to))) {
       throw invalid('"email.reply_to" (one email address, such as "you@example.com")');

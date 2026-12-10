@@ -60,6 +60,9 @@ test("transportFromEnv picks resend, log, or nothing", () => {
   const dev = transportFromEnv({ NODE_ENV: "development" });
   assert.ok(dev.transport);
   assert.deepEqual(dev.missing, []);
-  assert.ok(transportFromEnv({ MAIL_TRANSPORT: "log", RESEND_API_KEY: "k", NODE_ENV: "production" }).transport);
+  const prodLog = transportFromEnv({ MAIL_TRANSPORT: "log", RESEND_API_KEY: "k", NODE_ENV: "production" });
+  assert.equal(prodLog.transport, null);
+  assert.deepEqual(prodLog.missing, ["MAIL_TRANSPORT=resend (log isn't allowed in production)"]);
+  assert.ok(transportFromEnv({ MAIL_TRANSPORT: "log", RESEND_API_KEY: "k", NODE_ENV: "development" }).transport);
   assert.deepEqual(transportFromEnv({ MAIL_TRANSPORT: "resend", NODE_ENV: "development" }).missing, ["RESEND_API_KEY"]);
 });

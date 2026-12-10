@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { contrastRatio, DEFAULT_COLORS, readFontFile, resolveThemeFonts, themeCss, themeValues, validateTheme } from "../src/theme.ts";
+import { DEFAULT_MAIL_THEME } from "../../packages/mail/src/index.ts";
 import { parseSiteYml } from "../src/sync/sync-site.ts";
 import { ValidationError } from "../src/errors.ts";
 
@@ -149,4 +150,8 @@ test("themeValues fills defaults", () => {
     colors: { text: "#1a1a1a", background: "#fdfcfa", accent: "#00576c", muted: "#6b6b6b" },
   });
   assert.equal(themeValues({ fonts: { body: { name: "Lora", files: [] } } }).fonts.body, "Lora");
+});
+
+test("themeValues' defaults match the mail package's DEFAULT_MAIL_THEME", () => {
+  assert.deepEqual(themeValues(undefined), DEFAULT_MAIL_THEME);
 });

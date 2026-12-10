@@ -53,7 +53,12 @@ export function logTransport(write: (line: string) => void = console.log, dir = 
 export function transportFromEnv(env: Record<string, string | undefined>): { transport: Transport | null; missing: string[] } {
   const key = env.RESEND_API_KEY;
   const mode = env.MAIL_TRANSPORT ?? (key ? "resend" : env.NODE_ENV === "production" ? "resend" : "log");
-  if (mode === "log") return { transport: logTransport(), missing: [] };
+  if (mode === "log") {
+    if (env.NODE_ENV === "production") {
+      return { transport: null, missing: ["MAIL_TRANSPORT=resend (log isn't allowed in production)"] };
+    }
+    return { transport: logTransport(), missing: [] };
+  }
   if (!key) return { transport: null, missing: ["RESEND_API_KEY"] };
   return { transport: resendTransport(key), missing: [] };
 }
