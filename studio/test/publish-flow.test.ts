@@ -26,6 +26,8 @@ const result = (action: "would-sync" | "synced"): PublishResult => ({
   site: [],
   posts: [{ slug: "hello", action, sources: ["posts/hello/post.md"] }],
   pages: [],
+  extensions: [],
+  warnings: [],
   summary: { synced: action === "synced" ? 1 : 0, unchanged: 0, wouldSync: action === "would-sync" ? 1 : 0, removed: 0, wouldRemove: 0 },
 });
 

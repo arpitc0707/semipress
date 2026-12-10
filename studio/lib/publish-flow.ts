@@ -43,7 +43,7 @@ export async function fingerprintContent(dir: string): Promise<string> {
 }
 
 export function syncedItems(result: PublishResult): PublishItem[] {
-  return [...result.series, ...result.site, ...result.posts, ...result.pages].filter((i) => i.action === "synced");
+  return [...result.series, ...result.site, ...result.extensions, ...result.posts, ...result.pages].filter((i) => i.action === "synced");
 }
 
 export function commitMessage(items: PublishItem[]): string {

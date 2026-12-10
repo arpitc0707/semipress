@@ -83,7 +83,7 @@ test("refuses while a publish is running", async () => {
   const dir = await content({ "posts/old-idea/post.md": DRAFT });
   let release!: () => void;
   const slow: Publisher = () =>
-    new Promise((resolve) => (release = () => resolve({ series: [], site: [], posts: [], pages: [], summary: { synced: 0, unchanged: 0, wouldSync: 0, removed: 0, wouldRemove: 0 } })));
+    new Promise((resolve) => (release = () => resolve({ series: [], site: [], extensions: [], posts: [], pages: [], warnings: [], summary: { synced: 0, unchanged: 0, wouldSync: 0, removed: 0, wouldRemove: 0 } })));
   const running = createPublishFlow(dir, slow).dryRun();
   await assert.rejects(deletePost(dir, "old-idea", hashText(DRAFT)), (e: StudioError) => e.status === 409);
   release();

@@ -12,16 +12,23 @@ import type { SyncAction } from "./sync/shared.js";
 import { ValidationError } from "./errors.js";
 import { getSql } from "./db.js";
 import { findOrphans, type ContentKind } from "./sync/identity.js";
+import type { RegisteredExtension } from "@semipress/extension-api";
+import { extensions as installedExtensions } from "./extensions.generated.js";
+import { resolveEnabled, type EnabledExtension } from "./extensions/runtime.js";
+import { runExtensionSync, syncExtensionSettings } from "./extensions/sync.js";
 
-export type PublishKind = "series" | "site" | "post" | "page";
+export type PublishKind = "series" | "site" | "extension" | "post" | "page";
 // previousSlug: set when a post's slug changed; its old address redirects.
 export type PublishItem = { slug: string; action: SyncAction; sources: string[]; previousSlug?: string };
+export type PublishWarning = { message: string; source?: string };
 export type PublishSummary = { synced: number; unchanged: number; wouldSync: number; removed: number; wouldRemove: number };
 export type PublishResult = {
   series: PublishItem[];
   site: PublishItem[];
+  extensions: PublishItem[];
   posts: PublishItem[];
   pages: PublishItem[];
+  warnings: PublishWarning[];
   summary: PublishSummary;
 };
 
@@ -42,15 +49,19 @@ async function siteSources(siteYml: string, contentDir: string): Promise<string[
 }
 
 // Order matters: series first (posts reference them), then site.yml (its
-// watermark feeds every diagram), then posts, then pages.
+// watermark feeds every diagram), then extensions (posts may use their
+// directives), then posts, then pages. site.yml's extensions entries are
+// validated before anything syncs.
 export async function publishContent(
   contentDir: string,
-  opts: { dryRun: boolean; onItem?: (kind: PublishKind, item: PublishItem) => void },
+  opts: { dryRun: boolean; onItem?: (kind: PublishKind, item: PublishItem) => void; installed?: RegisteredExtension[] },
 ): Promise<PublishResult> {
   const { dryRun, onItem } = opts;
+  const installed = opts.installed ?? installedExtensions;
   const rel = (file: string) => path.relative(contentDir, file);
   const { posts, pages, series, siteYml } = await walkContent(contentDir);
-  const result: PublishResult = { series: [], site: [], posts: [], pages: [], summary: summarize([]) };
+  const result: PublishResult = { series: [], site: [], extensions: [], posts: [], pages: [], warnings: [], summary: summarize([]) };
+  const warn = (message: string, source?: string) => result.warnings.push(source ? { message, source } : { message });
   // Validation messages name the file they came from; show it relative to the
   // content folder (posts/hello/post.md) rather than as an absolute path.
   const named = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -68,6 +79,9 @@ export async function publishContent(
     onItem?.(kind, item);
   };
 
+  const siteData = siteYml ? await named(async () => parseSiteYml(await fs.readFile(siteYml, "utf8"), siteYml)) : null;
+  const enabled: EnabledExtension[] = siteData ? await named(async () => resolveEnabled(siteData, siteYml!, installed)) : [];
+
   const matched = { post: new Set<string>(), page: new Set<string>(), series: new Set<string>() };
   const seriesSlugs = new Set<string>();
   const keep = (kind: keyof typeof matched, id: string | undefined) => id && matched[kind].add(id);
@@ -84,6 +98,15 @@ export async function publishContent(
     report("site", result.site, { slug: r.slug, action: r.action, sources: await siteSources(siteYml, contentDir) });
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
+  const sql = getSql();
+  // A Semipress with no extensions never touches extension_setting, so sites
+  // keep publishing before migration 0016 is applied.
+  if (enabled.length || installed.length) {
+    for (const i of await syncExtensionSettings(sql, enabled, dryRun)) report("extension", result.extensions, i);
+  }
+  for (const e of enabled) {
+    for (const i of await named(() => runExtensionSync(sql, contentDir, e, dryRun, warn))) report("extension", result.extensions, i);
+  }
   for (const file of posts) {
     const r = await named(() => syncPost(file, contentDir, { dryRun, watermark, pendingSeries: seriesSlugs }));
     keep("post", r.id);
@@ -100,7 +123,7 @@ export async function publishContent(
   // Last: posts may have just moved off a series that is going away.
   await removeOrphans("series", total, contentDir, matched.series, dryRun, (i) => report("series", result.series, i));
 
-  result.summary = summarize([...result.series, ...result.site, ...result.posts, ...result.pages]);
+  result.summary = summarize([...result.series, ...result.site, ...result.extensions, ...result.posts, ...result.pages]);
   return result;
 }
 

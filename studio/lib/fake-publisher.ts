@@ -39,5 +39,5 @@ export const fakePublish: Publisher = async (contentDir, { dryRun, onItem }) => 
     if (!dryRun) published.delete(source);
   }
   if (!dryRun) for (const item of items) onItem?.("post", item);
-  return { series: [], site: [], posts: items, pages: [], summary: summarize(items) };
+  return { series: [], site: [], extensions: [], posts: items, pages: [], warnings: [], summary: summarize(items) };
 };
