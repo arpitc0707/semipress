@@ -208,8 +208,20 @@ itself.
 
 - **Sign-in emails:** Supabase Auth sending through Resend's SMTP, with
   templates generated from `renderMailLayout` (built with sign-in).
-- **`sendMail` in Studio server handlers** (with extensions §14a); the Studio
-  then needs `RESEND_API_KEY` in its own environment.
+- **`sendMail` in Studio server handlers** (with extensions §14a). The
+  Studio runs on the author's machine, not the host, so it gets the key the
+  way it already gets the database credentials: `RESEND_API_KEY` goes in
+  `cli/.env`, and `semi studio` passes it to the Studio alongside
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_URL`
+  (optional, unlike those). The Studio then calls Resend directly with the
+  same `createMailer` and layout. The docs recommend a separate Resend key
+  for the machine and the host, each limited to sending (and to the
+  publication's domain), so either can be revoked alone. Without the key,
+  anything in the Studio that sends shows "Email isn't set up: add
+  RESEND_API_KEY to cli/.env" and sends nothing (no log transport in the
+  Studio). Rejected alternatives: the Studio asking the site to send (needs
+  a shared secret on both sides plus a public endpoint to protect) and
+  storing the key in Supabase (secrets stay out of the database).
 - **Contact lists:** adding people to a Resend list (for example a waitlist)
   so the author can email them all from Resend's dashboard.
 - **Sending to a list from the Studio,** and the `subscriber`/`email_send`
