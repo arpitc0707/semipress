@@ -226,6 +226,22 @@ and a Full post copy pastes cleanly into Substack's editor (checked
 - **Videos in the email.** When the site renders `::video`, an email shows its
   thumbnail linking to the post (CLAUDE.md).
 
+## Email sending (Phase 6)
+
+One-at-a-time sending is built (`docs/specs/2026-12-10-email-sending-design.md`).
+Later:
+
+- **Sign-in emails.** Supabase Auth sending through Resend's SMTP, with
+  templates generated from `renderMailLayout` (built with sign-in).
+- **`sendMail` in Studio server handlers** (with extensions §14a). The key goes
+  in `cli/.env` and `semi studio` passes it through, optional, like the
+  database credentials. Without it, anything that sends shows "Email isn't set
+  up" and sends nothing.
+- **Contact lists.** Adding people to a Resend list (for example a waitlist) so
+  you can email them all from Resend's dashboard.
+- **Sending to a list from the Studio**, with `subscriber`/`email_send`
+  tables, only if newsletters leave the external provider.
+
 ## Readers & comments (Phase 5)
 
 - Comment margin, "+Comment" hover UI, sponsor banner, "Got a question?",

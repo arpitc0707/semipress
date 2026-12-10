@@ -16,6 +16,7 @@ export const SITE_SECTIONS: Section[] = [
   { title: "Navigation", fields: ["nav"] },
   { title: "Footer", fields: ["footer.copyright", "footer.links"] },
   { title: "Newsletter", fields: ["subscribe_url"] },
+  { title: "Email", fields: ["email.from", "email.reply_to"] },
   { title: "Images", fields: ["images.logo", "images.icon", "images.favicon", "images.watermark"] },
 ];
 
@@ -60,7 +61,7 @@ export function normalizeSite(data: Record<string, unknown>, theme: Theme): Reco
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     if (key === "theme") continue;
-    const cleaned = key === "nav" ? cleanLinks(value) : ["hero", "footer", "images"].includes(key) ? cleanMap(value) : value;
+    const cleaned = key === "nav" ? cleanLinks(value) : ["hero", "footer", "images", "email"].includes(key) ? cleanMap(value) : value;
     if (!isBlank(cleaned)) out[key] = cleaned;
   }
   if (Object.keys(theme).length) out.theme = theme;

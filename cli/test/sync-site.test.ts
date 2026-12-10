@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import yaml from "js-yaml";
-import { syncSite } from "../src/sync/sync-site.ts";
+import { parseSiteYml, syncSite } from "../src/sync/sync-site.ts";
 import { getSql } from "../src/db.ts";
 import { ValidationError } from "../src/errors.ts";
 
@@ -137,4 +137,70 @@ test("rejects a link preview image that isn't PNG or JPG, even on a dry run", as
   const siteFile = path.join(dir, "site.yml");
   await fs.writeFile(siteFile, yaml.dump({ site_title: "T", hero: { headline: "x" }, nav: [], bio: "b", images: { social: "share.svg" } }));
   await assert.rejects(() => syncSite(siteFile, { dryRun: true }), /images\.social.*\.png, \.jpg, \.jpeg/);
+});
+
+const yml = (extra: Record<string, unknown>) =>
+  yaml.dump({ site_title: "T", hero: { headline: "x" }, ...extra });
+
+test("email.from accepts an address or Name <address>", () => {
+  for (const ok of ["hi@example.com", "Field Notes <hi@example.com>", '"Notes, Inc" <hi@example.com>']) {
+    assert.equal(parseSiteYml(yml({ email: { from: ok } }), "site.yml").email?.from, ok);
+  }
+});
+
+test("a malformed email.from or reply_to is a validation error naming the field", () => {
+  assert.throws(() => parseSiteYml(yml({ email: { from: "hi at example" } }), "site.yml"), /"email\.from"/);
+  assert.throws(() => parseSiteYml(yml({ email: { from: "A <a@b.com> <c@d.com>" } }), "site.yml"), /"email\.from"/);
+  assert.throws(() => parseSiteYml(yml({ email: { from: "a@b.com", reply_to: "Me <me@b.com>" } }), "site.yml"), /"email\.reply_to"/);
+  assert.throws(() => parseSiteYml(yml({ email: { reply_to: "me@b.com" } }), "site.yml"), /"email\.from"/);
+});
+
+test("email.from and reply_to round-trip, with the theme's values", { skip: !RUN_DB_TESTS }, async () => {
+  const sql = getSql();
+  const [snapshot] = await sql`select * from site_setting where id = 1`;
+  try {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-site-test-"));
+    const siteFile = path.join(dir, "site.yml");
+    await fs.writeFile(
+      siteFile,
+      yaml.dump({
+        site_title: "Test Site",
+        hero: { headline: "Email test", subheadline: "s" },
+        email: { from: "Field Notes <hi@example.com>", reply_to: "me@example.com" },
+        theme: { colors: { accent: "#cc0000" } },
+      }),
+    );
+    await syncSite(siteFile);
+    const [row] = await sql`select email_from, email_reply_to, theme_values from site_setting where id = 1`;
+    assert.equal(row.email_from, "Field Notes <hi@example.com>");
+    assert.equal(row.email_reply_to, "me@example.com");
+    assert.deepEqual(row.theme_values, {
+      fonts: { heading: "Source Serif 4", body: "Inter" },
+      colors: { text: "#1a1a1a", background: "#fdfcfa", accent: "#cc0000", muted: "#6b6b6b" },
+    });
+  } finally {
+    if (snapshot) {
+      await sql`
+        update site_setting set
+          site_title = ${snapshot.site_title},
+          hero_headline = ${snapshot.hero_headline},
+          hero_subheadline = ${snapshot.hero_subheadline},
+          theme_css = ${snapshot.theme_css},
+          email_from = ${snapshot.email_from},
+          email_reply_to = ${snapshot.email_reply_to},
+          theme_values = ${snapshot.theme_values === null ? null : sql.json(snapshot.theme_values)},
+          content_hash = ${snapshot.content_hash},
+          updated_at = ${snapshot.updated_at}
+        where id = 1
+      `;
+    } else {
+      await sql`delete from site_setting where id = 1`;
+    }
+  }
+});
+
+test("email.from: an unquoted display name with a comma is rejected; a quoted one is accepted", () => {
+  assert.throws(() => parseSiteYml(yml({ email: { from: "Notes, Inc <hi@example.com>" } }), "site.yml"), /"email\.from"/);
+  const ok = '"Notes, Inc" <hi@example.com>';
+  assert.equal(parseSiteYml(yml({ email: { from: ok } }), "site.yml").email?.from, ok);
 });

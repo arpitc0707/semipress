@@ -508,6 +508,8 @@ reader features has no sign-in.
 - Extension tables reference `profile(id)` and write RLS policies against
   `auth.uid()` like core tables.
 - `ctx.sendMail({ to, subject, html, text })` sends transactional mail
-  through the core's Resend setup (the one that sends magic links), so an
+  through the core's Resend setup (the one that will send magic links), so an
   extension (an @mention alert, an answered question) needs no mail secrets
-  of its own. Newsletter sending stays out of scope (CLAUDE.md, Email v1).
+  of its own. Built ahead of reader context (see
+  `2026-12-10-email-sending-design.md`); it doesn't need a signed-in reader.
+  Newsletter sending stays out of scope (CLAUDE.md, Email v1).

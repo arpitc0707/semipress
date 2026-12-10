@@ -117,6 +117,25 @@ export function defineCliExtension<S>(ext: CliExtension<S>): CliExtension<S> {
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
+// ---------- Email (core; see docs/specs/2026-12-10-email-sending-design.md) ----------
+
+export type MailMessage = {
+  /** Exactly one address. */
+  to: string;
+  subject: string;
+  /** The body only; the core wraps it in the publication's layout. Escape reader-supplied text with escapeHtml. */
+  html: string;
+  /** Plain-text body; derived from html when absent. */
+  text?: string;
+  replyTo?: string;
+  /** Footer line saying why the reader got this, e.g. "You joined the waitlist on example.com." */
+  reason?: string;
+};
+export type MailErrorCode = "not-configured" | "invalid" | "rejected" | "failed";
+export function isMailError(err: unknown): err is Error & { code: MailErrorCode; status?: number } {
+  return err instanceof Error && err.name === "MailError" && typeof (err as { code?: unknown }).code === "string";
+}
+
 export type WebContext<S = unknown> = {
   settings: S;
   /** Path segments after the route key: /api/ext/hello/greeting/a/b → ["a", "b"]. */
@@ -125,6 +144,10 @@ export type WebContext<S = unknown> = {
   site: { siteTitle: string; siteUrl: string | null };
   /** The site's read-only (anon key) Supabase client. */
   supabase: unknown;
+  /** Sends one email in the publication's layout. Throws a MailError (see isMailError). */
+  sendMail: (message: MailMessage) => Promise<{ id: string }>;
+  /** False when email.from is missing or no real transport is set up; sendMail then throws "not-configured". In production, set up means email.from plus RESEND_API_KEY (MAIL_TRANSPORT=log isn't allowed there). In development without a key, emails are printed and this is true. MAIL_TRANSPORT=resend without a key is not set up anywhere. */
+  mailConfigured: boolean;
 };
 
 export type ApiHandler<S = unknown> = (request: Request, ctx: WebContext<S>) => Response | Promise<Response>;

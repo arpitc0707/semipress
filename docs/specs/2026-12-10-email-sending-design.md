@@ -1,6 +1,6 @@
 # Email sending
 
-Status: designed, not built. Date: 2026-12-10.
+Status: built. Date: 2026-12-10.
 
 ## Goal
 
@@ -52,6 +52,9 @@ email:
   (one migration, the next free number). Like the rest of `site_setting`
   they are publicly readable; a sender address is public anyway, and the
   docs say not to put anything private there.
+- `theme_values` (the theme's font names and colours, defaults filled in) is
+  stored alongside in `site_setting`, in the same migration, because
+  `theme_css` keeps the theme only as CSS and the layout needs the values.
 - `semi schema` and the Studio's Site screen list them in a new **Email**
   section, with the hint: "Emails the site sends (for example a waitlist
   confirmation) come from this address. Verify its domain in Resend first.
@@ -91,16 +94,16 @@ createMailer(opts: {
   replyTo: string | null;
   site: MailSite;             // title, url, logo URL, theme (§4)
   transport: Transport | null;
-}): { sendMail(message: Message): Promise<{ id: string }> };
+  missing?: string[];         // extra setup that's missing, named in not-configured
+}): { configured: boolean; sendMail(message: Message): Promise<{ id: string }> };
 
-resendTransport(apiKey: string): Transport;
-logTransport(write?: (line: string) => void): Transport;   // §7
+resendTransport(apiKey: string, fetchImpl?: typeof fetch): Transport;
+logTransport(write?: (line: string) => void, dir?: string): Transport;   // §7
 renderMailLayout(opts: { site: MailSite; body: string; reason?: string }): string;
 htmlToText(html: string): string;
 ```
 
-- `sendMail` checks the message (one recipient with no comma or semicolon in
-  it, a non-empty subject and body), wraps the body in the layout, adds the
+- `sendMail` checks the message (see `invalid` in §6), wraps the body in the layout, adds the
   site address to the plain text's footer, and calls the transport.
 - One recipient per call is deliberate: it keeps this transactional and out
   of newsletter territory.
@@ -144,11 +147,16 @@ sendMail: (message: Message) => Promise<{ id: string }>;
 mailConfigured: boolean;
 ```
 
-`web/lib/extensions.ts` builds one mailer per request from the site settings
-(`email_from`, `email_reply_to`, title, address, logo, theme) and the
+The extension route and page build one mailer per request from the email
+settings (`email_from`, `email_reply_to`, title, address, logo, theme) and the
 environment, and passes it into the context for extension API routes and
 pages. Extensions can check `mailConfigured` to decide, for example, whether
 to promise a confirmation email.
+
+The site reads the email settings in their own query (`getMailSettings`,
+`web/lib/mail-settings.ts`), and only when an extension route or page runs, so
+ordinary pages never touch the migration 0017 columns. Before 0017 is applied
+that query fails, the site logs one line and mail counts as not set up.
 
 ## 6. Errors
 
@@ -156,26 +164,32 @@ to promise a confirmation email.
 
 - `not-configured`: `email.from` or `RESEND_API_KEY` is missing. The message
   names which.
-- `invalid`: the message failed the checks in §3.
+- `invalid`: the message failed a check: `to` isn't a string or isn't one
+  address (no comma or semicolon; the error never repeats the address),
+  `replyTo` is set but isn't one address (an empty or blank `replyTo` counts
+  as absent and the site's reply-to is used), the subject is empty or
+  contains a line break, or the body is empty.
 - `rejected`: Resend refused it (for example an unverified domain or a bad
   key). The error carries Resend's status and message.
 - `failed`: the request didn't complete (network error or timeout, 10 s).
 
-The core logs `rejected` and `failed` on the server with the extension id.
-An extension catches the error and decides what the reader sees; the route
-wrapper's existing rule still holds: an uncaught error is a generic 500 with
-no details in the browser. No retries: an extension that wants one retries
-itself.
+The core logs an uncaught error on the server with the extension id and
+`MailError <code>: <message>`, and answers a generic 500. An error the
+extension catches isn't logged for it. An extension decides what the reader
+sees; no details of an uncaught error reach the browser.
+
+No retries: an extension that wants one retries itself.
 
 ## 7. Local development and tests
 
 - The transport is chosen by `MAIL_TRANSPORT`: `resend` (the default when
   `RESEND_API_KEY` is set) or `log` (the default when it isn't, in
-  development only). `log` prints the headers and plain text to the server console, saves
-  the finished HTML to a file in the system temp folder (printing its path,
-  so you can open it in a browser) and returns a fake id, so an
-  extension can be tried without a Resend account. In production a missing
-  key is `not-configured`, never a silent log.
+  development only). `log` prints the headers and plain text to the server
+  console, saves the finished HTML to a file in the system temp folder
+  (printing its path, so you can open it in a browser) and returns a fake id,
+  so an extension can be tried without a Resend account. `log` is not allowed
+  in production: `MAIL_TRANSPORT=log` there is `not-configured`, and so is a
+  missing key. Nothing silently prints in production.
 - Tests never call Resend:
   - `packages/mail`: the layout (logo vs title, escaping, reason line, theme
     colours, placeholders passed through), `htmlToText`, message checks,

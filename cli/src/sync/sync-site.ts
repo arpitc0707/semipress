@@ -8,7 +8,7 @@ import { renderHtml } from "../content/render-html.js";
 import { getSql, getStorageClient } from "../db.js";
 import { NetworkError, ValidationError } from "../errors.js";
 import { sha256, type SyncAction } from "./shared.js";
-import { FONT_TYPES, resolveThemeFonts, themeCss, validateTheme, type Theme } from "../theme.js";
+import { FONT_TYPES, resolveThemeFonts, themeCss, themeValues, validateTheme, type Theme } from "../theme.js";
 
 type NavItem = { label: string; href: string };
 
@@ -46,6 +46,7 @@ type SiteYml = {
   subscribe_url?: string;
   site_url?: string;
   previous_site_url?: string;
+  email?: { from?: string; reply_to?: string };
   empty_state?: string;
   images?: Partial<Record<ImageKey, string>>;
   theme?: Theme;
@@ -61,6 +62,21 @@ export function isSiteUrl(value: string): boolean {
     return false;
   }
 }
+
+const ADDRESS_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+export const isEmailAddress = (value: string) => ADDRESS_RE.test(value.trim());
+// "address" or "Display Name <address>", with exactly one <...>.
+export function isFromAddress(value: string): boolean {
+  const m = value.trim().match(/^(.*?)\s*<([^<>]+)>$/);
+  if (!m) return isEmailAddress(value);
+  const name = m[1].trim();
+  const quoted = name.length >= 2 && name.startsWith('"') && name.endsWith('"') && !name.slice(1, -1).includes('"');
+  if (!quoted && /[,;:@"()<>]/.test(name)) return false;
+  if (quoted && /[<>]/.test(name)) return false;
+  return isEmailAddress(m[2]);
+}
+
+const isMapping = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 const isNavItems = (value: unknown): value is NavItem[] =>
   Array.isArray(value) &&
@@ -105,6 +121,16 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
   }
   if (data.previous_site_url !== undefined && !isSiteUrl(data.previous_site_url)) {
     throw invalid('"previous_site_url" (your previous site\'s address, such as "https://you.substack.com", with no path)');
+  }
+  if (data.email !== undefined) {
+    if (!isMapping(data.email)) throw invalid('"email" (mapping with "from" and optional "reply_to")');
+    const { from, reply_to } = data.email as { from?: unknown; reply_to?: unknown };
+    if (typeof from !== "string" || !isFromAddress(from)) {
+      throw invalid('"email.from" (the sender, such as "Your Publication <hello@example.com>"; put the name in double quotes if it contains a comma)');
+    }
+    if (reply_to !== undefined && (typeof reply_to !== "string" || !isEmailAddress(reply_to))) {
+      throw invalid('"email.reply_to" (one email address, such as "you@example.com")');
+    }
   }
   if (data.images !== undefined) {
     const { images } = data;
@@ -253,13 +279,13 @@ export async function syncSite(
     insert into site_setting (
       id, site_title, hero_headline, hero_subheadline, nav, footer, creator_bio_md, creator_bio_html,
       description, author, home_label, subscribe_url, previous_site_url, site_url, empty_state, logo_url, icon_url, favicon_url, social_image_url,
-      theme_css, content_hash
+      theme_css, email_from, email_reply_to, theme_values, content_hash
     )
     values (
       1, ${data.site_title}, ${data.hero.headline}, ${subheadline}, ${sql.json(nav)}, ${sql.json(data.footer ?? {})}, ${bio}, ${bioHtml},
       ${data.description ?? null}, ${data.author ?? null}, ${data.home_label ?? null}, ${data.subscribe_url ?? null}, ${data.previous_site_url ?? null}, ${data.site_url?.replace(/\/$/, "") ?? null}, ${data.empty_state ?? null},
       ${imageUrls.logo}, ${imageUrls.icon}, ${imageUrls.favicon}, ${imageUrls.social},
-      ${css || null}, ${contentHash}
+      ${css || null}, ${data.email?.from?.trim() ?? null}, ${data.email?.reply_to?.trim() ?? null}, ${sql.json(themeValues(data.theme))}, ${contentHash}
     )
     on conflict (id) do update set
       site_title = excluded.site_title,
@@ -269,7 +295,8 @@ export async function syncSite(
       description = excluded.description, author = excluded.author, home_label = excluded.home_label,
       subscribe_url = excluded.subscribe_url, previous_site_url = excluded.previous_site_url, site_url = excluded.site_url, empty_state = excluded.empty_state,
       logo_url = excluded.logo_url, icon_url = excluded.icon_url, favicon_url = excluded.favicon_url, social_image_url = excluded.social_image_url,
-      theme_css = excluded.theme_css, content_hash = excluded.content_hash, updated_at = now()
+      theme_css = excluded.theme_css, email_from = excluded.email_from, email_reply_to = excluded.email_reply_to, theme_values = excluded.theme_values,
+      content_hash = excluded.content_hash, updated_at = now()
   `;
 
   return { action: "synced", slug: "site" };

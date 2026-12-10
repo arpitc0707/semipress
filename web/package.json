@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@semipress/extension-api": "*",
+    "@semipress/mail": "*",
     "@supabase/supabase-js": "^2.45.4",
     "next": "^15.1.0",
     "node-html-parser": "^6.1.13",

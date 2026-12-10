@@ -2,6 +2,8 @@ import type { HttpMethod } from "@semipress/extension-api";
 import { extensions } from "@/extensions.generated";
 import { dispatchApi } from "@/lib/extensions";
 import { getExtensionSetting } from "@/lib/extension-settings";
+import { mailerFor } from "@/lib/mail";
+import { getMailSettings } from "@/lib/mail-settings";
 import { getSiteSettings } from "@/lib/site";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -21,6 +23,7 @@ async function handle(method: HttpMethod, request: Request, { params }: Params):
     lookup: getExtensionSetting,
     site: { siteTitle: site?.siteTitle ?? "", siteUrl: site?.siteUrl ?? null },
     supabase: getSupabaseClient(),
+    mail: mailerFor(await getMailSettings()),
   });
 }
 
