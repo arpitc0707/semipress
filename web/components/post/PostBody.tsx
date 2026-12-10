@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mountWidgets } from "./widgets";
 
 export function PostBody({ html }: { html: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -10,6 +11,7 @@ export function PostBody({ html }: { html: string }) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const unmountWidgets = mountWidgets(container);
 
     const images = Array.from(
       container.querySelectorAll<HTMLImageElement>("figure.diagram img"),
@@ -79,6 +81,7 @@ export function PostBody({ html }: { html: string }) {
     });
 
     return () => {
+      unmountWidgets();
       images.forEach((img) => img.removeEventListener("click", handleImageClick));
       cleanupFns.forEach((fn) => fn());
     };

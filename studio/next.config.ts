@@ -1,4 +1,17 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+// Installed extensions (extensions.json at the repo root) may ship TypeScript
+// source, so Next compiles them like local code.
+function extensionPackages(): string[] {
+  try {
+    const file = JSON.parse(fs.readFileSync(path.join(process.cwd(), "..", "extensions.json"), "utf8"));
+    return (file.extensions ?? []).map((e: { package: string }) => e.package);
+  } catch {
+    return [];
+  }
+}
 
 const nextConfig: NextConfig = {
   // No floating Next.js badge in the corner of the Studio.
@@ -11,7 +24,7 @@ const nextConfig: NextConfig = {
   // mid-recompile gets a bare 404. Keep every route compiled for the session.
   onDemandEntries: { maxInactiveAge: 24 * 60 * 60 * 1000, pagesBufferLength: 1000 },
   // The CLI ships TypeScript source; compile it as part of the Studio.
-  transpilePackages: ["@semipress/cli"],
+  transpilePackages: ["@semipress/cli", "@semipress/extension-api", ...extensionPackages()],
   // Native or heavy server-only packages the CLI uses: load them with Node, don't bundle.
   serverExternalPackages: ["playwright", "playwright-core", "sharp", "postgres", "fontkit"],
   webpack(config) {
