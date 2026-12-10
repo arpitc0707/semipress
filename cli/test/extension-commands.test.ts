@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { addExtension, checkRegistries, listExtensions, removeExtension, type Installer } from "../src/extensions/commands.ts";
 import { addSiteEntry, removeSiteEntry } from "../src/extensions/site-entry.ts";
+import { ConfigError } from "../src/errors.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const EXAMPLE = path.join(REPO, "packages", "example-extension");
@@ -53,6 +54,48 @@ test("addSiteEntry keeps comments and adds the example settings as a comment", a
   assert.deepEqual((yaml.load(raw) as any).extensions, { hello: { folder: "hello/" } });
   assert.equal(await removeSiteEntry(file, "hello"), true);
   assert.equal((yaml.load(await fs.readFile(file, "utf8")) as any).extensions, undefined);
+});
+
+test("removing a non-last entry keeps the next entry's indent and its comment block", async () => {
+  const { content } = await setup();
+  const file = path.join(content, "site.yml");
+  await addSiteEntry(file, "one", "a: 1");
+  await addSiteEntry(file, "two", "b: 2");
+  assert.equal(await removeSiteEntry(file, "one"), true);
+  const raw = await fs.readFile(file, "utf8");
+  assert.deepEqual((yaml.load(raw) as any).extensions, { two: { folder: "two/" } });
+  assert.match(raw, /#\s*b: 2/);
+  assert.doesNotMatch(raw, /#\s*a: 1/);
+  assert.ok(raw.startsWith(SITE));
+});
+
+test("removing the last of two entries leaves the first intact", async () => {
+  const { content } = await setup();
+  const file = path.join(content, "site.yml");
+  await addSiteEntry(file, "one", "a: 1");
+  await addSiteEntry(file, "two", "b: 2");
+  assert.equal(await removeSiteEntry(file, "two"), true);
+  const raw = await fs.readFile(file, "utf8");
+  assert.deepEqual((yaml.load(raw) as any).extensions, { one: { folder: "one/" } });
+  assert.match(raw, /#\s*a: 1/);
+  assert.doesNotMatch(raw, /b: 2/);
+});
+
+test("removing the only entry keeps the author's text after it", async () => {
+  const { content } = await setup();
+  const file = path.join(content, "site.yml");
+  const tail = "\n# footer\nb: 2\n";
+  await fs.writeFile(file, `a: 1\nextensions:  # ext\n  hello:\n    folder: hello/\n    # settings:\n    #   x: 1\n${tail}`);
+  assert.equal(await removeSiteEntry(file, "hello"), true);
+  assert.equal(await fs.readFile(file, "utf8"), `a: 1\n${tail}`);
+});
+
+test("site-entry functions throw ConfigError for a site.yml with syntax errors", async () => {
+  const { content } = await setup();
+  const file = path.join(content, "site.yml");
+  await fs.writeFile(file, "a: [1\nb: : 2\n");
+  await assert.rejects(addSiteEntry(file, "x"), ConfigError);
+  await assert.rejects(removeSiteEntry(file, "x"), ConfigError);
 });
 
 test("add installs, records, generates and adds the site.yml entry", async () => {
