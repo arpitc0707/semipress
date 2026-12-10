@@ -2,6 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import yaml from "js-yaml";
+import { ID_RE } from "@semipress/extension-api";
 import { parseBody } from "../content/parse-markdown.js";
 import { renderHtml } from "../content/render-html.js";
 import { getSql, getStorageClient } from "../db.js";
@@ -48,6 +49,7 @@ type SiteYml = {
   empty_state?: string;
   images?: Partial<Record<ImageKey, string>>;
   theme?: Theme;
+  extensions?: Record<string, { folder?: string; settings?: unknown } | null>;
 };
 
 // An http(s) address with no path, query or fragment beyond a trailing "/".
@@ -114,6 +116,18 @@ export function parseSiteYml(raw: string, filePath: string): SiteYml {
         throw invalid(`"images.${key}" (unknown image; expected one of ${IMAGE_KEYS.join(", ")})`);
       }
       if (typeof value !== "string" || !value) throw invalid(`"images.${key}" (file path string)`);
+    }
+  }
+  if (data.extensions !== undefined && data.extensions !== null) {
+    const { extensions } = data;
+    if (typeof extensions !== "object" || Array.isArray(extensions)) {
+      throw invalid('"extensions" (a mapping of extension ids to their settings)');
+    }
+    for (const [id, entry] of Object.entries(extensions)) {
+      if (!ID_RE.test(id)) throw invalid(`"extensions.${id}" (extension ids are lowercase letters, digits and hyphens)`);
+      if (entry === null) continue;
+      if (typeof entry !== "object" || Array.isArray(entry)) throw invalid(`"extensions.${id}" (a mapping with optional folder and settings)`);
+      if (entry.folder !== undefined && typeof entry.folder !== "string") throw invalid(`"extensions.${id}.folder" (a folder path)`);
     }
   }
   if (data.theme !== undefined) data.theme = validateTheme(data.theme, filePath);
