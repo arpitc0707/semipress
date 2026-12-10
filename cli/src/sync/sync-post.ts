@@ -158,7 +158,7 @@ export async function syncPost(
     }
   }
 
-  const bodyHtml = renderHtml(tree, diagramUrls, diagramDims, directives);
+  const bodyHtml = renderHtml(tree, diagramUrls, diagramDims, directives, path.relative(contentDir, filePath));
 
   const status = String(data.status ?? "draft");
   // first_published_at is when the post first went live; published_at is the

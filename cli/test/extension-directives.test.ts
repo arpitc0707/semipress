@@ -8,6 +8,7 @@ import { parseBody } from "../src/content/parse-markdown.ts";
 import { renderHtml } from "../src/content/render-html.ts";
 import { renderEmailHtml } from "../src/content/render-email.ts";
 import { getSchema } from "../src/schema.ts";
+import { ValidationError } from "../src/errors.ts";
 
 const hello: RegisteredExtension = { id: "hello", package: "semipress-ext-hello", meta: helloMeta, cli: helloCli };
 const boxed: RegisteredExtension = {
@@ -71,4 +72,51 @@ test("the fingerprint is empty without extension directives and follows settings
 
 test("ext is a reserved slug", () => {
   assert.ok(getSchema().reservedSlugs.includes("ext"));
+});
+
+const broken: RegisteredExtension = {
+  id: "broken",
+  package: "ext-broken",
+  meta: { name: "Broken" },
+  cli: {
+    directives: {
+      oops: {
+        kind: "leaf",
+        html: () => {
+          throw new Error("html blew up");
+        },
+        email: () => {
+          throw new Error("email blew up");
+        },
+        check: () => {
+          throw new Error("check blew up");
+        },
+      },
+    },
+  },
+};
+const brokenRuntime = () => buildDirectiveRuntime([{ id: "broken", ext: broken, folder: "broken/", settings: undefined }], [broken], null);
+const emailOf = (body: string, directives: ReturnType<typeof buildDirectiveRuntime>) =>
+  renderEmailHtml({ mode: "full", body, summary: "", diagram: null, postUrl: "https://example.com/p/a", siteUrl: "https://example.com", siteTitle: "Example", diagramUrl: () => "", directives });
+
+test("a throwing extension directive fails with a validation error naming the extension, directive and file", () => {
+  const tree = parseBody("::oops\n");
+  const named = (what: RegExp, file = true) => (err: unknown) =>
+    err instanceof ValidationError && /"broken"/.test(err.message) && /::oops/.test(err.message) && what.test(err.message) && (!file || /posts\/a\/post\.md/.test(err.message));
+  assert.throws(() => renderHtml(tree, new Map(), new Map(), brokenRuntime(), "posts/a/post.md"), named(/html blew up/));
+  assert.throws(() => checkDirectives(tree, brokenRuntime(), "posts/a/post.md", () => {}), named(/check blew up/));
+  assert.throws(() => emailOf("::oops\n", brokenRuntime()), named(/email blew up/, false));
+});
+
+test("extension email fallbacks that keep producing directives stop after a few levels", () => {
+  const loop: RegisteredExtension = {
+    id: "loop",
+    package: "ext-loop",
+    meta: { name: "Loop" },
+    cli: { directives: { again: { kind: "leaf", html: () => "", email: () => "Text\n\n::again\n" } } },
+  };
+  const runtime = buildDirectiveRuntime([{ id: "loop", ext: loop, folder: "loop/", settings: undefined }], [loop], null);
+  const html = emailOf("::again\n", runtime);
+  const count = html.split("<p>Text</p>").length - 1;
+  assert.ok(count >= 1 && count <= 5, `rendered ${count} levels`);
 });

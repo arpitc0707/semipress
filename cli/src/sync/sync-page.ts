@@ -48,7 +48,7 @@ export async function syncPage(
     return { action: "would-sync", ...base };
   }
 
-  const bodyHtml = renderHtml(tree, new Map(), new Map(), directives);
+  const bodyHtml = renderHtml(tree, new Map(), new Map(), directives, path.relative(contentDir, filePath));
   const title = String(data.title ?? "");
   const description = data.description ? String(data.description) : null;
   const comments = Boolean(data.comments);

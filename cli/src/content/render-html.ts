@@ -17,6 +17,7 @@ function inlineDirectives(
   diagramUrls: Map<string, string>,
   diagramDims: Map<string, { width: number; height: number }>,
   directives: DirectiveRuntime,
+  source?: string,
 ) {
   visit(tree, (node: any, index, parent) => {
     if (node.type === "containerDirective" && node.name === "prompt" && parent && index !== undefined) {
@@ -42,7 +43,7 @@ function inlineDirectives(
       };
     }
     if ((node.type === "leafDirective" || node.type === "containerDirective") && node.name !== "prompt" && node.name !== "diagram" && parent && index !== undefined) {
-      const html = extensionHtml(node, directives);
+      const html = extensionHtml(node, directives, source);
       if (html !== null) (parent.children as any[])[index] = { type: "html", value: html };
     }
   });
@@ -53,9 +54,11 @@ export function renderHtml(
   diagramUrls: Map<string, string>,
   diagramDims: Map<string, { width: number; height: number }> = new Map(),
   directives: DirectiveRuntime = EMPTY_RUNTIME,
+  /** The file being rendered, named in an extension's errors. */
+  source?: string,
 ): string {
   const clone: Root = structuredClone(tree);
-  inlineDirectives(clone, diagramUrls, diagramDims, directives);
+  inlineDirectives(clone, diagramUrls, diagramDims, directives, source);
   const hast = unified().use(remarkRehype, { allowDangerousHtml: true }).use(rehypeSlug).runSync(clone);
   return unified().use(rehypeStringify, { allowDangerousHtml: true }).stringify(hast as any);
 }

@@ -86,13 +86,17 @@ function tableToList(table: any): RootContent {
 
 // Rewrites a list of nodes for email: prompts become quotes, diagrams become
 // images with captions, tables become lists, other directives and raw HTML
-// are dropped, and relative URLs become absolute.
-function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
+// are dropped, and relative URLs become absolute. An extension's fallback
+// Markdown is rewritten too; past MAX_FALLBACK_DEPTH nested fallbacks the
+// directive is dropped, so fallbacks that keep producing directives can't loop.
+const MAX_FALLBACK_DEPTH = 5;
+
+function toEmailNodes(nodes: any[], opts: EmailOptions, depth = 0): any[] {
   const out: any[] = [];
   for (const node of nodes) {
     if (node.type === "containerDirective" && node.name === "prompt") {
       const title = attr(node, "title");
-      const children = toEmailNodes(node.children ?? [], opts);
+      const children = toEmailNodes(node.children ?? [], opts, depth);
       out.push({
         type: "blockquote",
         children: title ? [{ type: "paragraph", children: [{ type: "strong", children: [{ type: "text", value: title }] }] }, ...children] : children,
@@ -105,21 +109,22 @@ function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
       continue;
     }
     if (opts.directives) {
+      if (depth >= MAX_FALLBACK_DEPTH && opts.directives.enabled.has(node.name) && /Directive$/.test(node.type)) continue;
       const markdown = extensionEmailMarkdown(node, opts.directives);
       if (markdown !== undefined) {
-        if (markdown) out.push(...toEmailNodes(parseBody(markdown).children, opts));
+        if (markdown) out.push(...toEmailNodes(parseBody(markdown).children, opts, depth + 1));
         continue;
       }
     }
     if (node.type === "containerDirective" || node.type === "leafDirective" || node.type === "textDirective") continue;
     if (node.type === "html") continue;
     if (node.type === "table") {
-      out.push(...toEmailNodes([tableToList(node)], opts));
+      out.push(...toEmailNodes([tableToList(node)], opts, depth));
       continue;
     }
     const copy = { ...node };
     if ((copy.type === "link" || copy.type === "image") && typeof copy.url === "string") copy.url = absolute(copy.url, opts.siteUrl);
-    if (copy.children) copy.children = toEmailNodes(copy.children, opts);
+    if (copy.children) copy.children = toEmailNodes(copy.children, opts, depth);
     out.push(copy);
   }
   return out;
