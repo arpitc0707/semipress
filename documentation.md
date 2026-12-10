@@ -64,10 +64,11 @@ cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 `site_setting` (see *Links to a previous site*), `0013` `site_url` on
 `site_setting` (see *Search engines*), and `0014` `social_image_url` on
 `site_setting` (see *Link previews and the feed*), and `0015`
-`first_published_at` on `post` (see *Status and publish date*). 0008 and 0009 are a
+`first_published_at` on `post` (see *Status and publish date*), and `0016`
+`extension_setting` (see *Extensions*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0015 applied (0010–0015 on 2026-12-08 and 2026-12-09). A new
+hosted project has 0001–0015 applied (0010–0015 on 2026-12-08 and 2026-12-09); apply `0016_extension_setting.sql` before installing the first extension. A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
@@ -167,16 +168,16 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 87 unit tests plus 23 DB-gated ones that run only with
-`SUPABASE_DB_URL` (parsing, rendering, email rendering, theme, diagrams, sync
-modules, renaming and removing posts). Point `SUPABASE_DB_URL` at a throwaway
+`cli`: 144 tests, some of them DB-gated (they run only with
+`SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
+modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
-Postgres with the migrations applied works (on 2026-12-08 all 110 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 133
+Postgres with the migrations applied works (on 2026-12-10 all 144 passed
+against one, with a stub `storage.buckets` table for `0006`). `studio`: 153
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
-[The Studio](#the-studio)). `web`: 37 unit tests (helpers and data layer;
-DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `web` e2e: 25 Playwright
+[The Studio](#the-studio)). `web`: 55 unit tests (helpers, data layer and extension routes;
+DB-gated ones need `NEXT_PUBLIC_SUPABASE_URL`). `packages/extension-api`: 6 and `packages/example-extension`: 3 unit tests (`npm test -w @semipress/extension-api`). `web` e2e: 25 Playwright
 specs (post, homepage, series, generic page, navbar, footer, subscribe forms,
 active nav, titles, asset loading, Contents position, Share
 behaviour/placement, no sideways scroll on phones). Playwright reuses whatever is already listening on port 3000,
@@ -610,6 +611,201 @@ Two things about running on Next's dev server, which `semi studio` uses:
 
 Editors ignore a repeat load of the same unchanged file (React runs mount
 effects twice in development), so a second load can't wipe what you've typed.
+
+## Extensions
+
+An extension is an npm package that adds to Semipress without editing its
+core: a content folder that `semi publish` syncs into its own tables, Markdown
+directives, API routes and pages on the site, and a panel in the Studio. Comments, testimonials and sponsorships are meant to ship this way. The example in `packages/example-extension` (id `hello`) is the one used below.
+
+**Extensions are fully trusted.** An installed extension runs on your machine
+during `semi publish`, on your web host, and inside the Studio, with your
+database and secrets in reach. Install only ones you trust.
+
+### Installing
+
+```bash
+npm run semi -- extension add semipress-ext-hello --content-dir ~/my-publication
+```
+
+The package can be anything `npm install` accepts: a name, a Git URL or a
+local path (`./packages/example-extension`). The command records it in
+`extensions.json` at the repo root, regenerates the registries
+(`cli/src/extensions.generated.ts`, `web/extensions.generated.ts`,
+`web/extensions.client.generated.ts`, `studio/extensions.generated.ts`), adds
+an entry to `site.yml`, and prints what is left to do:
+
+1. Apply the extension's migrations to your database, in order, after
+   Semipress's own (`0016` and earlier first).
+2. Set its secrets on your web host, and in `web/.env.local` to run the site
+   locally. Secret names start with the extension id in capitals (`HELLO_API_KEY`).
+3. Commit the repo (`extensions.json`, `package.json` and the generated
+   files) and redeploy. On Vercel, keep "Include files outside the root
+   directory" on so the build sees `extensions.json`.
+
+`semi extension list` shows what is installed; `semi extension list --check`
+exits non-zero if `extensions.json`, `package.json` and the generated files
+disagree, so run it in CI and after touching any of them. Never hand-edit
+`*.generated.ts`; `semi extension regenerate` rewrites them.
+
+### Turning it on in `site.yml`
+
+```yaml
+extensions:
+  hello:
+    folder: hello/      # optional; default <id>/
+    settings:
+      greeting: Hi
+```
+
+An installed extension does nothing until `site.yml` has an entry for it
+(`add` writes one with its example settings commented out). Each extension
+checks its own `settings` and an error names the field. **Settings are public:** they are synced to the
+database and the site can read them, so never put a secret there. The folder
+must be inside the content folder, and can't be `posts`, `pages`, `series`,
+`diagrams`, `assets` or `drafts`, nor overlap another extension's folder. An
+entry for an extension that isn't installed stops `semi publish` and tells you
+to run `semi extension add`.
+
+### What `semi publish` does with extensions
+
+After series and `site.yml`, and before posts and pages, publish saves each
+enabled extension's settings (table `extension_setting`) and runs its `sync`
+over its folder. Each item shows in the report as `extension: hello/first (would sync)` and in `--json`. A sync runs in its own database transaction,
+which is rolled back on an error and in `--dry-run`. Warnings (a skipped file, a directive used wrongly, a directive from an extension with no `site.yml` entry) never stop the publish; a bad `settings` value or a sync that throws does. Publish touches `extension_setting` only when an extension is installed or enabled, so
+publishing works before migration `0016` is applied.
+
+### Removing
+
+```bash
+npm run semi -- extension remove hello --content-dir ~/my-publication
+```
+
+This uninstalls the package, regenerates the registries and deletes the `site.yml` entry (Git keeps the old settings). It leaves
+the content folder and the extension's tables alone, and prints where they are.
+
+## Writing an extension
+
+An extension is a package with a `semipress` field and up to five exports:
+
+```json
+{
+  "name": "semipress-ext-hello",
+  "semipress": { "id": "hello", "api": 1 },
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts",
+    "./web": "./src/web.tsx",
+    "./web-client": "./src/web-client.tsx",
+    "./studio": "./src/studio.ts"
+  },
+  "dependencies": { "@semipress/extension-api": "*" }
+}
+```
+
+Only `.` is required. `api` is the extension API version (this Semipress
+supports `1`). `@semipress/extension-api` holds the types, the `define*`
+helpers and a few functions; until it is published to npm, depend on it by
+Git URL or local path.
+
+**Names.** An id is lowercase words joined by single hyphens (`my-ext`).
+Secrets start with the id in capitals and underscores (`HELLO_`, `MY_EXT_`);
+tables start with `ext_<id>_` with hyphens as underscores (`ext_hello_note`;
+a convention, which the docs and example follow but the core doesn't enforce).
+Directive names are global, so they can't repeat across extensions or take a core
+one (`prompt`, `diagram`, `subscribe`, `series-list`, `video`). The top-level URL
+`/ext` is reserved for extensions.
+
+### `.`: metadata and settings
+
+```ts
+export default defineExtension<{ greeting: string }>({
+  name: "Hello",
+  secrets: [{ name: "HELLO_API_KEY", required: true, description: "Any value." }],
+  exampleSettings: "greeting: Hi",
+  parseSettings(raw) { /* return the settings, or throw settingsError("greeting", "expected a string") */ },
+});
+```
+
+`parseSettings` gets the `site.yml` value (`undefined` when omitted, so it can
+supply defaults).
+
+### `./cli`: sync and directives
+
+`sync(ctx)` gets `folder`, `files`, the validated `settings`, `sql` (a postgres.js
+transaction), `dryRun` and `warn(message, file?)`, and returns items
+(`{ slug, action, sources }`, with `action` one of `unchanged`, `synced`,
+`would-sync`, `removed`, `would-remove`). The `hello` extension turns each
+`<slug>.md` into a row of `ext_hello_note`, skips rows whose content hash hasn't changed, honours `dryRun`, and deletes rows whose file is gone.
+
+`directives` adds Markdown directives. Each has a `kind` (`leaf` or
+`container`), `html(node, ctx)` for the site (run at publish time),
+`email(node, ctx)` for the newsletter copy and an optional `check(node, ctx)`
+that returns a warning. `email` returns Markdown (or `null` to leave the directive out), because the newsletter keeps only plain
+semantic HTML. A post's saved version includes a fingerprint of the settings of the extensions whose directives it uses, so changing those settings re-renders it on the next publish.
+
+### Directive widgets
+
+Publish-time HTML is the same for every reader. For anything interactive,
+return `widgetHtml(id, name, props, fallbackHtml)` from `html`. It writes a
+marker element with the props and the fallback inside, shown without
+JavaScript and until the widget mounts. The `./web-client` export maps the
+name to a React component, and the site mounts it over the marker in posts and
+pages:
+
+```tsx
+"use client";
+function Greet({ props }: WidgetComponentProps) { /* a button that counts waves */ }
+export default defineWebClientExtension({ widgets: { greet: Greet } });
+```
+
+### `./web`: API routes and pages
+
+```ts
+export default defineWebExtension({
+  api: { greeting: { GET: (_request, ctx) => Response.json({ greeting: ctx.settings.greeting }) } },
+  pages: { notes: { metadata: () => ({ title: "Notes" }), render: async (ctx) => /* JSX */ } },
+});
+```
+
+`api.greeting` answers `/api/ext/hello/greeting/...`; `pages.notes` renders at
+`/ext/hello/notes/...` inside the site layout. The context has `settings`, the
+path segments after the key (`params`), `searchParams`, the site's title and
+address, and a read-only Supabase client. Extension pages are always dynamic (not cached). A missing secret answers `503`, an unknown or disabled extension `404`, and an error `500` with no details. Extension routes only exist for extensions that have a
+`site.yml` entry.
+
+### `./studio`: the panel
+
+```ts
+export default defineStudioExtension({ panel: { label: "Notes", entry: "panel/index.html" } });
+```
+
+The panel is a page in your package. The Studio adds a nav item with the label and
+loads the page in a sandboxed frame (`allow-scripts` only, no
+`allow-same-origin`), so it can't read the Studio's cookies or call its API.
+Files are served from `/ext-assets/<id>/` and can be read without the Studio cookie, because the sandboxed frame sends none. The
+panel talks to the Studio with `postMessage`: send `{ id, op, args }` and get back `{ id, ok, result }` or `{ id, ok: false, error }`. The operations:
+
+- `list({ dir? })`: files and folders in the extension's content folder.
+- `read({ path, encoding? })`: `utf8` (default) or `base64`.
+- `write({ path, content, encoding? })`: creates folders; up to 10 MB.
+- `remove({ path })`.
+- `context()`: the extension's settings and the site's theme.
+
+Paths are relative to the extension's folder. Absolute paths, any `..`, NUL bytes and anything that
+resolves (through symlinks) outside the folder are refused. Writes are plain file changes, so they show in the Studio's
+Git status like any edit. `panel/panel.js` in the example is a complete client.
+
+### Migrations and testing
+
+Put SQL in the package's `migrations/` folder and number the files
+(`0001_note.sql`); `add` prints their paths and you apply them yourself, after
+Semipress's own. Tables the site reads need row-level security and a public
+read policy.
+
+Test the pure parts with `node:test`: call `parseSettings`, a directive's `html`, `email` and
+`check` with a hand-made node and context, and check the output. See
+`packages/example-extension/test/hello.test.ts`. Run `semi publish --dry-run` against a throwaway database for the sync.
 
 ## Editing site-wide copy (site.yml) and publishing changes
 

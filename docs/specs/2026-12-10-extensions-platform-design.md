@@ -1,6 +1,6 @@
 # Extensions platform
 
-Status: designed, not built. Date: 2026-12-10.
+Status: v1 built (§1–§13). §14 designed, not built. Date: 2026-12-10.
 
 ## Goal
 
@@ -108,6 +108,7 @@ folder all work, since npm installs all three). Its `package.json` has:
 semi extension add <package-spec> --content-dir <path>
 semi extension remove <id> --content-dir <path>
 semi extension list [--json] [--check]
+semi extension regenerate
 ```
 
 `add`:
@@ -124,14 +125,19 @@ semi extension list [--json] [--check]
    example settings commented in, and prints: the secrets it declares, the
    migrations to apply (§9), and "commit, then redeploy".
 
-`remove` reverses 1–4 and comments out the `site.yml` entry. It never deletes
-the extension's content folder or tables; it prints where they are.
+`remove` reverses 1–4 and deletes the `site.yml` entry (Git keeps its old
+settings). It never deletes the extension's content folder or tables; it
+prints where they are.
+
+`regenerate` rewrites the registries from `extensions.json` and changes
+nothing else.
 
 `list` shows installed extensions, their versions, and whether `site.yml`
 has an entry for each.
 
 `extensions.json` and the registries are regenerated, never hand-edited; a
-CI check (`semi extension list --check`) fails if they disagree.
+CI check (`semi extension list --check`) fails if they disagree, and names
+`semi extension regenerate` as the fix.
 
 ## 3. Generated registries
 
@@ -219,7 +225,7 @@ directives: {
   greet: {
     kind: "leaf",                                  // or "container"
     html(node, ctx): string,                       // site HTML, at publish time
-    email(node, ctx): string | null,               // newsletter fallback; null drops it
+    email(node, ctx): string | null,               // newsletter fallback, as Markdown; null drops it
     check?(node, ctx): string | undefined,         // a warning, e.g. unknown product
   }
 }
@@ -232,6 +238,11 @@ directives: {
   the planned testimonials and sponsorships extensions.) Core `::video`
   handles `youtube` only; a paid-video extension adds its own directive
   rather than a new `::video` source.
+- `email` returns Markdown, not HTML: the newsletter keeps only plain
+  semantic HTML, so the Markdown is rendered with the rest of the post.
+- A post's content hash includes a fingerprint of the settings of each
+  extension whose directives it uses, so changing those settings re-renders
+  the post on the next publish.
 - `renderHtml` and `renderEmailHtml` call extension directives where they
   handle core ones today. `check` warnings go through the existing warning
   path (never block). A directive from an installed extension with no
@@ -248,6 +259,8 @@ directives: {
   Pages use `PostBody` too, so widgets work on both.
 
 ## 7. Site routes
+
+Extension pages are always dynamic in v1 (no per-page caching).
 
 Two catch-all routes in `web/`, added once:
 
@@ -313,7 +326,8 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
 - **Navigation.** Each enabled extension with a panel adds a nav item after
   the core ones, labelled from `label`.
 - **Loading.** The Studio serves the package's panel files from
-  `/ext/<id>/...` and loads the entry in an `<iframe sandbox="allow-scripts">`
+  `/ext-assets/<id>/...`, readable without the Studio cookie (GET only),
+  because a sandboxed frame's requests carry no cookie. It loads the entry in an `<iframe sandbox="allow-scripts">`
   (no `allow-same-origin`): the panel can't read the Studio's cookies, call
   its API routes or touch its DOM. Downloads and pop-ups are allowed only if
   the panel declares them (`allow-downloads`, `allow-popups`).
@@ -368,11 +382,15 @@ panel: { label: "Hello", entry: "panel/index.html" }  // a file in the package
 - Rendering: extension directive HTML, email fallback, unknown-directive and
   disabled-extension warnings; widget markers.
 - Site: route dispatch, 404 for unknown/disabled, 503 on a missing secret,
-  500 without details; e2e: the example widget mounts on a page and its
-  fallback shows without JavaScript.
+  500 without details; the example widget mounting and its no-JavaScript
+  fallback are checked by hand (see the manual check).
 - Studio: path rejection (`..`, absolute, symlink escape), messages from
-  other windows ignored, writes appear in Git status; e2e: the example panel
-  lists, writes and reads a file.
+  other windows ignored, writes appear in Git status; the example panel
+  listing, writing and reading a file is checked by hand.
+- The site and Studio checks are unit tests plus the manual check in the
+  implementation plan (install the example in a scratch folder, publish,
+  open the panel, remove it). The web e2e suite runs against a live
+  database, so it isn't used for extensions.
 
 ## 13. Docs and roadmap
 

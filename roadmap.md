@@ -58,6 +58,15 @@ code grows.
   direct-to-Supabase path as the default, so a different transport (for
   example an authenticated API) can replace it without forking the CLI.
 - **Per-post `author`.** See Content model. Multi-author setups depend on it.
+- **Extensions platform** (v1 built 2026-12-10; design in
+  `docs/specs/2026-12-10-extensions-platform-design.md`). Still to build, each
+  with the first extension that needs it: Studio server handlers (§14a),
+  top-level route prefixes (§14b), post-page slots (§14c), reader context and
+  mail (§14d). Later: a `semi migrate` runner for core and extension
+  migrations; extension buttons in the Studio editor; a Studio settings UI for
+  extensions; members-only extension content; a registry; publishing
+  `@semipress/extension-api` to npm (until then, extensions depend on it by
+  Git URL or local path).
 
 ## Before a publication goes live (Phase 7)
 
