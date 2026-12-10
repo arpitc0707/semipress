@@ -70,11 +70,11 @@ cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
 `email_reply_to` and `theme_values` on `site_setting` (see *Email*). 0008 and 0009 are a
 two-step rename (expand, then contract) so the deployed site never breaks:
 apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0016 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 on 2026-12-10).
-`0017` isn't applied there yet: apply it before the next `semi publish`, which
-now writes those columns. The site itself reads them only when an extension
-route or page runs, so ordinary pages work without it (mail just counts as not
-set up, with a log line). A new
+hosted project has 0001–0017 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 and 0017 on 2026-12-10).
+`semi publish` writes the `0017` columns, so a project needs it before
+publishing; the site reads them only when an extension route or page runs, so
+ordinary pages work without it (mail just counts as not set up, with a log
+line). A new
 project applies them all in order before running the site or `semi publish`. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
