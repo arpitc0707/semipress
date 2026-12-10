@@ -5,6 +5,8 @@
 // sync-page.ts, sync-series.ts, and sync-site.ts by hand — this is
 // documentation, not a derived introspection of those files.
 
+import { RESERVED_SLUGS } from "./sync/shared.js";
+import { extensions as installedExtensions } from "./extensions.generated.js";
 import { DEFAULT_COLORS, DEFAULT_FONT_NAMES } from "./theme.js";
 
 export interface FrontmatterField {
@@ -26,6 +28,7 @@ export interface Directive {
 
 export interface ContentSchema {
   reservedSlugs: string[];
+  extensionDirectives: { name: string; extension: string; kind: "leaf" | "container" }[];
   post: {
     location: string;
     frontmatter: FrontmatterField[];
@@ -45,11 +48,13 @@ export interface ContentSchema {
   };
 }
 
-const RESERVED_SLUGS = ["p", "series", "topics", "feed", "api", "go"];
 
 export function getSchema(): ContentSchema {
   return {
-    reservedSlugs: RESERVED_SLUGS,
+    reservedSlugs: [...RESERVED_SLUGS],
+    extensionDirectives: installedExtensions.flatMap((e) =>
+      Object.entries(e.cli?.directives ?? {}).map(([name, def]) => ({ name, extension: e.id, kind: def.kind })),
+    ),
     post: {
       location: "posts/<folder>/post.md",
       frontmatter: [
@@ -154,6 +159,7 @@ export function formatSchemaHuman(schema: ContentSchema): string {
     lines.push(`    ${directive.syntax}`);
     if (directive.notes) lines.push(`      ${directive.notes}`);
   }
+  for (const d of schema.extensionDirectives) lines.push(`    ::${d.name} (${d.kind}, from the extension "${d.extension}"; needs extensions.${d.extension} in site.yml)`);
 
   lines.push("", `Page — ${schema.page.location}`);
   for (const field of schema.page.frontmatter) {

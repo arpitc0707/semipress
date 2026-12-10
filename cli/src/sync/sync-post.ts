@@ -10,6 +10,7 @@ import { ValidationError, NetworkError } from "../errors.js";
 import { assertNotReserved, assertValidSlug, sha256, type SyncAction } from "./shared.js";
 import { findRow, readPreviousSlugs, writeRedirects } from "./identity.js";
 import type { Root } from "mdast";
+import { checkDirectives, directiveFingerprint, EMPTY_RUNTIME, type DirectiveRuntime } from "../extensions/directives.js";
 
 // Must be diagrams/<topic>/<file>, exactly one subfolder deep — same shape
 // the DB's diagram_source_path_in_topic_folder constraint enforces.
@@ -43,7 +44,7 @@ export async function syncPost(
   // pendingSeries: the slugs of the series files in this publish. A dry run
   // writes nothing, so a new or renamed series isn't in the database yet but
   // is still a valid series for a post to name.
-  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null; pendingSeries?: Set<string> } = {},
+  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null; pendingSeries?: Set<string>; directives?: DirectiveRuntime; warn?: (message: string, source?: string) => void } = {},
 ): Promise<{ action: SyncAction; slug: string; sources: string[]; previousSlug?: string; id?: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
@@ -67,6 +68,9 @@ export async function syncPost(
   const sql = getSql();
 
   const tree = parseBody(body);
+  const directives = opts.directives ?? EMPTY_RUNTIME;
+  checkDirectives(tree, directives, path.relative(contentDir, filePath), opts.warn ?? (() => {}));
+  const fingerprint = directiveFingerprint(tree, directives);
   const diagramSrcs = collectDiagramSrcs(tree);
   // Every content-folder file that feeds this post, relative to the content
   // folder: the post itself plus each diagram it references. The Studio
@@ -96,7 +100,7 @@ export async function syncPost(
   // just the raw post.md bytes — otherwise a diagram-only edit would never
   // trigger a resync of the post that uses it.
   const contentHash = sha256(
-    raw + "\u0000" + diagramSrcs.map((s) => diagramFileHashes.get(s)!).join("\u0000"),
+    raw + "\u0000" + diagramSrcs.map((s) => diagramFileHashes.get(s)!).join("\u0000") + (fingerprint ? "\u0000" + fingerprint : ""),
   );
 
   const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
@@ -154,7 +158,7 @@ export async function syncPost(
     }
   }
 
-  const bodyHtml = renderHtml(tree, diagramUrls, diagramDims);
+  const bodyHtml = renderHtml(tree, diagramUrls, diagramDims, directives);
 
   const status = String(data.status ?? "draft");
   // first_published_at is when the post first went live; published_at is the

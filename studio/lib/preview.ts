@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { parseBody, renderHtml } from "@semipress/cli/lib";
+import { loadDirectiveRuntime, parseBody, renderHtml } from "@semipress/cli/lib";
 
 type Node = { type: string; name?: string; attributes?: Record<string, string>; children?: Node[] };
 
@@ -29,5 +29,5 @@ export async function renderPreview(body: string, contentDir?: string): Promise<
     ),
   );
   const urls = new Map(srcs.map((src, i) => [src, diagramPreviewUrl(src, versions[i])]));
-  return renderHtml(tree, urls);
+  return renderHtml(tree, urls, new Map(), contentDir ? await loadDirectiveRuntime(contentDir) : undefined);
 }

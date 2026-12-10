@@ -12,7 +12,7 @@ export { getWatermark, isSiteUrl, parseSiteYml, resolveSiteImages } from "./sync
 export { validatePage } from "./sync/sync-page.js";
 export { validateSeries } from "./sync/sync-series.js";
 export { RESERVED_SLUGS, assertValidSlug, type SyncAction } from "./sync/shared.js";
-export { publishContent, summarize, type PublishItem, type PublishKind, type PublishResult, type PublishSummary } from "./publish.js";
+export { publishContent, summarize, type PublishItem, type PublishWarning, type PublishKind, type PublishResult, type PublishSummary } from "./publish.js";
 export { classifyError, type ErrorType } from "./errors.js";
 export {
   COLOR_KEYS,
@@ -32,3 +32,6 @@ export {
   type Theme,
   type ThemeFont,
 } from "./theme.js";
+export { resolveEnabled, listFolderFiles, CORE_FOLDERS, type EnabledExtension } from "./extensions/runtime.js";
+export { buildDirectiveRuntime, EMPTY_RUNTIME, type DirectiveRuntime } from "./extensions/directives.js";
+export { loadDirectiveRuntime } from "./extensions/load-runtime.js";

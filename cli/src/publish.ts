@@ -14,6 +14,7 @@ import { getSql } from "./db.js";
 import { findOrphans, type ContentKind } from "./sync/identity.js";
 import type { RegisteredExtension } from "@semipress/extension-api";
 import { extensions as installedExtensions } from "./extensions.generated.js";
+import { buildDirectiveRuntime } from "./extensions/directives.js";
 import { resolveEnabled, type EnabledExtension } from "./extensions/runtime.js";
 import { runExtensionSync, syncExtensionSettings } from "./extensions/sync.js";
 
@@ -81,6 +82,7 @@ export async function publishContent(
 
   const siteData = siteYml ? await named(async () => parseSiteYml(await fs.readFile(siteYml, "utf8"), siteYml)) : null;
   const enabled: EnabledExtension[] = siteData ? await named(async () => resolveEnabled(siteData, siteYml!, installed)) : [];
+  const directives = buildDirectiveRuntime(enabled, installed, siteData?.site_url ?? null);
 
   const matched = { post: new Set<string>(), page: new Set<string>(), series: new Set<string>() };
   const seriesSlugs = new Set<string>();
@@ -109,14 +111,14 @@ export async function publishContent(
     }
   }
   for (const file of posts) {
-    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark, pendingSeries: seriesSlugs }));
+    const r = await named(() => syncPost(file, contentDir, { dryRun, watermark, pendingSeries: seriesSlugs, directives, warn }));
     keep("post", r.id);
     report("post", result.posts, item(r, r.sources));
   }
   const total = posts.length + pages.length + series.length;
   await removeOrphans("post", total, contentDir, matched.post, dryRun, (i) => report("post", result.posts, i));
   for (const file of pages) {
-    const r = await named(() => syncPage(file, contentDir, { dryRun }));
+    const r = await named(() => syncPage(file, contentDir, { dryRun, directives, warn }));
     keep("page", r.id);
     report("page", result.pages, item(r, [rel(file)]));
   }

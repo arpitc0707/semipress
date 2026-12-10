@@ -4,7 +4,7 @@ import { ValidationError } from "../errors.js";
 
 export type SyncAction = "unchanged" | "synced" | "would-sync" | "removed" | "would-remove";
 
-export const RESERVED_SLUGS = new Set(["p", "series", "topics", "feed", "api", "go"]);
+export const RESERVED_SLUGS = new Set(["p", "series", "topics", "feed", "api", "go", "ext"]);
 
 const SLUG_RE = /^[a-z0-9-]+$/;
 

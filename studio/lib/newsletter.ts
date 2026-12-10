@@ -1,7 +1,7 @@
 // "Copy for the newsletter": the email version of a saved post, plus the
 // warnings the author should see before pasting it into Substack (or another
 // provider's editor).
-import { listDiagrams, renderEmailHtml, type EmailDiagram } from "@semipress/cli/lib";
+import { listDiagrams, loadDirectiveRuntime, renderEmailHtml, type EmailDiagram } from "@semipress/cli/lib";
 import { splitPost } from "./frontmatter-edit";
 import { readPost } from "./posts";
 import { readSite } from "./site-file";
@@ -91,6 +91,7 @@ export async function buildNewsletter(
 
   const base = siteUrl ?? "https://your-site.example";
   const html = renderEmailHtml({
+    directives: await loadDirectiveRuntime(contentDir),
     mode: input.mode,
     body,
     summary,

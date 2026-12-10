@@ -4,17 +4,19 @@ import rehypeStringify from "rehype-stringify";
 import rehypeSlug from "rehype-slug";
 import type { Root } from "mdast";
 import { visit } from "unist-util-visit";
+import { extensionHtml, EMPTY_RUNTIME, type DirectiveRuntime } from "../extensions/directives.js";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// Rewrite our two directive node types into plain HTML nodes (type: "html")
+// Rewrite core and extension directives into plain HTML nodes (type: "html")
 // before handing the tree to remark-rehype, which doesn't know about directives.
 function inlineDirectives(
   tree: Root,
   diagramUrls: Map<string, string>,
   diagramDims: Map<string, { width: number; height: number }>,
+  directives: DirectiveRuntime,
 ) {
   visit(tree, (node: any, index, parent) => {
     if (node.type === "containerDirective" && node.name === "prompt" && parent && index !== undefined) {
@@ -39,6 +41,10 @@ function inlineDirectives(
         value: `<figure class="diagram"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${dimAttrs} loading="lazy"><figcaption>${escapeHtml(caption)}</figcaption></figure>`,
       };
     }
+    if ((node.type === "leafDirective" || node.type === "containerDirective") && node.name !== "prompt" && node.name !== "diagram" && parent && index !== undefined) {
+      const html = extensionHtml(node, directives);
+      if (html !== null) (parent.children as any[])[index] = { type: "html", value: html };
+    }
   });
 }
 
@@ -46,9 +52,10 @@ export function renderHtml(
   tree: Root,
   diagramUrls: Map<string, string>,
   diagramDims: Map<string, { width: number; height: number }> = new Map(),
+  directives: DirectiveRuntime = EMPTY_RUNTIME,
 ): string {
   const clone: Root = structuredClone(tree);
-  inlineDirectives(clone, diagramUrls, diagramDims);
+  inlineDirectives(clone, diagramUrls, diagramDims, directives);
   const hast = unified().use(remarkRehype, { allowDangerousHtml: true }).use(rehypeSlug).runSync(clone);
   return unified().use(rehypeStringify, { allowDangerousHtml: true }).stringify(hast as any);
 }

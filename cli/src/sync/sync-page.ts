@@ -4,6 +4,7 @@ import path from "node:path";
 import { parseFrontmatter } from "../content/frontmatter.js";
 import { parseBody } from "../content/parse-markdown.js";
 import { renderHtml } from "../content/render-html.js";
+import { checkDirectives, directiveFingerprint, EMPTY_RUNTIME, type DirectiveRuntime } from "../extensions/directives.js";
 import { getSql } from "../db.js";
 import { assertNotReserved, assertValidSlug, sha256, type SyncAction } from "./shared.js";
 import { findRow, readPreviousSlugs, writeRedirects } from "./identity.js";
@@ -20,7 +21,7 @@ export function validatePage(data: Record<string, unknown>, filePath: string): s
 export async function syncPage(
   filePath: string,
   contentDir: string,
-  opts: { dryRun?: boolean } = {},
+  opts: { dryRun?: boolean; directives?: DirectiveRuntime; warn?: (message: string, source?: string) => void } = {},
 ): Promise<{ action: SyncAction; slug: string; previousSlug?: string; id?: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
@@ -28,7 +29,11 @@ export async function syncPage(
   const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
   const sourcePath = path.relative(contentDir, filePath);
 
-  const contentHash = sha256(raw);
+  const tree = parseBody(body);
+  const directives = opts.directives ?? EMPTY_RUNTIME;
+  checkDirectives(tree, directives, path.relative(contentDir, filePath), opts.warn ?? (() => {}));
+  const fingerprint = directiveFingerprint(tree, directives);
+  const contentHash = fingerprint ? sha256(raw + "\u0000" + fingerprint) : sha256(raw);
   const sql = getSql();
   // Found by file, then slug, then previous_slugs (see identity.ts).
   const existing = await findRow(sql, "page", { sourcePath, slug, previousSlugs, filePath, columns: ["content_hash"] });
@@ -43,8 +48,7 @@ export async function syncPage(
     return { action: "would-sync", ...base };
   }
 
-  const tree = parseBody(body);
-  const bodyHtml = renderHtml(tree, new Map());
+  const bodyHtml = renderHtml(tree, new Map(), new Map(), directives);
   const title = String(data.title ?? "");
   const description = data.description ? String(data.description) : null;
   const comments = Boolean(data.comments);

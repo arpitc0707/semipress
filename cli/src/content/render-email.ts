@@ -9,6 +9,7 @@ import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import type { Root, RootContent } from "mdast";
 import { parseBody } from "./parse-markdown.js";
+import { extensionEmailMarkdown, type DirectiveRuntime } from "../extensions/directives.js";
 
 export type EmailDiagram = { src: string; alt: string; caption: string };
 
@@ -21,6 +22,7 @@ export type EmailOptions = {
   siteUrl: string; // absolute site URL, for relative links
   siteTitle: string;
   diagramUrl: (src: string) => string; // public PNG URL of a diagram
+  directives?: DirectiveRuntime; // extension directives' Markdown fallbacks
 };
 
 const attr = (node: any, name: string): string => String(node.attributes?.[name] ?? "");
@@ -101,6 +103,13 @@ function toEmailNodes(nodes: any[], opts: EmailOptions): any[] {
       const d = { src: attr(node, "src"), alt: attr(node, "alt"), caption: attr(node, "caption") };
       if (d.src) out.push(...diagramNodes(d, opts.diagramUrl(d.src)));
       continue;
+    }
+    if (opts.directives) {
+      const markdown = extensionEmailMarkdown(node, opts.directives);
+      if (markdown !== undefined) {
+        if (markdown) out.push(...toEmailNodes(parseBody(markdown).children, opts));
+        continue;
+      }
     }
     if (node.type === "containerDirective" || node.type === "leafDirective" || node.type === "textDirective") continue;
     if (node.type === "html") continue;
