@@ -146,7 +146,7 @@ export type WebContext<S = unknown> = {
   supabase: unknown;
   /** Sends one email in the publication's layout. Throws a MailError (see isMailError). */
   sendMail: (message: MailMessage) => Promise<{ id: string }>;
-  /** False when email.from or RESEND_API_KEY is missing; sendMail then throws "not-configured". */
+  /** False when email.from is missing, or in production when RESEND_API_KEY is missing; sendMail then throws "not-configured". In development without a key the log transport counts as configured and emails are printed. */
   mailConfigured: boolean;
 };
 

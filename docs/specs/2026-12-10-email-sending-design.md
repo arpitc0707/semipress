@@ -164,10 +164,10 @@ to promise a confirmation email.
   key). The error carries Resend's status and message.
 - `failed`: the request didn't complete (network error or timeout, 10 s).
 
-The core logs `rejected` and `failed` on the server with the extension id.
-An extension catches the error and decides what the reader sees; the route
-wrapper's existing rule still holds: an uncaught error is a generic 500 with
-no details in the browser. No retries: an extension that wants one retries
+The core logs an uncaught error on the server with the extension id and
+`MailError <code>: <message>`, and answers a generic 500. An error the
+extension catches isn't logged for it. An extension decides what the reader
+sees; no details of an uncaught error reach the browser. No retries: an extension that wants one retries
 itself.
 
 ## 7. Local development and tests

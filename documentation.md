@@ -894,7 +894,10 @@ up here.
    settings), so don't put anything private in them.
 6. Run `semi publish`.
 
-Mail counts as set up when both `email.from` and `RESEND_API_KEY` are present.
+In production, mail counts as set up only when both `email.from` and
+`RESEND_API_KEY` are present. In development without a key, the log transport
+counts as set up (`mailConfigured` is true and emails are printed), as long as
+`email.from` is set.
 `semi publish` checks that both values are a well-formed address (at most one
 `<...>`). It needs migration `0017_site_setting_email.sql` applied first: it
 adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`.
