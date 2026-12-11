@@ -73,38 +73,17 @@ get lost.
   drift. Make `semi publish` print a warning (never block) when the folder
   name differs from the slug, in both plain and `--json` output. There is no
   warnings channel in the CLI yet, so this needs one.
-- **Collection types, in stages.** Most publications need no configuration;
-  the ordered series is the common case, which is why it came first. Plan:
-  1. **Series, configurable (next).** `site.yml` holds a map of collection
-     types with `series` as the one built-in entry, so more types are an
-     addition later, not a rework:
-     `collections: { series: { singular, plural, part, path, ordered } }`,
-     defaulting to today's "Series", "Part" and `/series/`. Words and address
-     are independent: renaming the words never moves URLs. Changing `path`
-     redirects the old prefix (`previous_paths`) and "series" stays reserved.
-     Files and frontmatter keep `series/` and `series:`. The words appear in
-     the site, the Studio and the schema hints; the terms are read in their
-     own query so the site works before the migration is applied.
-  2. **Books.** The second most useful type, and one Substack writers keep
-     asking for. A book *owns* its chapters (a series *groups* posts that
-     stand alone): chapters live at a nested address (`/<book>/<chapter>`,
-     safe because chapters don't move between books), stay off the home page
-     and feed, and come with a table of contents, next/previous links and a
-     landing page. Chapters reuse the post machinery (Markdown in
-     `books/<book>/chapters/*.md`, rows in `post` marked as belonging to a
-     book), so comments, block ids, diagrams and the newsletter copy work. A
-     book built as an extension would miss all of that. Open: serial (each
-     chapter emailed) or published whole; free or paid.
-  3. **Custom types.** Author-defined types, each with its own words, folder,
-     frontmatter key, address, whether it is ordered, and how many items a
-     post may sit in: one for a series, several for curated collections. The
-     case for it is a documentation site (docs for the core and for each
-     package), not blogs. Open: where order lives (a per-type number in the
-     post, or a list in the collection's file), what a post page shows when it
-     is in more than one type, and Studio tabs per type.
-  Topics are a low priority: Substack has had them for years and few authors
-  use them. If topics are ever built, they are an unordered type that lets a
-  post sit in many items, so they should come after step 3, not before.
+- **Books, and other pre-built content types.** Series stays as it is. The
+  direction is pre-built types, not author-defined ones: the primary audience
+  doesn't need to define types, and a developer who wants one can self-host
+  and change the code. Books come next, the second most useful type and one
+  Substack writers keep asking for. A book *owns* its chapters (a series
+  *groups* posts that stand alone): nested addresses, kept off the home page
+  and feed, with a table of contents, next/previous links and a landing page;
+  chapters reuse the post machinery. Several books with configurable words
+  and address could also serve a documentation site. Renaming "series" and
+  custom types are shelved. Topics are low priority. The reasoning, options
+  and open questions are in `docs/content-types-brainstorm.md`.
 - **Top-level series addresses.** An option for series to live at
   `/<slug>` instead of `/series/<slug>`: shorter and brand-like, at the cost
   of sharing one namespace with pages and reserved slugs (the sync must
