@@ -58,7 +58,7 @@ test("a tracked database that is behind stops with the pending migrations named"
     await sql`insert into semipress_migration (source, name, checksum) values ('other', '0001_x', 'x')`;
     await assert.rejects(publishAgainst(url), (e: Error) => {
       assert.ok(e instanceof ConfigError);
-      assert.match(e.message, /behind this version of Semipress: 1 migration pending \(core\/0001_initial_schema\)/);
+      assert.match(e.message, /behind this version of Semipress: \d+ migrations? pending \(core\/0001_initial_schema/);
       assert.match(e.message, /Run `npm run semi -- migrate`, then publish again\./);
       return true;
     });

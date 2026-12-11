@@ -6,6 +6,14 @@ import { parseBody } from "../content/parse-markdown.js";
 import { renderHtml } from "../content/render-html.js";
 import { renderDiagramToPng } from "../diagrams/render-diagram.js";
 import { getSql, getStorageClient } from "../db.js";
+import {
+  POST_IMAGE_BUCKET,
+  collectLocalImages,
+  loadPostImages,
+  rewriteImageMarkdown,
+  rewriteImageUrls,
+  type PostImage,
+} from "../content/post-images.js";
 import { ValidationError, NetworkError } from "../errors.js";
 import { assertNotReserved, assertValidSlug, sha256, type SyncAction } from "./shared.js";
 import { findRow, readPreviousSlugs, writeRedirects } from "./identity.js";
@@ -38,13 +46,23 @@ function validateDiagramSrc(src: string, filePath: string): void {
   }
 }
 
+// Uploads one post image and returns its public address. Replaceable in tests.
+export type ImageStore = (image: PostImage) => Promise<string>;
+
+async function uploadToStorage(image: PostImage): Promise<string> {
+  const storage = getStorageClient().storage.from(POST_IMAGE_BUCKET);
+  const { error } = await storage.upload(image.storagePath, image.bytes, { contentType: image.contentType, upsert: true });
+  if (error) throw new NetworkError(`failed to upload image ${image.rel}: ${error.message}`);
+  return storage.getPublicUrl(image.storagePath).data.publicUrl;
+}
+
 export async function syncPost(
   filePath: string,
   contentDir: string,
   // pendingSeries: the slugs of the series files in this publish. A dry run
   // writes nothing, so a new or renamed series isn't in the database yet but
   // is still a valid series for a post to name.
-  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null; pendingSeries?: Set<string>; directives?: DirectiveRuntime; warn?: (message: string, source?: string) => void } = {},
+  opts: { dryRun?: boolean; watermark?: { absPath: string; bytes: Buffer } | null; pendingSeries?: Set<string>; directives?: DirectiveRuntime; imageStore?: ImageStore; warn?: (message: string, source?: string) => void } = {},
 ): Promise<{ action: SyncAction; slug: string; sources: string[]; previousSlug?: string; id?: string }> {
   const raw = await fs.readFile(filePath, "utf8");
   const { data, body } = parseFrontmatter(raw);
@@ -76,7 +94,11 @@ export async function syncPost(
   // folder: the post itself plus each diagram it references. The Studio
   // commits exactly these files after a publish.
   const sourcePath = path.relative(contentDir, filePath);
-  const sources = [sourcePath, ...diagramSrcs];
+  // Images stored next to the post are checked now (a dry run reports a missing
+  // or oversized one) and uploaded further down, on a real publish only.
+  const imageRefs = collectLocalImages(tree);
+  const postImages = await loadPostImages(tree, contentDir, filePath);
+  const sources = [sourcePath, ...diagramSrcs, ...postImages.map((i) => i.rel)];
 
   // A diagram's source_path (e.g. "diagrams/schema-design/composite-key.mmd")
   // is relative to contentDir, not to the post's own folder — diagrams live
@@ -100,7 +122,8 @@ export async function syncPost(
   // just the raw post.md bytes — otherwise a diagram-only edit would never
   // trigger a resync of the post that uses it.
   const contentHash = sha256(
-    raw + "\u0000" + diagramSrcs.map((s) => diagramFileHashes.get(s)!).join("\u0000") + (fingerprint ? "\u0000" + fingerprint : ""),
+    raw + "\u0000" + diagramSrcs.map((s) => diagramFileHashes.get(s)!).join("\u0000") + (fingerprint ? "\u0000" + fingerprint : "")
+      + (postImages.length ? "\u0000images:" + postImages.map((i) => `${i.url}=${i.hash}`).join(",") : ""),
   );
 
   const previousSlugs = readPreviousSlugs(data.previous_slugs, slug, filePath);
@@ -158,6 +181,14 @@ export async function syncPost(
     }
   }
 
+  // Upload each image (named after its contents, so an unchanged one is simply
+  // replaced by itself) and point the post at the public addresses.
+  const imageUrls = new Map<string, string>();
+  const store = opts.imageStore ?? uploadToStorage;
+  for (const image of postImages) imageUrls.set(image.url, await store(image));
+  rewriteImageUrls(tree, imageUrls);
+  const bodyMd = rewriteImageMarkdown(body, imageRefs, imageUrls);
+
   const bodyHtml = renderHtml(tree, diagramUrls, diagramDims, directives, path.relative(contentDir, filePath));
 
   const status = String(data.status ?? "draft");
@@ -190,7 +221,7 @@ export async function syncPost(
           series_id = ${v.seriesId}, series_order = ${v.seriesOrder},
           status = ${status}, publish_at = ${v.publishAt},
           first_published_at = ${firstPublishedAt}, published_at = ${shownAt},
-          source_path = ${sourcePath}, body_md = ${body}, body_html = ${bodyHtml},
+          source_path = ${sourcePath}, body_md = ${bodyMd}, body_html = ${bodyHtml},
           content_hash = ${contentHash}, comments_enabled = ${data.comments !== false},
           email = ${Boolean(data.email)}, updated_at = now()
         where id = ${existing.id}
@@ -204,7 +235,7 @@ export async function syncPost(
         ) values (
           ${slug}, ${v.title}, ${v.subtitle}, ${v.level}, ${v.description}, ${v.summary}, ${v.answers}, ${v.faq},
           ${v.seriesId}, ${v.seriesOrder}, ${status}, ${v.publishAt}, ${firstPublishedAt}, ${shownAt},
-          ${sourcePath}, ${body}, ${bodyHtml}, ${contentHash}, ${data.comments !== false}, ${Boolean(data.email)}
+          ${sourcePath}, ${bodyMd}, ${bodyHtml}, ${contentHash}, ${data.comments !== false}, ${Boolean(data.email)}
         )
         returning id
       `;
