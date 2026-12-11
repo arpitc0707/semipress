@@ -73,6 +73,29 @@ get lost.
   drift. Make `semi publish` print a warning (never block) when the folder
   name differs from the slug, in both plain and `--json` output. There is no
   warnings channel in the CLI yet, so this needs one.
+- **Collection types: grouping (series) vs owning (books).** A design
+  question, not yet a plan. A series *groups* posts that stand on their own:
+  membership is extra information, the post keeps `/p/<slug>`, and it still
+  shows on the home page, in the feed and under topics. A book *owns* its
+  chapters: they only make sense inside it, live at a nested address
+  (`/<book>/<chapter>` or `/books/<book>/<chapter>`, which is safe because
+  chapters don't move between books), stay off the home page and feed, and
+  come with a table of contents, next/previous links and a landing page.
+  Options: two built-in shapes (series and book), each with its own words and
+  address; configurable collection types in `site.yml`, each grouping or
+  owning; or a book as an extension (weaker: chapters would miss the core's
+  editor, block ids, diagrams, newsletter copy and search previews). Either
+  way chapters should reuse the post machinery: Markdown in
+  `books/<book>/chapters/*.md`, rows in `post` marked as belonging to a book.
+  Questions that shape it: serial (chapter by chapter, each emailed) or
+  published whole; free or paid (Stripe, members-only content); and whether a
+  publication runs series and books at the same time. Renaming "series"
+  (its words, with "series" as the default) is a smaller, separate piece.
+- **Top-level series addresses.** An option for series to live at
+  `/<slug>` instead of `/series/<slug>`: shorter and brand-like, at the cost
+  of sharing one namespace with pages and reserved slugs (the sync must
+  refuse clashes), riskier renames, and checking series before the
+  previous-site fallback.
 
 ## Extension points
 
