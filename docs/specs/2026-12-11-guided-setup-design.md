@@ -60,6 +60,17 @@ Writes only under the content folder's `posts/<slug>/`, never overwrites an exis
 
 Creates the content folder from a starter: `site.yml` (name and byline from the two answers, neutral fallbacks elsewhere), an About page, a placeholder post (used only as the import fallback), and `git init`. Idempotent: refuses to touch a non-empty folder. Content folder `CLAUDE.md` is included so the writer's agent keeps the house rules.
 
+## How the folders are laid out (decided while building, to confirm)
+
+Claude Code only loads a project's safety settings and notes from the folder it
+was opened in. So the first-session folder is a **home folder** holding
+`semipress/` (the software), `content/` (the writer's publication, outside the
+software's Git repo so an update can never touch it) and a `.claude/settings.json`
+and `CLAUDE.md` copied in from `setup/home/`. The writer restarts Claude Code once,
+right after the download and before any secret is typed, so the setting that
+blocks reading `.env` files is active. This adds one restart to the flow described
+above; the same home folder is where the writer opens Claude Code afterwards.
+
 ## Files this adds or changes
 
 - Add `.claude/skills/semipress-setup/SKILL.md`

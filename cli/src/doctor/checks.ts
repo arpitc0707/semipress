@@ -180,16 +180,16 @@ export async function checkApi(env: NodeJS.ProcessEnv, status: Deps["apiStatus"]
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) return result("api", "Supabase API", "skip", "Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
   if (keyKind(key) === "anon") {
-    return result("api", "Supabase API", "fail", "SUPABASE_SERVICE_ROLE_KEY holds the anon (public) key, not the service role key.", "In Project Settings, then API, copy the service_role key (the secret one) instead.");
+    return result("api", "Supabase API", "fail", "SUPABASE_SERVICE_ROLE_KEY holds the anon (public) key, not the service role key.", "In your Supabase project, open Project Settings, then API Keys, and copy the secret key (called service_role in older projects) instead.");
   }
   try {
     const code = await status(url, key);
     if (code >= 200 && code < 300) return result("api", "Supabase API", "ok", "Reachable, and the service role key is accepted.");
     if (code === 401 || code === 403) {
-      return result("api", "Supabase API", "fail", "Supabase rejected the service role key.", "Copy the service_role key again (Project Settings, then API) into SUPABASE_SERVICE_ROLE_KEY. It's the long secret one, not the anon key.");
+      return result("api", "Supabase API", "fail", "Supabase rejected the service role key.", "Copy the secret key again (Project Settings, then API Keys; called service_role in older projects) into SUPABASE_SERVICE_ROLE_KEY. It's the secret one, not the public one.");
     }
-    if (code === 404) return result("api", "Supabase API", "fail", "Nothing answered at SUPABASE_URL.", "Check SUPABASE_URL against the project URL in Project Settings, then API.");
-    if (code >= 300 && code < 400) return result("api", "Supabase API", "warn", "SUPABASE_URL redirected somewhere else.", "Check SUPABASE_URL against the project URL in Project Settings, then API.");
+    if (code === 404) return result("api", "Supabase API", "fail", "Nothing answered at SUPABASE_URL.", "Check SUPABASE_URL against your project's URL (Project Settings, then API Keys, or the Connect button).");
+    if (code >= 300 && code < 400) return result("api", "Supabase API", "warn", "SUPABASE_URL redirected somewhere else.", "Check SUPABASE_URL against your project's URL (Project Settings, then API Keys, or the Connect button).");
     return result("api", "Supabase API", "warn", `Supabase answered with status ${code}.`, "If your project is paused, restore it in the Supabase dashboard, then run this again.");
   } catch {
     return result("api", "Supabase API", "fail", "Couldn't reach SUPABASE_URL.", "Check the address and your internet connection. If your Supabase project is paused (free projects pause when unused), restore it in the dashboard.");

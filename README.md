@@ -12,12 +12,36 @@ Supabase. See [`CLAUDE.md`](CLAUDE.md) for the non-negotiables and stack,
 [`documentation.md`](documentation.md) for how the built parts work, and
 [`roadmap.md`](roadmap.md) for deferred work.
 
-## Getting started
+## Start here: set it up with Claude
 
-Semipress is built to be set up and run with a coding agent such as Claude
-Code (see [Using Claude Code](#using-claude-code)). You can follow the steps
-below yourself, or hand this guide to your agent and work through it together:
-it can run each step and explain anything that fails.
+You don't need a technical background. You need a Mac, a free
+[Supabase](https://supabase.com) account (it holds your site's published copy,
+and it's yours) and [Claude Code](https://claude.com/claude-code).
+
+1. Make an empty folder where everything will live, for example `My Publication`
+   in your Documents.
+2. Open Claude Code in that folder.
+3. Paste this and press Enter:
+
+> I'm a writer, not a developer, and I want to set up Semipress, an open-source
+> publishing tool, on my Mac. This folder is empty and is where everything will
+> live. Download Semipress from https://github.com/semipress/semipress.git into a
+> folder called `semipress` here (if Git isn't installed, tell me how to install
+> it). Then read `semipress/.claude/skills/semipress-setup/SKILL.md` and follow it
+> with me, one step at a time, in plain language. Never ask me to type or paste a
+> password or key into this chat: I'll put those in a file myself.
+
+Claude walks you through it: it installs what's needed, you create your Supabase
+project and paste its keys into a file yourself (Claude never sees them), and it
+brings over one of your published posts so you can see it on your own site, with
+the Studio to edit it. Nothing goes on the internet yet. If you stop halfway, open
+Claude Code in the same folder and say "continue setting up Semipress".
+
+## Getting started yourself
+
+The steps below are what Claude does for you. You can follow them yourself, or
+hand this guide to your agent and work through it together: it can run each step
+and explain anything that fails.
 
 You need Node.js 22.9 or newer, Git, and a free [Supabase](https://supabase.com)
 project. (If a command stops with `bad option: --env-file-if-exists`, your

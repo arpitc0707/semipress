@@ -216,6 +216,35 @@ so make sure that is this worktree's server or nothing.
 - Raw HTML in Markdown is rendered unsanitized (see "Before a publication goes live" in
   `roadmap.md` before accepting guest posts).
 
+## Guided setup
+
+For a writer with no technical background, setup is a conversation with Claude
+Code. The README's "Start here" has a prompt to paste into Claude Code opened in an
+empty folder; it downloads Semipress and follows the repo's
+`.claude/skills/semipress-setup/SKILL.md`, one step at a time:
+
+1. Check the tools (Git, Node.js 22.9+), with plain instructions to install them.
+2. Download Semipress into `semipress/` in the writer's **home folder** (the folder
+   Claude Code is open in) and copy in `setup/home/`: a `.claude/settings.json`
+   that blocks reading `.env` files, and a `CLAUDE.md` of notes for the agent. The
+   writer restarts Claude Code in that folder so the setting is active.
+3. The writer creates their own Supabase project and types its keys into
+   `semipress/cli/.env` and `semipress/web/.env.local` themselves: the agent never
+   asks for a secret in the chat and never reads the files. `semi doctor` checks
+   them without showing a value.
+4. `semi migrate` creates the tables.
+5. Two questions (publication name, author name), then `semi init` creates
+   `content/` beside `semipress/`, with its own Git history.
+6. The writer pastes the link to one of their own published posts and
+   `semi import` brings it in (a placeholder post if they have none).
+7. `semi publish`, then the site (http://localhost:3000) and the Studio start.
+8. A last `semi doctor`, and what comes next (putting the site online, importing
+   more posts, a domain).
+
+Each stage is skipped when it's already done, so a writer can stop and say
+"continue setting up Semipress". macOS only for now. Design:
+`docs/specs/2026-12-11-guided-setup-design.md`.
+
 ## The `semi` CLI
 
 `semi` is the only thing that writes to the database. It reads the content

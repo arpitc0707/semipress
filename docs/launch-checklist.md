@@ -9,11 +9,13 @@ commit or page.
 The biggest barrier to adoption. Today, setup means a database project, a
 migration, a hosting account, environment variables and a terminal.
 
-- [ ] Guided setup (an agent skill): the writer says "set up Semipress for
-      me" and their coding agent walks them through each account and step in
-      plain language, does everything it can itself, explains what each step is
-      for, and checks the result with `semi doctor` (needs `semi migrate` and
-      `semi doctor`, below)
+- [x] Guided setup (an agent skill, `.claude/skills/semipress-setup/`): the
+      writer pastes a prompt from the README into Claude Code and is walked,
+      in plain language and macOS first, from nothing to their own site and
+      Studio running locally with one of their own posts imported. Secrets are
+      typed into the `.env` files by the writer, never into the chat. Written
+      and checked piece by piece; **still to do: a full run on a clean Mac
+      account, and an independent review**
 - [ ] Fewer accounts and steps: look at one provider instead of several, or a
       one-click deploy, and cut every step an agent can't do for the writer
 

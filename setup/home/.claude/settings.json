@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Bash(cat *.env)",
+      "Bash(cat *.env.local)",
+      "Bash(head *.env)",
+      "Bash(head *.env.local)",
+      "Bash(tail *.env)",
+      "Bash(tail *.env.local)",
+      "Bash(less *.env)",
+      "Bash(less *.env.local)",
+      "Bash(grep * *.env)",
+      "Bash(grep * *.env.local)",
+      "Bash(source *.env)",
+      "Bash(. *.env)",
+      "Bash(printenv *)",
+      "Bash(env)"
+    ]
+  }
+}
