@@ -20,7 +20,8 @@ below yourself, or hand this guide to your agent and work through it together:
 it can run each step and explain anything that fails.
 
 You need Node.js 22.9 or newer, Git, and a free [Supabase](https://supabase.com)
-project.
+project. (If a command stops with `bad option: --env-file-if-exists`, your
+Node.js is older than 22.9: install a current one from https://nodejs.org.)
 
 **1. Clone and install.**
 

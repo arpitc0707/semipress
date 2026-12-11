@@ -111,7 +111,9 @@ function realDeps(): Deps {
       return { sql, host: new URL(url).hostname, close: () => sql.end({ timeout: 2 }) };
     },
     apiStatus: async (url, key) => {
-      const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/`, { headers: { apikey: key, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+      // The key goes only in the apikey header, and a redirect is never followed, so it can't be forwarded elsewhere.
+      const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/`, { headers: { apikey: key }, redirect: "manual", signal: AbortSignal.timeout(8000) });
+      await res.body?.cancel();
       return res.status;
     },
     migrationSources: async () => migrationSources(root, (await readExtensionsFile(root)).extensions, { strict: false }),

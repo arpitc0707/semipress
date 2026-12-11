@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { explainDbError } from "../src/doctor/explain.ts";
+import { explainDbError, redact } from "../src/doctor/explain.ts";
 import {
   checkApi, checkChromium, checkContent, checkCredentials, checkDatabase, checkExtensions, checkNode,
-  checkSiteCredentials, checkTool, runDoctor, type Deps,
+  checkSiteCredentials, checkTool, keyKind, runDoctor, scrub, withTimeout, type Deps,
 } from "../src/doctor/checks.ts";
 import { formatDoctor, doctorJson } from "../src/doctor/command.ts";
 
@@ -257,4 +257,103 @@ test("JSON: ok is true only when nothing failed", async () => {
   const bad = doctorJson(await runDoctor(baseDeps({ env: {} }), {}));
   assert.equal(bad.ok, false);
   assert.ok(bad.checks.find((c) => c.id === "credentials")?.fix);
+});
+
+const jwt = (role: string) => `h.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.s`;
+
+test("credentials: Supabase's own [YOUR-PASSWORD] placeholder and brackets around a real password are caught", () => {
+  const placeholder = checkCredentials({ ...GOOD_ENV, SUPABASE_DB_URL: "postgresql://postgres:[YOUR-PASSWORD]@db.abcd1234.supabase.co:5432/postgres" }, true);
+  assert.equal(placeholder.status, "fail");
+  assert.match(placeholder.detail, /still the example value/);
+  const brackets = checkCredentials({ ...GOOD_ENV, SUPABASE_DB_URL: `postgresql://postgres:[${SECRET_PASSWORD}]@db.abcd1234.supabase.co:5432/postgres` }, true);
+  assert.equal(brackets.status, "fail");
+  assert.match(brackets.detail, /square brackets around the password/);
+  assert.ok(!JSON.stringify(brackets).includes(SECRET_PASSWORD));
+});
+
+test("credentials: a password with # / ? @ that breaks the connection string gets the encoding advice", () => {
+  const broken = checkCredentials({ ...GOOD_ENV, SUPABASE_DB_URL: "postgresql://postgres:pa#ss@db.abcd1234.supabase.co:5432/postgres" }, true);
+  assert.equal(broken.status, "fail");
+  assert.match(broken.detail, /can't be read as a connection string/);
+  assert.match(broken.fix ?? "", /percent-encode/);
+});
+
+test("credentials: http:// is refused except for this computer", () => {
+  const remote = checkCredentials({ ...GOOD_ENV, SUPABASE_URL: "http://abcd1234.supabase.co" }, true);
+  assert.equal(remote.status, "fail");
+  assert.match(remote.detail, /unencrypted/);
+  assert.equal(checkCredentials({ ...GOOD_ENV, SUPABASE_URL: "http://127.0.0.1:54321" }, true).status, "ok");
+});
+
+test("site credentials: export lines count, example values don't", () => {
+  assert.equal(checkSiteCredentials("export NEXT_PUBLIC_SUPABASE_URL=https://a.supabase.co\nexport NEXT_PUBLIC_SUPABASE_ANON_KEY=abc\n").status, "ok");
+  const example = checkSiteCredentials("NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co\nNEXT_PUBLIC_SUPABASE_ANON_KEY=abc\n");
+  assert.equal(example.status, "warn");
+  assert.match(example.detail, /NEXT_PUBLIC_SUPABASE_URL/);
+});
+
+test("key kinds are read without showing the key", () => {
+  assert.equal(keyKind(jwt("service_role")), "service");
+  assert.equal(keyKind(jwt("anon")), "anon");
+  assert.equal(keyKind("sb_secret_abc"), "service");
+  assert.equal(keyKind("sb_publishable_abc"), "anon");
+  assert.equal(keyKind("not-a-key"), "unknown");
+  assert.equal(keyKind("a.b.c"), "unknown");
+});
+
+test("API check: an anon key in the service role slot is caught before anything is sent", async () => {
+  let called = false;
+  const anon = jwt("anon");
+  const r = await checkApi({ ...GOOD_ENV, SUPABASE_SERVICE_ROLE_KEY: anon }, async () => { called = true; return 200; });
+  assert.equal(r.status, "fail");
+  assert.match(r.detail, /anon \(public\) key/);
+  assert.equal(called, false);
+  assert.ok(!JSON.stringify(r).includes(anon));
+  assert.equal((await checkApi({ ...GOOD_ENV, SUPABASE_SERVICE_ROLE_KEY: jwt("service_role") }, async () => 200)).status, "ok");
+  assert.equal((await checkApi(GOOD_ENV, async () => 302)).status, "warn");
+});
+
+test("redaction removes the connection string and the password in every form", () => {
+  const url = "postgresql://postgres:p%40ss-100@db.x.supabase.co:5432/postgres";
+  const out = redact(`failed for ${url}; also p%40ss-100 and p@ss-100`, url);
+  assert.ok(!out.includes("p%40ss-100") && !out.includes("p@ss-100") && !out.includes(url));
+  // a literal % in the password can't be decoded, so only the raw form is removed
+  const odd = "postgresql://postgres:100%pw@db.x.supabase.co:5432/postgres";
+  assert.ok(!redact("saw 100%pw here", odd).includes("100%pw"));
+  assert.match(explainDbError(dbError("EAI_AGAIN"), "db.x.supabase.co", odd).fix, /paused/);
+});
+
+test("scrub: no secret value survives anywhere in a result", () => {
+  const dirty = [{ id: "a", title: "A", status: "fail" as const, detail: `key ${SECRET_KEY} and ${GOOD_ENV.SUPABASE_DB_URL}`, fix: `use ${SECRET_PASSWORD}` }];
+  const out = JSON.stringify(scrub(dirty, GOOD_ENV));
+  for (const secret of [SECRET_KEY, SECRET_PASSWORD, GOOD_ENV.SUPABASE_DB_URL]) assert.ok(!out.includes(secret), secret);
+  assert.match(out, /<hidden>/);
+});
+
+test("secret sweep: errors that contain every secret never reach the report", async () => {
+  const leak = `${SECRET_KEY} ${SECRET_PASSWORD} ${GOOD_ENV.SUPABASE_DB_URL}`;
+  const report = await runDoctor(
+    baseDeps({
+      openDatabase: async () => ({ sql: {} as never, host: "h", close: async () => { throw new Error(leak); } }),
+      describeMigrations: async () => { throw new Error(`migrations: ${leak}`); },
+      apiStatus: async () => { throw new Error(leak); },
+      extensionsStale: async () => { throw new Error(`extensions: ${leak}`); },
+      migrationSources: async () => { throw new Error(leak); },
+    }),
+    {},
+  );
+  const text = JSON.stringify(doctorJson(report)) + formatDoctor(report).join("\n");
+  for (const secret of [SECRET_KEY, SECRET_PASSWORD, GOOD_ENV.SUPABASE_DB_URL]) assert.ok(!text.includes(secret), secret);
+  assert.ok(report.checks.find((c) => c.id === "migrations")?.fix, "a check that couldn't run still says what to do");
+});
+
+test("a Claude Code path set to nothing falls back to claude", async () => {
+  const seen: string[] = [];
+  await runDoctor(baseDeps({ env: { ...GOOD_ENV, STUDIO_CLAUDE_BIN: "" }, run: async (cmd) => { seen.push(cmd); return { ok: true, stdout: "x" }; } }), {});
+  assert.deepEqual(seen, ["git", "claude"]);
+});
+
+test("withTimeout: passes the value through, and gives up on a promise that never settles", async () => {
+  assert.equal(await withTimeout(Promise.resolve(7), 1000, "x"), 7);
+  await assert.rejects(withTimeout(new Promise(() => {}), 20, "Reading the state"), /Reading the state took longer than 0\.02 seconds/);
 });

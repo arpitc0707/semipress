@@ -66,7 +66,8 @@ export function checkChromium(executable: string | null): CheckResult {
 }
 
 const CLI_VARS = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_DB_URL"] as const;
-const isPlaceholder = (value: string) => /your-project-ref|your-password/.test(value);
+const isPlaceholder = (value: string) => /your-project-ref|your-password/i.test(value);
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 export function checkCredentials(env: NodeJS.ProcessEnv, cliEnvExists: boolean): CheckResult {
   const missing = CLI_VARS.filter((n) => !env[n]?.trim());
@@ -88,13 +89,30 @@ export function checkCredentials(env: NodeJS.ProcessEnv, cliEnvExists: boolean):
   try {
     const u = new URL(env.SUPABASE_URL!);
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("not http");
+    if (u.protocol === "http:" && !LOCAL_HOSTS.has(u.hostname)) {
+      return result("credentials", "Credentials", "fail", "SUPABASE_URL starts with http://, so your service role key would travel unencrypted.", "Use the https:// address from Project Settings, then API.");
+    }
   } catch {
     return result("credentials", "Credentials", "fail", "SUPABASE_URL isn't a web address.", "It should look like https://your-project-ref.supabase.co (Project Settings, then API).");
   }
   if (!/^postgres(ql)?:\/\//.test(env.SUPABASE_DB_URL!)) {
     return result("credentials", "Credentials", "fail", "SUPABASE_DB_URL isn't a database connection string.", "It should start with postgresql:// (Project Settings, then Database, then Connection string).");
   }
-  return result("credentials", "Credentials", "ok", `${CLI_VARS.length} of ${CLI_VARS.length} variables set (cli/.env).`);
+  if (/:\[[^\]]*\]@/.test(env.SUPABASE_DB_URL!)) {
+    return result("credentials", "Credentials", "fail", "SUPABASE_DB_URL has square brackets around the password.", "Remove the [ ] and keep just the password (the dashboard's [YOUR-PASSWORD] is a placeholder to replace, brackets and all).");
+  }
+  try {
+    new URL(env.SUPABASE_DB_URL!);
+  } catch {
+    return result(
+      "credentials",
+      "Credentials",
+      "fail",
+      "SUPABASE_DB_URL can't be read as a connection string.",
+      "If your database password has characters like # / ? @ or %, either percent-encode them (# becomes %23) or reset the password in the Supabase dashboard to letters and digits only, then paste the connection string again.",
+    );
+  }
+  return result("credentials", "Credentials", "ok", `${CLI_VARS.length} of ${CLI_VARS.length} variables set.`);
 }
 
 const SITE_VARS = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const;
@@ -109,7 +127,8 @@ export function checkSiteCredentials(text: string | null): CheckResult {
     text
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith("#") && /^[A-Z_]+=.+/.test(l))
+      .map((l) => l.replace(/^export\s+/, ""))
+      .filter((l) => l && !l.startsWith("#") && /^[A-Z_]+=.+/.test(l) && !isPlaceholder(l))
       .map((l) => l.slice(0, l.indexOf("="))),
   );
   const missing = SITE_VARS.filter((n) => !set.has(n));
@@ -128,7 +147,7 @@ export async function checkDatabase(
   try {
     host = new URL(url).hostname;
   } catch {
-    return { result: result("database", "Database", "fail", "SUPABASE_DB_URL isn't a valid connection string.", "Copy it again from the Supabase dashboard (Project Settings, then Database)."), handle: null };
+    return { result: result("database", "Database", "fail", "SUPABASE_DB_URL isn't a valid connection string.", "Copy it again from the Supabase dashboard. If your password has characters like # / ? @ or %, percent-encode them or reset the password to letters and digits."), handle: null };
   }
   try {
     const handle = await open(url);
@@ -139,10 +158,30 @@ export async function checkDatabase(
   }
 }
 
+/** What kind of Supabase key this is, without ever showing it. */
+export function keyKind(key: string): "service" | "anon" | "unknown" {
+  if (key.startsWith("sb_publishable_")) return "anon";
+  if (key.startsWith("sb_secret_")) return "service";
+  const parts = key.split(".");
+  if (parts.length === 3) {
+    try {
+      const role = (JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as { role?: unknown }).role;
+      if (role === "anon") return "anon";
+      if (role === "service_role") return "service";
+    } catch {
+      // not a readable key: fall through
+    }
+  }
+  return "unknown";
+}
+
 export async function checkApi(env: NodeJS.ProcessEnv, status: Deps["apiStatus"]): Promise<CheckResult> {
   const url = env.SUPABASE_URL?.trim();
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) return result("api", "Supabase API", "skip", "Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  if (keyKind(key) === "anon") {
+    return result("api", "Supabase API", "fail", "SUPABASE_SERVICE_ROLE_KEY holds the anon (public) key, not the service role key.", "In Project Settings, then API, copy the service_role key (the secret one) instead.");
+  }
   try {
     const code = await status(url, key);
     if (code >= 200 && code < 300) return result("api", "Supabase API", "ok", "Reachable, and the service role key is accepted.");
@@ -150,6 +189,7 @@ export async function checkApi(env: NodeJS.ProcessEnv, status: Deps["apiStatus"]
       return result("api", "Supabase API", "fail", "Supabase rejected the service role key.", "Copy the service_role key again (Project Settings, then API) into SUPABASE_SERVICE_ROLE_KEY. It's the long secret one, not the anon key.");
     }
     if (code === 404) return result("api", "Supabase API", "fail", "Nothing answered at SUPABASE_URL.", "Check SUPABASE_URL against the project URL in Project Settings, then API.");
+    if (code >= 300 && code < 400) return result("api", "Supabase API", "warn", "SUPABASE_URL redirected somewhere else.", "Check SUPABASE_URL against the project URL in Project Settings, then API.");
     return result("api", "Supabase API", "warn", `Supabase answered with status ${code}.`, "If your project is paused, restore it in the Supabase dashboard, then run this again.");
   } catch {
     return result("api", "Supabase API", "fail", "Couldn't reach SUPABASE_URL.", "Check the address and your internet connection. If your Supabase project is paused (free projects pause when unused), restore it in the dashboard.");
@@ -211,6 +251,9 @@ export async function checkContent(dir: string | undefined): Promise<CheckResult
     const { extensions } = await import("../extensions.generated.js");
     resolveEnabled(site, "site.yml", extensions);
   } catch (err) {
+    if ((err as { code?: unknown })?.code === "ERR_MODULE_NOT_FOUND") {
+      return result("content", title, "fail", `An installed extension can't be loaded: ${messageOf(err).split("\n")[0]}`, "Run `npm install`, or `npm run semi -- extension regenerate` if the list changed.");
+    }
     return result("content", title, "fail", messageOf(err), "Fix what it names in site.yml.");
   }
   const { posts, pages, series } = await walkContent(abs);
@@ -224,13 +267,48 @@ async function guarded(id: string, title: string, fn: () => Promise<CheckResult>
   try {
     return await fn();
   } catch (err) {
-    return result(id, title, "fail", `This check couldn't run: ${messageOf(err)}`);
+    return result(id, title, "fail", `This check couldn't run: ${messageOf(err)}`, "Show this message to your coding agent, or ask for help on GitHub Discussions.");
   }
+}
+
+/** Wait for a promise, but not forever. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms / 1000} seconds`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Last line of defence: no secret value survives in anything doctor prints. */
+export function scrub(results: CheckResult[], env: NodeJS.ProcessEnv): CheckResult[] {
+  const secrets = new Set<string>();
+  const add = (v?: string) => v && v.length >= 6 && secrets.add(v);
+  add(env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  const dbUrl = env.SUPABASE_DB_URL?.trim();
+  add(dbUrl);
+  if (dbUrl) {
+    try {
+      const u = new URL(dbUrl);
+      add(u.password);
+      try {
+        add(decodeURIComponent(u.password));
+      } catch {
+        // a literal % in the password: the raw form was added above
+      }
+    } catch {
+      // not a URL: the whole string was added above
+    }
+    const inline = /^[a-z]+:\/\/[^:/@]+:([^@]*)@/i.exec(dbUrl)?.[1];
+    add(inline);
+  }
+  const clean = (text?: string) => (text === undefined ? text : [...secrets].reduce((t, s) => t.split(s).join("<hidden>"), text));
+  return results.map((r) => ({ ...r, detail: clean(r.detail)!, ...(r.fix ? { fix: clean(r.fix)! } : {}) }));
 }
 
 export async function runDoctor(deps: Deps, opts: { contentDir?: string }): Promise<Report> {
   const checks: CheckResult[] = [];
-  const claude = deps.env.STUDIO_CLAUDE_BIN ?? "claude";
+  const claude = deps.env.STUDIO_CLAUDE_BIN || "claude";
   checks.push(await guarded("node", "Node.js", () => checkNode(deps.nodeVersion)));
   checks.push(await guarded("git", "Git", () => checkTool("git", "Git", deps.run, "git", ["--version"], "The Studio needs it to commit and push.", "Install Git from https://git-scm.com")));
   checks.push(await guarded("chromium", "Chromium", async () => checkChromium(await deps.chromiumPath())));
@@ -253,7 +331,7 @@ export async function runDoctor(deps: Deps, opts: { contentDir?: string }): Prom
     checks.push(
       await guarded("migrations", "Migrations", async () => {
         if (!handle) return checkMigrationState(false, null);
-        return checkMigrationState(true, await deps.describeMigrations(handle.sql, await deps.migrationSources()));
+        return checkMigrationState(true, await withTimeout(deps.describeMigrations(handle.sql, await deps.migrationSources()), 8000, "Reading the migration state"));
       }),
     );
   }
@@ -275,7 +353,8 @@ export async function runDoctor(deps: Deps, opts: { contentDir?: string }): Prom
   );
   checks.push(await guarded("content", "Content folder", () => checkContent(opts.contentDir)));
 
+  const clean = scrub(checks, deps.env);
   const summary: Record<Status, number> = { ok: 0, warn: 0, fail: 0, skip: 0 };
-  for (const c of checks) summary[c.status]++;
-  return { checks, summary };
+  for (const c of clean) summary[c.status]++;
+  return { checks: clean, summary };
 }

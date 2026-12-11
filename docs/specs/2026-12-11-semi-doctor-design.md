@@ -48,7 +48,7 @@ unless `ok`, a fix.
 
 | Check | Fails or warns when | Fix it names |
 | --- | --- | --- |
-| **Node.js** | Older than 22.9 (fail) | Install a current Node.js |
+| **Node.js** | Older than 22.9 (fail). Through `npm run semi` an older Node stops with `bad option: --env-file-if-exists` before doctor runs, which the README explains | Install a current Node.js |
 | **Git** | Not installed (warn) | Install Git; the Studio needs it to commit and push |
 | **Chromium** | Playwright's Chromium isn't installed (warn) | `npx playwright install chromium` |
 | **Claude Code** | No `claude` command (warn) | Install it; the Studio's Suggest metadata and Make diagram use it |

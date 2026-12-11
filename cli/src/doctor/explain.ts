@@ -10,16 +10,23 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 /** Remove the connection string, and its password, from a message. */
 export function redact(text: string, dbUrl: string): string {
   let out = text.split(dbUrl).join("<SUPABASE_DB_URL>");
+  let raw = "";
   try {
-    const password = decodeURIComponent(new URL(dbUrl).password);
-    if (password) out = out.split(password).join("<password>");
+    raw = new URL(dbUrl).password;
   } catch {
     // not a URL: nothing more to remove
   }
+  const forms = new Set([raw]);
+  try {
+    forms.add(decodeURIComponent(raw));
+  } catch {
+    // a literal % in the password: only the raw form
+  }
+  for (const form of forms) if (form.length >= 3) out = out.split(form).join("<password>");
   return out;
 }
 
-const UNREACHABLE = new Set(["ECONNREFUSED", "ETIMEDOUT", "CONNECT_TIMEOUT", "EHOSTUNREACH", "ENETUNREACH", "ECONNRESET"]);
+const UNREACHABLE = new Set(["ECONNREFUSED", "ETIMEDOUT", "CONNECT_TIMEOUT", "EHOSTUNREACH", "ENETUNREACH", "ECONNRESET", "EAI_AGAIN"]);
 
 export function explainDbError(err: unknown, host: string, dbUrl: string): Explained {
   const code = codeOf(err);

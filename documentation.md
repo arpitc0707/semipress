@@ -170,7 +170,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 203 tests, some of them DB-gated (they run only with
+`cli`: 233 tests, some of them DB-gated (they run only with
 `SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -524,6 +524,11 @@ the thing to do.
 | Migrations | No Semipress tables (fails: `semi migrate`), set up by hand and not tracked (warns: `semi migrate --baseline`), behind (fails: `semi migrate`), contract migrations waiting (warns: `semi migrate --contract` once the new site is deployed), changed or missing files (warns) |
 | Extensions | The generated files don't match `extensions.json` (fails: `semi extension regenerate`) |
 | Content folder | Only with `--content-dir`: not a folder, no or invalid `site.yml`, an extension entry that isn't installed (fails) |
+
+`npm run semi` needs Node.js 22.9 or newer to start at all, so on an older Node
+it stops with `bad option: --env-file-if-exists` before doctor can run; the
+Node.js check is for the case where it can run. Every warning and failure comes
+with what to do, including a check that couldn't run.
 
 If the credentials fail, the database, API and migrations checks are skipped
 instead of piling on follow-on errors. Exit code 0 means nothing failed
