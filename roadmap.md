@@ -16,6 +16,32 @@ get lost.
 - **More theme options.** Later, beyond the first version: a code font, a
   link colour separate from the accent, the background of quotes and prompt
   blocks, font sizes, and the width of the reading column.
+- **Dark mode in the Studio.** About a day, with no open decisions. The
+  Studio's own interface gets a dark palette, following the Mac's appearance
+  setting. It is separate from the site's theme, because the Studio's chrome
+  isn't the site. Most components already use the four colour variables
+  (`ink`, `paper`, `accent`, `muted`) and flip with them. About 90 fixed
+  colours need named roles (surface, danger, warning) with light and dark
+  values: `bg-white` panels and inputs, `text-white` on buttons, the red and
+  amber of errors and warnings. The `globals.css` dropdown chevron and
+  default border colour need the same treatment. Previews (the post preview,
+  the Site screen's live preview) keep showing the site in its own look.
+- **Dark mode on the site.** Decide these first:
+  - **Switching:** follow the reader's system setting (simplest; pages stay
+    cacheable and never flash the wrong theme), or add a toggle (stores the
+    choice and needs a small inline script against the flash).
+  - **Colours:** opt-in from `site.yml` (for example `theme.dark.colors`,
+    editable in Studio → Site → Theme), so a publication stays light unless
+    its author sets dark colours. The sync's contrast check warns on
+    unreadable pairs.
+  - **Diagrams:** the PNGs are light. Start with a light card behind them
+    (padding, rounded corners). A dark render of every diagram, with a dark
+    variant of `diagram-style.yml`, is the costlier alternative.
+  - **Logo and icon:** a dark-on-light logo disappears on dark, so add an
+    optional `images.logo_dark` (and icon).
+  - **Everything else:** prompt blocks, quotes, code and the subscribe box use
+    the variables, so they mostly follow; check each. Emails and the
+    newsletter copy stay light.
 
 ## Dependencies
 
