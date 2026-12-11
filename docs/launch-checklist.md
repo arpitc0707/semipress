@@ -17,6 +17,19 @@ migration, a hosting account, environment variables and a terminal.
 - [ ] Fewer accounts and steps: look at one provider instead of several, or a
       one-click deploy, and cut every step an agent can't do for the writer
 
+## Moving from Substack
+
+- [ ] Images inside posts: stored next to the post and uploaded when you publish
+      (today only diagrams and site images are uploaded, so a migrated post would
+      keep pointing at Substack's servers)
+- [ ] Migration skill: an agent skill that turns a Substack export into a content
+      folder: public posts as Markdown with the same slugs, dates, titles and
+      descriptions; images downloaded and stored with each post; links between
+      posts pointed at the new addresses; Substack's buttons and embeds converted
+      or dropped; and a report of anything it couldn't convert. The result is
+      checked with `semi publish --dry-run`
+- [ ] Domain and redirects: a step-by-step cutover, tested on a real publication
+
 ## Ownership and project files
 
 - [ ] `LICENSE` copyright names the owning company (after the IP assignment)
