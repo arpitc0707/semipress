@@ -170,7 +170,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 233 tests, some of them DB-gated (they run only with
+`cli`: 242 tests, some of them DB-gated (they run only with
 `SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -241,6 +241,7 @@ items are written (every sync is hash-gated), so re-running is safe.
 | `semi publish --content-dir <path> [--dry-run] [--json]` | Syncs the content folder to Supabase |
 | `semi schema [--json]` | Prints the frontmatter fields and directives the CLI understands. No database needed |
 | `semi migrate [--dry-run] [--baseline] [--contract] [--json]` | Brings the database to the schema this version expects (core and installed extensions) |
+| `semi init --content-dir <path> --name <text> --byline <text> [--welcome-post] [--no-git] [--json]` | Creates a new content folder (`site.yml`, About page, `CLAUDE.md`, drafts and assets folders) and starts a local Git history. Only works on a new or empty folder |
 | `semi doctor [--content-dir <path>] [--json]` | Checks your setup (tools, credentials, database, migrations, extensions) and says how to fix what's wrong. Read-only |
 
 Every command accepts `--help`.

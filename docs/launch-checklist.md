@@ -55,7 +55,8 @@ migration, a hosting account, environment variables and a terminal.
 
 - [x] `semi migrate`: applies the core's and installed extensions'
       migrations and records what has run (replaces applying SQL by hand)
-- [ ] A starter content folder (a template repo or `npx create-semipress`)
+- [x] A starter content folder: `semi init` creates it (name and byline in, a
+      valid `site.yml`, About page, `CLAUDE.md` and local Git history out)
 - [x] `semi doctor`: checks environment variables, the database connection
       and pending migrations, and says how to fix each problem
 

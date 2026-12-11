@@ -115,3 +115,16 @@ test(
     assert.equal(parsed.summary.wouldSync, 1);
   },
 );
+
+test("init creates a folder, then refuses to run on it again (exit 3)", async () => {
+  const dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "semi-cli-init-")), "pub");
+  const args = ["init", "--content-dir", dir, "--name", "Test Pub", "--byline", "Sam", "--json"];
+  const first = await runCli(args);
+  assert.equal(first.exitCode, 0);
+  assert.equal(JSON.parse(first.stdout).ok, true);
+  const second = await runCli(args);
+  assert.equal(second.exitCode, 3);
+  assert.equal(JSON.parse(second.stdout).ok, false);
+  const missing = await runCli(["init", "--content-dir", dir]);
+  assert.equal(missing.exitCode, 2);
+});

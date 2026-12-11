@@ -84,6 +84,15 @@ migrations (core, then installed extensions), recording them in the
   the database has no Semipress tables yet: run `migrate`, then publish again.
 - Never edit an applied migration; add a new one.
 
+### `semi init --content-dir <path> --name <text> --byline <text> [--welcome-post] [--no-git] [--json]`
+
+Creates a new content folder for a publication: `site.yml`, an About page, a
+`CLAUDE.md`, `drafts/` and `assets/`, and a local Git history with no remote. Use
+it instead of writing those files by hand. It refuses a folder that already has
+files (exit 3) and never changes an existing one. `--welcome-post` adds a
+published placeholder post. The name and byline come from the writer; don't make
+them up.
+
 ### `semi doctor [--content-dir <path>] [--json]`
 
 Checks the setup (Node.js, Git, Chromium, Claude Code, credentials, database,
