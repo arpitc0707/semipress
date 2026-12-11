@@ -19,6 +19,7 @@ Commands:
   schema    Describe the content model: frontmatter fields, directives, reserved slugs
   studio    Open the local Studio to edit and publish posts
   migrate   Bring the database to the schema this version expects (core and extensions)
+  doctor    Check your setup and say how to fix what's wrong
   extension Install, remove and list extensions
 
 Run \`semi <command> --help\` for command-specific options and an example.`;
@@ -211,6 +212,11 @@ async function main(): Promise<void> {
   }
   if (command === "extension") {
     await runExtension(rest);
+    return;
+  }
+  if (command === "doctor") {
+    const { runDoctorCommand } = await import("./doctor/command.js");
+    await runDoctorCommand(rest);
     return;
   }
   if (command === "migrate") {

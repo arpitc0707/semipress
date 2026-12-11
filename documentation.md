@@ -241,6 +241,7 @@ items are written (every sync is hash-gated), so re-running is safe.
 | `semi publish --content-dir <path> [--dry-run] [--json]` | Syncs the content folder to Supabase |
 | `semi schema [--json]` | Prints the frontmatter fields and directives the CLI understands. No database needed |
 | `semi migrate [--dry-run] [--baseline] [--contract] [--json]` | Brings the database to the schema this version expects (core and installed extensions) |
+| `semi doctor [--content-dir <path>] [--json]` | Checks your setup (tools, credentials, database, migrations, extensions) and says how to fix what's wrong. Read-only |
 
 Every command accepts `--help`.
 
@@ -501,6 +502,35 @@ uses `SUPABASE_DB_URL` like `semi publish` and needs no content folder.
   pending, heldBack, warnings }`. Exit codes: 0 success, 2 usage, 4 config
   (missing `SUPABASE_DB_URL`, a badly named file, an untracked database), 5 a
   database error, including a migration whose SQL failed.
+
+### `semi doctor`
+
+`semi doctor` answers "is my setup working, and if not, what do I do?". It only
+reads: it never changes anything, and it never prints a secret (variables show
+by name, the database by its host). Each check shows `✓` (fine), `!` (a
+warning), `✗` (a failure) or `-` (skipped), and every `!` and `✗` comes with
+the thing to do.
+
+| Check | Fails or warns when |
+| --- | --- |
+| Node.js | Older than 22.9 (fails) |
+| Git | Not installed (warns: the Studio needs it to commit and push) |
+| Chromium | Playwright's Chromium isn't installed (warns: diagrams are rendered with it; `npx playwright install chromium`) |
+| Claude Code | No `claude` command (warns: the Studio's Suggest metadata and Make diagram use it) |
+| Credentials | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_DB_URL` is missing, still the example value, or the wrong shape (fails) |
+| Site credentials | `web/.env.local` or its two `NEXT_PUBLIC_SUPABASE_` variables are missing (warns: only needed to run the site on this computer; on a host they are host settings) |
+| Database | It can't connect (fails), explained: wrong password, host not found (with the IPv6 hint for `db.….supabase.co` and the "Session pooler" fix), unreachable (is the project paused?), wrong database name |
+| Supabase API | `SUPABASE_URL` is unreachable or the service role key is rejected (fails) |
+| Migrations | No Semipress tables (fails: `semi migrate`), set up by hand and not tracked (warns: `semi migrate --baseline`), behind (fails: `semi migrate`), contract migrations waiting (warns: `semi migrate --contract` once the new site is deployed), changed or missing files (warns) |
+| Extensions | The generated files don't match `extensions.json` (fails: `semi extension regenerate`) |
+| Content folder | Only with `--content-dir`: not a folder, no or invalid `site.yml`, an extension entry that isn't installed (fails) |
+
+If the credentials fail, the database, API and migrations checks are skipped
+instead of piling on follow-on errors. Exit code 0 means nothing failed
+(warnings are optional things); 4 means at least one check failed. With
+`--json` it prints `{ ok, command: "doctor", checks: [{ id, title, status,
+detail, fix? }], summary: { ok, warn, fail, skip } }`, where `ok` is true when
+nothing failed.
 
 ## The Studio
 

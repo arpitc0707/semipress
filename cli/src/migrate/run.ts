@@ -165,6 +165,35 @@ export async function baseline(
   return { mode: "baseline", dryRun: Boolean(opts.dryRun), tracked: !opts.dryRun || tracking.rows.length > 0, applied: marked.map(asRef), pending: [], heldBack: [], warnings: [] };
 }
 
+export type MigrationState = {
+  /** empty: no Semipress tables; untracked: tables but no tracking rows; behind: pending migrations; current: up to date. */
+  state: "empty" | "untracked" | "behind" | "current";
+  applied: number;
+  /** Pending and not held back. */
+  pending: Ref[];
+  /** Contract migrations waiting for `--contract`. */
+  heldBack: Ref[];
+  warnings: string[];
+};
+
+/** Where the database stands, for `semi doctor` and the publish check. Reads only. */
+export async function describeMigrations(sql: Sql, sources: MigrationSource[]): Promise<MigrationState> {
+  const tracking = await readTracking(sql);
+  // A tracking table with no rows is still untracked (see migrate).
+  if (tracking.rows.length === 0) {
+    return { state: (await hasSemipressTables(sql)) ? "untracked" : "empty", applied: 0, pending: [], heldBack: [], warnings: [] };
+  }
+  const status = statusOf(await discoverMigrations(sources), tracking.rows, new Set(sources.map((x) => x.source)));
+  const plan = planRun(status.pending, { inUse: true, contract: false });
+  return {
+    state: plan.toApply.length ? "behind" : "current",
+    applied: status.applied.length,
+    pending: plan.toApply.map(asRef),
+    heldBack: plan.heldBack.map(asRef),
+    warnings: status.warnings,
+  };
+}
+
 export type Gate = {
   tracked: boolean;
   /** Not tracked and no Semipress tables either: a database that was never set up. */
@@ -175,10 +204,6 @@ export type Gate = {
 
 /** What `semi publish` checks: is this tracked database behind? Held-back contract migrations don't count. */
 export async function checkMigrations(sql: Sql, sources: MigrationSource[]): Promise<Gate> {
-  const tracking = await readTracking(sql);
-  // A tracking table with no rows is still untracked (see migrate).
-  if (tracking.rows.length === 0) return { tracked: false, empty: !(await hasSemipressTables(sql)), pending: [], warnings: [] };
-  const status = statusOf(await discoverMigrations(sources), tracking.rows, new Set(sources.map((x) => x.source)));
-  const plan = planRun(status.pending, { inUse: true, contract: false });
-  return { tracked: true, empty: false, pending: plan.toApply.map(asRef), warnings: status.warnings };
+  const d = await describeMigrations(sql, sources);
+  return { tracked: d.state === "behind" || d.state === "current", empty: d.state === "empty", pending: d.pending, warnings: d.warnings };
 }

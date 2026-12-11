@@ -123,11 +123,12 @@ Three small things were left out on purpose. None is a bug and none is
 scheduled; they fit naturally with a `semi doctor` command, which would report
 the migration state anyway.
 
-- **Say so when contract migrations are waiting.** `semi publish` ignores
-  held-back contract migrations, so a writer who has deployed the new site but
-  forgotten `semi migrate --contract` gets no reminder. Add a non-blocking
-  publish warning ("N migrations are waiting for `semi migrate --contract`").
-  It could also show the changed-file warnings `semi migrate` prints.
+- **Say so when contract migrations are waiting.** `semi doctor` now reports
+  them. `semi publish` still ignores held-back contract migrations, so a writer
+  who has deployed the new site but forgotten `semi migrate --contract` gets no
+  reminder at publish time. Add a non-blocking publish warning ("N migrations
+  are waiting for `semi migrate --contract`"), which could also show the
+  changed-file warnings `semi migrate` prints.
 - **Clean up after `semi extension remove`.** It leaves the removed extension's
   rows in `semipress_migration`. They no longer warn, but they stay. Offer to
   delete them (and, if the writer wants, the extension's tables, which are never

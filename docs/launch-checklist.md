@@ -56,7 +56,7 @@ migration, a hosting account, environment variables and a terminal.
 - [x] `semi migrate`: applies the core's and installed extensions'
       migrations and records what has run (replaces applying SQL by hand)
 - [ ] A starter content folder (a template repo or `npx create-semipress`)
-- [ ] `semi doctor`: checks environment variables, the database connection
+- [x] `semi doctor`: checks environment variables, the database connection
       and pending migrations, and says how to fix each problem
 
 ## Reliability

@@ -33,7 +33,9 @@ npx playwright install chromium   # renders diagrams to PNG
 
 **2. Set up the database.** After step 3 below (your credentials), run
 `npm run semi -- migrate`. It creates the tables in your Supabase project and
-remembers what it applied, so updating later is the same command.
+remembers what it applied, so updating later is the same command. If something
+doesn't work at any point, run `npm run semi -- doctor`: it checks your setup and
+tells you what to fix.
 
 **3. Add your credentials.** Copy `cli/.env.example` to `cli/.env` and
 `web/.env.example` to `web/.env.local`, then fill in the values. Each example

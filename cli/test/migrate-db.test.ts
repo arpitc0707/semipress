@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyMigration, baseline, checkMigrations, migrate, readTracking } from "../src/migrate/run.ts";
+import { applyMigration, baseline, checkMigrations, describeMigrations, migrate, readTracking } from "../src/migrate/run.ts";
 import { discoverMigrations, readMigrationDir, type MigrationSource } from "../src/migrate/files.ts";
 import { ConfigError } from "../src/errors.ts";
 import { RUN, withDatabase, type Db } from "./database-helper.ts";
@@ -251,5 +251,27 @@ test("the leftover rows of a removed extension don't warn", { skip: !RUN }, asyn
     await migrate(sql, [core, hello], {});
     const after = await migrate(sql, [core], {}); // the extension was removed
     assert.deepEqual(after.warnings, []);
+  });
+});
+
+test("describeMigrations: empty, untracked, behind, waiting and current", { skip: !RUN }, async () => {
+  await withDatabase(async (sql) => {
+    const dir = await folder({ "0001_a.sql": "create table site_setting (id int);" });
+    const core = [{ source: "core", dir }];
+    assert.deepEqual(await describeMigrations(sql, core), { state: "empty", applied: 0, pending: [], heldBack: [], warnings: [] });
+    await sql.unsafe("create table site_setting (id int)");
+    assert.equal((await describeMigrations(sql, core)).state, "untracked");
+    await baseline(sql, core, {});
+    const current = await describeMigrations(sql, core);
+    assert.deepEqual([current.state, current.applied, current.pending, current.heldBack], ["current", 1, [], []]);
+    await fs.writeFile(path.join(dir, "0002_b.sql"), "create table b (id int);");
+    await fs.writeFile(path.join(dir, "0003_drop.sql"), "-- semipress: contract\ndrop table b;");
+    const behind = await describeMigrations(sql, core);
+    assert.equal(behind.state, "behind");
+    assert.deepEqual(names(behind.pending), ["core/0002_b"]);
+    assert.deepEqual(names(behind.heldBack), ["core/0003_drop"]);
+    await migrate(sql, core, {});
+    const waiting = await describeMigrations(sql, core);
+    assert.deepEqual([waiting.state, waiting.pending.length, names(waiting.heldBack)], ["current", 0, ["core/0003_drop"]]);
   });
 });

@@ -84,6 +84,15 @@ migrations (core, then installed extensions), recording them in the
   the database has no Semipress tables yet: run `migrate`, then publish again.
 - Never edit an applied migration; add a new one.
 
+### `semi doctor [--content-dir <path>] [--json]`
+
+Checks the setup (Node.js, Git, Chromium, Claude Code, credentials, database,
+Supabase API, migrations, extensions, and with `--content-dir` the content
+folder). Read-only and it never prints a secret. Run `doctor --json` first when
+something fails or when helping someone set up: every `warn` and `fail` check has
+a `fix` you can act on or explain. Exit code 4 means a check failed. Credentials
+failing skips the database, API and migrations checks, so fix those first.
+
 ### `semi studio --content-dir <path> [--port <number>] [--no-open]`
 
 Starts the local Studio (a browser editor for posts) and prints a link with a fresh token for this run. It runs until stopped with Ctrl+C. It's for the author to
@@ -122,6 +131,13 @@ run first.
   "pages": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" | "would-remove" | "removed", "previousSlug": "only when the slug changed" }],
   "summary": { "synced": 0, "unchanged": 0, "wouldSync": 0, "removed": 0, "wouldRemove": 0 }
 }
+```
+
+`doctor --json`:
+
+```json
+{ "ok": true, "command": "doctor", "summary": { "ok": 10, "warn": 0, "fail": 0, "skip": 1 },
+  "checks": [{ "id": "migrations", "title": "Migrations", "status": "ok" | "warn" | "fail" | "skip", "detail": "...", "fix": "only when not ok" }] }
 ```
 
 `migrate --json` on success:
