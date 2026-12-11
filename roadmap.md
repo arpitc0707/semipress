@@ -45,16 +45,18 @@ get lost.
 
 ## Dependencies
 
-- **`web/` npm audit findings (postcss, postcss-selector-parser).** `npm
-  audit` flags one high-severity (`postcss` ≤8.5.22, XSS/path-traversal
-  advisories) and three moderate findings, both transitive, build-time-only
-  dependencies bundled inside Next.js's and Tailwind's own tooling — they
-  process trusted, repo-local CSS at build time, never user-supplied
-  content, so real-world risk is low for this app's threat model (unlike
-  the `sharp` CVE fixed in `cli/`, which processed arbitrary files at
-  runtime). The only fix path is `npm audit fix --force`, which forces a
-  breaking Next.js 15→16 major bump — revisit alongside a deliberate
-  Next.js 16 upgrade later, not as a one-off dependency patch.
+- **`npm audit`: two moderate findings left (`@tailwindcss/typography`,
+  `postcss-selector-parser`).** Reduced from seven on 2026-12-11. A root
+  `overrides` entry in `package.json` pins the `postcss` inside Next to
+  `^8.5.34`, which removed the high-severity finding (drop the override once
+  Next ships a fixed `postcss`), and upgrading `node-html-parser` to 9 removed
+  the `css-what` findings. What remains: `@tailwindcss/typography` (latest,
+  0.5.20) pins `postcss-selector-parser` 6.0.10, the patched versions are 7.x,
+  and npm wouldn't apply an override for it (the package went missing and the
+  build broke, so the override was dropped). Both are build-time tooling that
+  only reads this repo's own CSS, never user-supplied content, and npm's
+  suggested fix is a downgrade. Revisit when typography updates its
+  dependency.
 
 ## Content model
 

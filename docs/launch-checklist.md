@@ -64,7 +64,8 @@ migration, a hosting account, environment variables and a terminal.
 - [x] Tests run in CI (GitHub Actions) on every push
 - [ ] Tests that depend on one publication's live data move onto fixture
       content (see `roadmap.md`, Testing & tooling)
-- [ ] `npm audit` warnings resolved or explained
+- [x] `npm audit` warnings resolved or explained (two moderate build-time
+      findings are explained in `roadmap.md`)
 - [ ] Security pass on the Studio
 
 ## Releases

@@ -9,5 +9,10 @@
   ],
   "scripts": {
     "semi": "node --env-file-if-exists=cli/.env --import tsx cli/src/index.ts"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.34"
+    }
   }
 }

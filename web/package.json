@@ -16,7 +16,7 @@
     "@semipress/mail": "*",
     "@supabase/supabase-js": "^2.45.4",
     "next": "^15.1.0",
-    "node-html-parser": "^6.1.13",
+    "node-html-parser": "^9.0.17",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
