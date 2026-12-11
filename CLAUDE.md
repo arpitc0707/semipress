@@ -13,7 +13,7 @@ This file holds the rules that apply to any publication built on Semipress. Anyt
 - Nothing publication-specific lives in code. Names, copy, branding and links come from the content folder (`site.yml` and the files it points at), with neutral fallbacks when a field is omitted. If you find a hardcoded name, URL or brand asset in `web/` or `cli/`, move it into `site.yml`.
 
 ## Stack
-Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), Tiptap (Studio editor, Markdown round-trip), unified/remark (parsing), Playwright (diagram HTML to PNG), an external newsletter provider such as Substack for email in v1 (no sending from the site), Resend for transactional mail only: one email at a time through `ctx.sendMail` (`packages/mail`), in the publication's layout; sign-in links will use it when sign-in is built; Stripe later (phase 4).
+Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), Tiptap (Studio editor, Markdown round-trip), unified/remark (parsing), Playwright (diagram HTML to PNG), an external newsletter provider such as Substack for newsletters in v1 (the site never sends newsletters), Resend for transactional mail only: one email at a time through `ctx.sendMail` (`packages/mail`), in the publication's layout; sign-in links will use it when sign-in is built; Stripe later (phase 4).
 
 ## Content folder
 ```

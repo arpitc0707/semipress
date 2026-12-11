@@ -810,7 +810,9 @@ derived from it when absent; `reason` becomes the footer line ("You joined the
 waitlist on example.com."); `replyTo` overrides `site.yml`'s `reply_to` for
 this message. `to` is exactly one address: one recipient per call, by design,
 which keeps this transactional. Check `ctx.mailConfigured` before promising an
-email: it is false when `email.from` or `RESEND_API_KEY` is missing.
+email: it is false when `email.from` is missing, or in production when
+`RESEND_API_KEY` is missing. In development without a key it is true and
+emails are printed instead of sent (see *Email*).
 
 Escape anything a reader typed before putting it in `html`, with `escapeHtml`
 from `@semipress/extension-api`. The body is otherwise trusted and passes
@@ -818,7 +820,8 @@ through as written.
 
 `sendMail` throws a `MailError`. Catch it with `isMailError(err)` and read
 `err.code`: `not-configured` (a missing piece, named in the message),
-`invalid` (more than one recipient, an empty subject or body), `rejected`
+`invalid` (`to` isn't exactly one address, `replyTo` isn't one address, the
+subject is empty or has a line break, or the body is empty), `rejected`
 (Resend refused it; for example an unverified domain or a bad key; `err.status`
 has Resend's status) or `failed` (the request didn't finish, or took more than
 10 seconds). Decide what the reader sees, and log what you want to keep: an
