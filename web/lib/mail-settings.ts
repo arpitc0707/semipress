@@ -1,6 +1,6 @@
 // The email settings, read only when an extension route or page runs. They
 // live apart from getSiteSettings so ordinary pages never touch the columns
-// added by migration 0017.
+// that hold the email settings.
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MailTheme } from "@semipress/mail";
@@ -35,8 +35,8 @@ export function toMailSettings(row: MailSettingsRow): MailSettings {
   };
 }
 
-// Never throws: before 0017 is applied the select fails, and mail is then
-// simply "not set up".
+// Never throws: if the database is behind and lacks the columns the select
+// fails, and mail is then simply "not set up".
 export async function getMailSettingsWith(supabase: Pick<SupabaseClient, "from">): Promise<MailSettings | null> {
   const { data, error } = await supabase
     .from("site_setting")
@@ -44,7 +44,7 @@ export async function getMailSettingsWith(supabase: Pick<SupabaseClient, "from">
     .eq("id", 1)
     .maybeSingle();
   if (error) {
-    console.error(`Email settings unavailable (apply migration 0017_site_setting_email.sql?): ${error.message}`);
+    console.error(`Email settings unavailable (is the database up to date?): ${error.message}`);
     return null;
   }
   if (!data) return null;

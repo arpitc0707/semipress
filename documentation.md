@@ -50,32 +50,26 @@ re-running on unchanged files is a no-op.
 
 ### Database (`supabase/migrations/`)
 
-`0001` launch-minimum schema, `0002` read-only RLS policies, timestamps and
-enum checks, `0003` the `site_setting` singleton (`id = 1`), `0004`
-`site_title`, `0005` `footer` (jsonb, default `{}`), `0006` the branding columns
-(`description`, `author`, `home_label`, `subscribe_url`, `empty_state`,
-`logo_url`, `icon_url`, `favicon_url`) plus the `diagrams` and `site-assets`
-public Storage buckets, `0007` `theme_css` (the theme from `site.yml`), `0008`
-`creator_bio_md` / `creator_bio_html` (the old `bio_md` / `bio_html`, copied
-across), `0009`, which drops `bio_md` / `bio_html`, `0010`
-`post_slug_redirect` (replaced by 0011), and `0011`: `source_path` on `page`
-and `series`, and one `redirect` table for every kind (old path → exactly one
-of `post_id`, `page_id`, `series_id`, each a real foreign key with on delete
-cascade; see *Renaming and removing*), and `0012` `previous_site_url` on
-`site_setting` (see *Links to a previous site*), `0013` `site_url` on
-`site_setting` (see *Search engines*), and `0014` `social_image_url` on
-`site_setting` (see *Link previews and the feed*), and `0015`
-`first_published_at` on `post` (see *Status and publish date*), and `0016`
-`extension_setting` (see *Extensions*), and `0017` `email_from`,
-`email_reply_to` and `theme_values` on `site_setting` (see *Email*). 0008 and 0009 are a
-two-step rename (expand, then contract) so the deployed site never breaks:
-apply 0008, deploy the site that reads the new columns, then apply 0009. The
-hosted project has 0001–0017 applied (0010–0015 on 2026-12-08 and 2026-12-09, 0016 and 0017 on 2026-12-10).
-`semi publish` writes the `0017` columns, so a project needs it before
-publishing; the site reads them only when an extension route or page runs, so
-ordinary pages work without it (mail just counts as not set up, with a log
-line). A new
-project applies them all in order before running the site or `semi publish`. There is no local
+The schema is one file, `0001_initial_schema.sql`: the content tables (`series`,
+`post`, `diagram`, `post_diagram`, `page`), the `site_setting` singleton
+(`id = 1`, everything `site.yml` sets, including the theme CSS, the email
+settings and the creator bio), `redirect` (one table for the old addresses of
+posts, pages and series: old path → exactly one of `post_id`, `page_id`,
+`series_id`, each a real foreign key with on delete cascade; see *Renaming and
+removing*), `extension_setting` (see *Extensions*), the read-only row-level
+security policies, and the `diagrams` and `site-assets` public Storage buckets.
+On 2026-12-11, before the first release, it replaced the first seventeen
+migrations. Both the old chain and the hosted project give exactly this schema
+(compared column by column, constraint by constraint and policy by policy; the
+only extra on the hosted project is Supabase's own `rls_auto_enable` helper
+function), so a database set up from the old files needs no change.
+
+From now on a schema change is a new numbered file, never edited once applied.
+A change that removes something the deployed site still reads is done in two
+steps: add the new thing first, then, once the site that uses it is deployed,
+drop the old one, so the site never breaks in between. `semi publish` and the
+site need the database to be at the schema this version expects, so a new
+project applies the files in order before running either. There is no local
 Supabase project for tests; run the DB-gated tests against a throwaway local
 Postgres (see *Tests*), never a live publication's database.
 
@@ -179,7 +173,7 @@ JavaScript is involved.
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
 Postgres with the migrations applied works (on 2026-12-10 all 144 passed
-against one, with a stub `storage.buckets` table for `0006`). `studio`: 153
+against one, with a stub `storage.buckets` table, which the schema's bucket insert needs). `studio`: 153
 unit tests and 19 Playwright e2e tests (a global setup visits every page
 once first, so a cold dev-server compile can't time out the first test) (see
 [The Studio](#the-studio)). `web`: 55 unit tests (helpers, data layer and extension routes;
@@ -291,7 +285,7 @@ nothing needs publishing:
   post, for example the date it first appeared elsewhere. The site orders
   posts by that same date, so it also moves the post in the home list and the
   feed, and its link preview reports it. Publishing keeps the real moment the
-  post first went live in `first_published_at` (migration 0015), and
+  post first went live in `first_published_at`, and
   `published_at` holds the date shown: `publish_at` when set, otherwise that
   moment. Clear the field and publish to show the real date again. It doesn't
   schedule: a published post with a future date is live now and shows the
@@ -642,7 +636,7 @@ local path (`./packages/example-extension`). The command records it in
 an entry to `site.yml`, and prints what is left to do:
 
 1. Apply the extension's migrations to your database, in order, after
-   Semipress's own (`0016` and earlier first).
+   Semipress's own.
 2. Set its secrets on your web host, and in `web/.env.local` to run the site
    locally. Secret names start with the extension id in capitals (`HELLO_API_KEY`).
 3. Commit the repo (`extensions.json`, `package.json` and the generated
@@ -679,7 +673,7 @@ After series and `site.yml`, and before posts and pages, publish saves each
 enabled extension's settings (table `extension_setting`) and runs its `sync`
 over its folder. Each item shows in the report as `extension: hello/first (would sync)` and in `--json`. A sync runs in its own database transaction,
 which is rolled back on an error and in `--dry-run`. Warnings (a skipped file, a directive used wrongly, a directive from an extension with no `site.yml` entry) never stop the publish; a bad `settings` value or a sync that throws does. Publish touches `extension_setting` only when an extension is installed or enabled, so
-publishing works before migration `0016` is applied.
+publishing works before the `extension_setting` table exists.
 
 ### Removing
 
@@ -905,12 +899,11 @@ development without a key, the log transport counts as set up
 (`mailConfigured` is true and emails are printed), as long as `email.from` is
 set. `MAIL_TRANSPORT=resend` without a key is not set up anywhere.
 `semi publish` checks that both values are a well-formed address (at most one
-`<...>`). It needs migration `0017_site_setting_email.sql` applied first: it
-adds `email_from`, `email_reply_to` and `theme_values` to `site_setting`. The
+`<...>`). It stores `email_from`, `email_reply_to` and `theme_values` in `site_setting`. The
 site reads these columns only when an extension route or page runs (a separate
 query, `getMailSettings` in `web/lib/mail-settings.ts`), never for ordinary
-pages. Before 0017 is applied that query fails, the site logs `Email settings
-unavailable (apply migration 0017_site_setting_email.sql?)` and mail is simply
+pages. If the database is behind and lacks those columns, that query fails, the site logs
+`Email settings unavailable (is the database up to date?)` and mail is simply
 not set up.
 `theme_values` is the theme's font names and colours with defaults filled in,
 stored next to `theme_css` because that column holds only CSS.
@@ -1023,8 +1016,8 @@ theme:
 4. **Wait up to 5 minutes.** The site refreshes each page from the database
    every 5 minutes, so the new fonts and colours appear on the next refresh.
 
-The deployed site must be running a version of `web/` that includes the theme
-(and the database needs migration `0007`). If your host deploys automatically
+The deployed site must be running a version of `web/` that includes the theme.
+If your host deploys automatically
 when `main` changes, it already does; otherwise deploy first.
 
 ### Publishing notes
