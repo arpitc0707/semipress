@@ -82,8 +82,11 @@ get lost.
   and feed, with a table of contents, next/previous links and a landing page;
   chapters reuse the post machinery. Several books with configurable words
   and address could also serve a documentation site. Renaming "series" and
-  custom types are shelved. Topics are low priority. The reasoning, options
-  and open questions are in `docs/content-types-brainstorm.md`.
+  custom types are shelved. Topics are low priority. Open: building types as
+  extensions on a "content kind" seam (the core's parse and block-id
+  pipeline, the Studio editor and the sitemap, feed and newsletter copy made
+  available to extensions). The reasoning, options and open questions are in
+  `docs/content-types-brainstorm.md`.
 - **Top-level series addresses.** An option for series to live at
   `/<slug>` instead of `/series/<slug>`: shorter and brand-like, at the cost
   of sharing one namespace with pages and reserved slugs (the sync must

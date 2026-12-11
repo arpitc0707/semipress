@@ -18,6 +18,9 @@ are next.
   authors use them.
 - **Renaming "series" is shelved.** The idea was explored (below); no change
   for now.
+- **Open: how types are built.** Inside the core, or as extensions on a new
+  "content kind" seam (see the section on extensions below). Both keep
+  "out of the box" for writers.
 
 ## How the discussion started: renaming "series"
 
@@ -161,3 +164,52 @@ decisions below. Not planned, because the primary audience won't define types.
   to a join table; a migration backfills existing rows as type `series`.
 - **Topics fit the model.** A topic is an unordered type that lets a post sit
   in many items. Not a priority.
+
+## Content types as extensions
+
+The extensions platform (`docs/specs/2026-12-10-extensions-platform-design.md`)
+already moves comments, testimonials, sponsorships and paid video out of the
+core. Could books, and other types, be extensions too? It would keep the core
+small and let others build types without forking. It only works if the core
+gives an extension what the core's own types get. Compared with what a book
+needs:
+
+| A book needs | Extensions today |
+|---|---|
+| Its own content folder, synced, with its own tables | built |
+| Nested addresses like `/<book>/<chapter>` | designed (§14b top-level route prefixes), not built |
+| Chapters rendered with the site's reading layout | missing: extension pages sit in the site layout but can't reuse the post page's components |
+| The Markdown pipeline: stable block ids, directives, diagrams | missing: it lives in the core's sync; extensions only get hashing and orphan-removal helpers |
+| The Studio's own editor: Markdown editing, Make diagram, Suggest metadata | missing: a panel is a sandboxed iframe with a file API, so it would have to ship its own editor |
+| Chapters in the sitemap, feed, `llms.txt`, link previews and newsletter copy | missing: those read the core's own tables |
+| Comments on chapters | comments are planned as an extension and need the block ids above |
+
+The missing piece is a **content kind** seam. An extension registers a kind of
+document, and the core then treats its files like posts: the same parse and
+block-id pipeline, the same editor in the Studio, and the same entries in the
+sitemap, feed and newsletter copy. The Studio editor and the pipeline are the
+heavy parts; after that a book is mostly its tables, its table of contents and
+its landing page. Without the seam, a book extension is a second-class copy:
+no editor, no diagrams, no block ids for comments.
+
+Two ways to get there:
+1. **Design the seam with books as its driver,** then build books as the first
+   extension on it. More work up front; later extension authors get a stable
+   API. The extensions spec worked this way (each seam built with the first
+   extension that needs it).
+2. **Build books in the core behind a clean module boundary** and extract it
+   later. Faster to ship, but pulling a schema, an editor and routes out
+   afterwards is painful.
+
+Option 1 is the safer design. Either way the content kind seam is the common
+prerequisite, so it is worth designing before any type that isn't series.
+
+**Extension does not mean the writer assembles plugins.** The aim is a first-class
+experience with nothing to configure. First-party types would be installed and
+enabled by default; a writer never runs `semi extension add` or sees the
+mechanism. The WordPress experience (many unrelated plugins, conflicts,
+abandoned code, slow pages) comes from anyone installing anything. Mitigations
+here: a small, versioned API (`api: 1`) with contract tests, install at build
+time, one purpose per extension, and first-party types maintained with the
+core. Where a given type ships (in the public repo, or as a separate package)
+is a separate decision from how it is built, and can be made later.
