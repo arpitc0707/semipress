@@ -85,7 +85,9 @@ get lost.
   custom types are shelved. Topics are low priority. Open: building types as
   extensions on a "content kind" seam (the core's parse and block-id
   pipeline, the Studio editor and the sitemap, feed and newsletter copy made
-  available to extensions). The reasoning, options and open questions are in
+  available to extensions). The seam would cover every type, series included.
+  It is not built before the public launch; the extension API is experimental
+  until then. The reasoning, options and open questions are in
   `docs/content-types-brainstorm.md`.
 - **Top-level series addresses.** An option for series to live at
   `/<slug>` instead of `/series/<slug>`: shorter and brand-like, at the cost

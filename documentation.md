@@ -618,6 +618,13 @@ An extension is an npm package that adds to Semipress without editing its
 core: a content folder that `semi publish` syncs into its own tables, Markdown
 directives, API routes and pages on the site, and a panel in the Studio. Comments, testimonials and sponsorships are meant to ship this way. The example in `packages/example-extension` (id `hello`) is the one used below.
 
+**The extension API is experimental.** It is version 1 (`"api": 1` in an
+extension's `package.json`) and will change, notably to let an extension add a
+whole kind of content, such as books (see `docs/content-types-brainstorm.md`).
+A change that breaks existing extensions ships as a new API version, and
+`semi extension add` refuses an extension built for a version it doesn't
+support. Expect to update your extensions when that happens.
+
 **Extensions are fully trusted.** An installed extension runs on your machine
 during `semi publish`, on your web host, and inside the Studio, with your
 database and secrets in reach. Install only ones you trust.

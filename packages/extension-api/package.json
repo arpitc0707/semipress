@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Types and small helpers for writing Semipress extensions.",
+  "description": "Types and small helpers for writing Semipress extensions. Experimental: API version 1 will change.",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "test": "node --import tsx --test test/**/*.test.ts" },
   "devDependencies": { "tsx": "^4.19.1", "typescript": "^5.6.3" }

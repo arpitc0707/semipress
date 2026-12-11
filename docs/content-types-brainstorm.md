@@ -2,7 +2,7 @@
 
 Status: parked, 2026-12-11. A thinking document, not a spec. Nothing here is
 built or planned for now; series stays as it is. Come back to it when books
-are next.
+are next. The extension API is experimental in the meantime (see the end).
 
 ## Where we landed
 
@@ -20,7 +20,8 @@ are next.
   for now.
 - **Open: how types are built.** Inside the core, or as extensions on a new
   "content kind" seam (see the section on extensions below). Both keep
-  "out of the box" for writers.
+  "out of the box" for writers. Either way the seam comes first, and it is
+  not built before the public launch (see the end).
 
 ## How the discussion started: renaming "series"
 
@@ -213,3 +214,56 @@ here: a small, versioned API (`api: 1`) with contract tests, install at build
 time, one purpose per extension, and first-party types maintained with the
 core. Where a given type ships (in the public repo, or as a separate package)
 is a separate decision from how it is built, and can be made later.
+
+## The seam covers every type, series included
+
+The seam is not only for new types. The aim is one mechanism that every type
+goes through, with the core's own types as its first registrations. It
+registers two kinds of thing:
+
+| Kind | Examples | What the seam gives it |
+|---|---|---|
+| Document | post, page, chapter | the parse and block-id pipeline, the Studio editor, sitemap, feed and newsletter copy |
+| Collection | series (groups posts that stand alone), book (owns its chapters) | its own folder and file, an address, a landing page, membership and order, a Studio list and editor |
+
+Two separate questions follow:
+- **Can the seam describe series?** It must. If it can't, it is probably too
+  narrow, so series is a second design check next to books.
+- **Do we move the working series code onto it?** Not as part of designing the
+  seam. It is a refactor of tested code with no visible change for anyone. Move
+  posts, pages and series over later, once books has proven the seam, and only
+  if it is worth it.
+
+What is hardcoded to the three core kinds today, and would become a
+registration the seam reads: the redirect table (one foreign key per kind), the
+reserved slugs, the address built for each kind (`/p/`, `/series/`,
+`cli/src/sync/identity.ts`), the sitemap source, and the Studio's lists and the
+publish dialog's groups. The redirect table may not need to change: a kind
+could look up its own old addresses in its own tables. Not verified.
+
+## Not before the public launch
+
+Decided 2026-12-11: the seam is not built before the public launch.
+- No driver yet: the seam should be shaped by building books, as the extensions
+  platform was shaped by checkout, not designed in the abstract.
+- Launch doesn't need it: writers moving off Substack need the site, the
+  Studio, publishing, email and the waitlist. Books is a later feature.
+- It is large, well beyond email sending, and the Studio editor is the heaviest
+  part.
+- Changing the schema is cheapest before others have installs, but adding a
+  type only adds folders and frontmatter keys, so existing content files are
+  unaffected; `semi migrate` covers later schema changes; and the extension
+  API is versioned, so the seam can arrive as API version 2.
+
+What would change this: books or a docs site becoming a headline feature of
+the launch, or a hosted version that needs the seam on day one.
+
+Cheap hedges until then:
+1. Don't add new places in the code that switch on post, page or series. Where
+   a kind needs new behaviour, route it through the existing per-kind spots.
+2. Have `semi migrate` before launch, so later schema changes don't strand
+   early installs.
+3. The extension API is experimental. This is stated in `documentation.md`
+   (Extensions) and in the `@semipress/extension-api` package description. A
+   change that breaks existing extensions ships as a new API version.
+4. Start from this document when books come up, and brainstorm properly first.
