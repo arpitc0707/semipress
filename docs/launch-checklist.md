@@ -33,10 +33,11 @@ migration, a hosting account, environment variables and a terminal.
 ## Ownership and project files
 
 - [ ] `LICENSE` copyright names the owning company (after the IP assignment)
-- [ ] `SECURITY.md`: how to report a vulnerability, and what to expect
-- [ ] Code of conduct
-- [ ] Issue and pull request templates
-- [ ] GitHub Discussions on, for questions and ideas
+- [x] `SECURITY.md`: how to report a vulnerability, and what to expect
+- [x] Code of conduct (reports go through GitHub's private reporting until the
+      project has its own address)
+- [x] Issue and pull request templates
+- [x] GitHub Discussions on, for questions and ideas
 
 ## Docs
 
@@ -60,7 +61,7 @@ migration, a hosting account, environment variables and a terminal.
 
 ## Reliability
 
-- [ ] Tests run in CI (GitHub Actions) on every push
+- [x] Tests run in CI (GitHub Actions) on every push
 - [ ] Tests that depend on one publication's live data move onto fixture
       content (see `roadmap.md`, Testing & tooling)
 - [ ] `npm audit` warnings resolved or explained
