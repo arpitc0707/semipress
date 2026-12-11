@@ -62,7 +62,8 @@ On 2026-12-11, before the first release, it replaced the first seventeen
 migrations. Both the old chain and the hosted project give exactly this schema
 (compared column by column, constraint by constraint and policy by policy; the
 only extra on the hosted project is Supabase's own `rls_auto_enable` helper
-function), so a database set up from the old files needs no change.
+function), so a database set up from the old files needs no change beyond a one-time
+`semi migrate --baseline` (the hosted project was baselined on 2026-12-11).
 
 From now on a schema change is a new numbered file, never edited once applied.
 `semi migrate` applies them (see *`semi migrate`* below), and `semi publish`
