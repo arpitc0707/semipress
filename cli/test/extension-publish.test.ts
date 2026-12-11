@@ -9,6 +9,8 @@ import helloMeta from "semipress-ext-hello";
 import helloCli from "semipress-ext-hello/cli";
 import { publishContent } from "../src/publish.ts";
 import { closeSql, getSql } from "../src/db.ts";
+import { readMigrationDir } from "../src/migrate/files.ts";
+import { applyMigration, readTracking } from "../src/migrate/run.ts";
 import { ValidationError } from "../src/errors.ts";
 
 // Writes rows: run only against a throwaway local Postgres (see the plan).
@@ -45,7 +47,15 @@ before(async () => {
   if (!RUN_DB_TESTS) return;
   const sql = getSql();
   await sql.unsafe("drop table if exists ext_hello_note");
-  await sql.unsafe(await fs.readFile(MIGRATION, "utf8"));
+  if ((await readTracking(sql)).exists) {
+    // A database set up with `semi migrate`: record the example's migration there too,
+    // or the publish check would call the database behind.
+    await sql`delete from semipress_migration where source = 'hello'`;
+    const [file] = await readMigrationDir(path.dirname(MIGRATION), "hello");
+    await applyMigration(sql, file);
+  } else {
+    await sql.unsafe(await fs.readFile(MIGRATION, "utf8"));
+  }
   await sql`delete from extension_setting`;
 });
 after(closeSql);
@@ -55,7 +65,9 @@ test("a dry run lists settings and notes and writes nothing", { skip: !RUN_DB_TE
   const result = await publishContent(dir, { dryRun: true, installed: [hello] });
   assert.deepEqual(result.extensions.map((i) => [i.slug, i.action]), [["hello/settings", "would-sync"], ["hello/first", "would-sync"]]);
   assert.deepEqual(result.extensions[1].sources, ["hello/first.md"]);
-  assert.deepEqual(result.warnings, [{ message: "Skipped Not A Note.txt: notes are <slug>.md files at the top of the folder.", source: "hello/Not A Note.txt" }]);
+  // A database set up by hand also gets the hint to run `semi migrate --baseline`.
+  const warnings = result.warnings.filter((w) => !/isn't tracked by `semi migrate`/.test(w.message));
+  assert.deepEqual(warnings, [{ message: "Skipped Not A Note.txt: notes are <slug>.md files at the top of the folder.", source: "hello/Not A Note.txt" }]);
   const sql = getSql();
   assert.equal((await sql`select count(*)::int as n from ext_hello_note`)[0].n, 0);
   assert.equal((await sql`select count(*)::int as n from extension_setting`)[0].n, 0);

@@ -64,15 +64,20 @@ test("a reserved slug error names the content-folder file, relative to the folde
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-publish-reserved-"));
   await fs.mkdir(path.join(dir, "posts", "hello"), { recursive: true });
   await fs.writeFile(path.join(dir, "posts", "hello", "post.md"), "---\ntitle: Bad\nslug: api\nstatus: draft\n---\n\nBody.\n");
-  await assert.rejects(
-    () => publishContent(dir, { dryRun: true }),
-    (err: Error) => {
-      assert.equal(err.name, "Error");
-      assert.ok(err instanceof ValidationError);
-      assert.match(err.message, /reserved slug/);
-      assert.ok(err.message.includes(path.join("posts", "hello", "post.md")));
-      assert.ok(!err.message.includes(dir));
-      return true;
-    },
-  );
+  try {
+    await assert.rejects(
+      () => publishContent(dir, { dryRun: true }),
+      (err: Error) => {
+        assert.equal(err.name, "Error");
+        assert.ok(err instanceof ValidationError);
+        assert.match(err.message, /reserved slug/);
+        assert.ok(err.message.includes(path.join("posts", "hello", "post.md")));
+        assert.ok(!err.message.includes(dir));
+        return true;
+      },
+    );
+  } finally {
+    // publishContent opens a connection when a database is configured.
+    await closeSql();
+  }
 });

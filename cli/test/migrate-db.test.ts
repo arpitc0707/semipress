@@ -4,42 +4,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import postgres from "postgres";
 import { applyMigration, baseline, checkMigrations, migrate, readTracking } from "../src/migrate/run.ts";
 import { discoverMigrations, readMigrationDir, type MigrationSource } from "../src/migrate/files.ts";
 import { ConfigError } from "../src/errors.ts";
+import { RUN, withDatabase, type Db } from "./database-helper.ts";
 
-// Each test makes its own empty database on the server SUPABASE_DB_URL points at,
-// so run these only against a throwaway Postgres (never a live publication's).
-const URL_ = process.env.SUPABASE_DB_URL;
-const RUN = Boolean(URL_);
 const CORE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "supabase", "migrations");
-
-type Db = ReturnType<typeof postgres>;
-
-async function withDatabase(fn: (sql: Db, open: () => Db) => Promise<void>): Promise<void> {
-  const name = `semi_migrate_${process.pid}_${Math.random().toString(36).slice(2, 8)}`;
-  const admin = postgres(URL_!, { max: 1, prepare: false });
-  const url = new URL(URL_!);
-  url.pathname = `/${name}`;
-  const clients: Db[] = [];
-  const open = () => {
-    const c = postgres(url.toString(), { max: 1, prepare: false });
-    clients.push(c);
-    return c;
-  };
-  try {
-    await admin.unsafe(`create database ${name}`);
-    const sql = open();
-    // Supabase provides the storage schema; plain Postgres doesn't.
-    await sql.unsafe("create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[])");
-    await fn(sql, open);
-  } finally {
-    await Promise.all(clients.map((c) => c.end()));
-    await admin.unsafe(`drop database if exists ${name} with (force)`);
-    await admin.end();
-  }
-}
 
 async function folder(files: Record<string, string>): Promise<string> {
   const d = await fs.mkdtemp(path.join(os.tmpdir(), "semi-mig-"));
@@ -206,7 +176,10 @@ test("checkMigrations: untracked, behind and current", { skip: !RUN }, async () 
   await withDatabase(async (sql) => {
     const dir = await folder({ "0001_a.sql": "create table a (id int);" });
     const core = [{ source: "core", dir }];
-    assert.deepEqual(await checkMigrations(sql, core), { tracked: false, pending: [], warnings: [] });
+    assert.deepEqual(await checkMigrations(sql, core), { tracked: false, empty: true, pending: [], warnings: [] });
+    await sql.unsafe("create table site_setting (id int)");
+    assert.deepEqual(await checkMigrations(sql, core), { tracked: false, empty: false, pending: [], warnings: [] });
+    await sql.unsafe("drop table site_setting");
     await migrate(sql, core, {});
     assert.deepEqual((await checkMigrations(sql, core)).pending, []);
     await fs.writeFile(path.join(dir, "0002_b.sql"), "create table b (id int);");

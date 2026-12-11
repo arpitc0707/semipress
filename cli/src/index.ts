@@ -18,6 +18,7 @@ Commands:
   publish   Sync posts, pages, series, and site settings (site.yml) from a content folder into Supabase
   schema    Describe the content model: frontmatter fields, directives, reserved slugs
   studio    Open the local Studio to edit and publish posts
+  migrate   Bring the database to the schema this version expects (core and extensions)
   extension Install, remove and list extensions
 
 Run \`semi <command> --help\` for command-specific options and an example.`;
@@ -210,6 +211,11 @@ async function main(): Promise<void> {
   }
   if (command === "extension") {
     await runExtension(rest);
+    return;
+  }
+  if (command === "migrate") {
+    const { runMigrate } = await import("./migrate/command.js");
+    await runMigrate(rest);
     return;
   }
   throw new UsageError(`Unknown command: ${command}. Run \`semi --help\` for usage.`);

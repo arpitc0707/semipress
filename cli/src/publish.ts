@@ -9,7 +9,10 @@ import { syncPage } from "./sync/sync-page.js";
 import { syncSeries } from "./sync/sync-series.js";
 import { syncSite, getWatermark, parseSiteYml } from "./sync/sync-site.js";
 import type { SyncAction } from "./sync/shared.js";
-import { ValidationError } from "./errors.js";
+import { ConfigError, ValidationError } from "./errors.js";
+import { repoRoot } from "./extensions/paths.js";
+import { migrationSources, refName } from "./migrate/files.js";
+import { checkMigrations } from "./migrate/run.js";
 import { getSql } from "./db.js";
 import { findOrphans, type ContentKind } from "./sync/identity.js";
 import type { RegisteredExtension } from "@semipress/extension-api";
@@ -83,6 +86,38 @@ export async function publishContent(
   const siteData = siteYml ? await named(async () => parseSiteYml(await fs.readFile(siteYml, "utf8"), siteYml)) : null;
   const enabled: EnabledExtension[] = siteData ? await named(async () => resolveEnabled(siteData, siteYml!, installed)) : [];
   const directives = buildDirectiveRuntime(enabled, installed, siteData?.site_url ?? null);
+
+  // The database must be at the schema this version expects (see `semi migrate`).
+  // A tracked database that is behind stops here with a clear message, and a
+  // database that was never set up says so; one that isn't tracked yet (set up
+  // by hand) only gets a hint. With no database configured the check is skipped:
+  // the first step that needs one fails with the usual message, and content
+  // validation errors still come first.
+  let checkSql: ReturnType<typeof getSql> | null = null;
+  try {
+    checkSql = getSql();
+  } catch (err) {
+    if (!(err instanceof ConfigError)) throw err;
+  }
+  if (checkSql) {
+    const gate = await checkMigrations(
+      checkSql,
+      await migrationSources(repoRoot(), installed.map((e) => ({ id: e.id, package: e.package })), { strict: false }),
+    );
+    if (gate.empty) {
+      throw new ConfigError("This database has no Semipress tables yet. Run `npm run semi -- migrate` to set it up, then publish again.");
+    }
+    if (gate.tracked && gate.pending.length) {
+      const shown = gate.pending.slice(0, 5).map(refName).join(", ");
+      const more = gate.pending.length > 5 ? `, and ${gate.pending.length - 5} more` : "";
+      throw new ConfigError(
+        `The database is behind this version of Semipress: ${gate.pending.length} migration${gate.pending.length === 1 ? "" : "s"} pending (${shown}${more}). Run \`npm run semi -- migrate\`, then publish again.`,
+      );
+    }
+    if (!gate.tracked) {
+      warn("This database isn't tracked by `semi migrate` yet. Run `npm run semi -- migrate --baseline` once so updates can be applied safely.");
+    }
+  }
 
   const matched = { post: new Set<string>(), page: new Set<string>(), series: new Set<string>() };
   const seriesSlugs = new Set<string>();

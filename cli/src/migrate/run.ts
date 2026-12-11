@@ -143,13 +143,19 @@ export async function baseline(
   return { mode: "baseline", dryRun: Boolean(opts.dryRun), tracked: !opts.dryRun, applied: marked.map(asRef), pending: [], heldBack: [], warnings: [] };
 }
 
-export type Gate = { tracked: boolean; pending: Ref[]; warnings: string[] };
+export type Gate = {
+  tracked: boolean;
+  /** Not tracked and no Semipress tables either: a database that was never set up. */
+  empty: boolean;
+  pending: Ref[];
+  warnings: string[];
+};
 
 /** What `semi publish` checks: is this tracked database behind? Held-back contract migrations don't count. */
 export async function checkMigrations(sql: Sql, sources: MigrationSource[]): Promise<Gate> {
   const tracking = await readTracking(sql);
-  if (!tracking.exists) return { tracked: false, pending: [], warnings: [] };
+  if (!tracking.exists) return { tracked: false, empty: !(await hasSemipressTables(sql)), pending: [], warnings: [] };
   const status = statusOf(await discoverMigrations(sources), tracking.rows);
   const plan = planRun(status.pending, { inUse: tracking.rows.length > 0, contract: false });
-  return { tracked: true, pending: plan.toApply.map(asRef), warnings: status.warnings };
+  return { tracked: true, empty: false, pending: plan.toApply.map(asRef), warnings: status.warnings };
 }
