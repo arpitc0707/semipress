@@ -44,12 +44,14 @@ jobs:
         run: node --import tsx cli/src/index.ts extension list --check
       - name: Test the packages, the Studio and the site
         run: npm test -w @semipress/extension-api -w semipress-ext-hello -w @semipress/studio -w @semipress/web
-      - name: Create the database schema
+      - name: Create the database schema (with semi migrate)
         env:
-          DB: postgres://postgres:pw@127.0.0.1:5432/postgres
+          SUPABASE_DB_URL: postgres://postgres:pw@127.0.0.1:5432/postgres
         run: |
-          psql "$DB" -v ON_ERROR_STOP=1 -q -c "create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);"
-          for f in supabase/migrations/*.sql; do psql "$DB" -v ON_ERROR_STOP=1 -q -f "$f"; done
+          # Supabase provides the storage schema; plain Postgres doesn't.
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);"
+          npm run semi -- migrate
+          npm run semi -- migrate
       - name: Test the CLI (with the database)
         env:
           SUPABASE_DB_URL: postgres://postgres:pw@127.0.0.1:5432/postgres

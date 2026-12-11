@@ -66,6 +66,22 @@ Note: `author` and `topics` are accepted in post frontmatter but not
 persisted yet (single-author v1, no topics table) — the schema output says
 so explicitly via each field's `notes`.
 
+### `semi migrate [--dry-run] [--baseline [--through NNNN]] [--contract] [--json]`
+
+Brings the database to the schema this version expects: applies pending
+migrations (core, then installed extensions), recording them in the
+`semipress_migration` table. Needs `SUPABASE_DB_URL`, no content folder.
+
+- Run `migrate --dry-run --json` first and read `pending` and `heldBack`.
+- Exit code 4 with "isn't tracked yet" means a database set up by hand: run
+  `migrate --baseline` once (check `--baseline --dry-run` first).
+- `heldBack` lists contract migrations (they remove something the deployed
+  site may still read). Don't pass `--contract` until the user says the new
+  site is deployed.
+- `publish` stops with exit code 4 when a tracked database is behind: run
+  `migrate`, then publish again.
+- Never edit an applied migration; add a new one.
+
 ### `semi studio --content-dir <path> [--port <number>] [--no-open]`
 
 Starts the local Studio (a browser editor for posts) and prints a link with a fresh token for this run. It runs until stopped with Ctrl+C. It's for the author to
@@ -104,6 +120,14 @@ run first.
   "pages": [{ "slug": "...", "action": "unchanged" | "would-sync" | "synced" | "would-remove" | "removed", "previousSlug": "only when the slug changed" }],
   "summary": { "synced": 0, "unchanged": 0, "wouldSync": 0, "removed": 0, "wouldRemove": 0 }
 }
+```
+
+`migrate --json` on success:
+
+```json
+{ "ok": true, "command": "migrate", "mode": "apply" | "baseline", "dryRun": false, "tracked": true,
+  "applied": [{ "source": "core", "name": "0001_initial_schema" }], "pending": [], "heldBack": [],
+  "warnings": [{ "message": "..." }] }
 ```
 
 `schema --json` on success:

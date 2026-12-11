@@ -1,6 +1,6 @@
 # semi migrate
 
-Status: designed, not built. Date: 2026-12-11.
+Status: built. Date: 2026-12-11.
 
 ## Goal
 
@@ -48,7 +48,7 @@ version check (the tracking table makes it possible later).
 
 ```
 semi migrate [--dry-run] [--json]
-semi migrate --baseline [--through NNNN] [--json]
+semi migrate --baseline [--through NNNN] [--dry-run] [--json]
 semi migrate --contract [--dry-run] [--json]
 ```
 
@@ -61,7 +61,7 @@ semi migrate --contract [--dry-run] [--json]
   not even the tracking table.
 - `--contract`: also apply held-back contract migrations (and everything after
   them).
-- `--baseline`: section 6.
+- `--baseline`: section 6; with `--dry-run` it lists what it would mark and writes nothing.
 - Added to `semi --help` and given its own `--help`.
 
 ## 2. Which migrations
@@ -168,12 +168,19 @@ exists" error halfway through.
 ## 7. The `semi publish` check
 
 Before it syncs anything (including `--dry-run`, and the Studio's Update site,
-which calls the same function), `publishContent` checks the migration state:
+which calls the same function), `publishContent` checks the migration state.
+With no `SUPABASE_DB_URL` set the check is skipped, so content validation
+errors still come first and the first step that needs the database reports the
+missing variable as before:
 
 - **Tracked and behind** (non-contract migrations pending): stop with exit code 4
   (config error): "The database is behind this version of Semipress: 2 migrations
   pending (core/0002_..., hello/0001_note). Run `npm run semi -- migrate`, then
   publish again." At most five names are listed.
+- **No Semipress tables at all** (a database that was never set up): stop with
+  exit code 4: "This database has no Semipress tables yet. Run
+  `npm run semi -- migrate` to set it up, then publish again." Without this the
+  writer would see a raw "relation does not exist" error.
 - **Not tracked**: continue, with a warning: "This database isn't tracked by
   `semi migrate` yet. Run `semi migrate --baseline` once (or `semi migrate` on a
   new database) so updates can be applied safely."

@@ -31,10 +31,9 @@ npm ci
 npx playwright install chromium   # renders diagrams to PNG
 ```
 
-**2. Set up the database.** Apply the SQL files in `supabase/migrations/` to
-your Supabase project in order (`0001` first), either with the Supabase CLI
-(`supabase link`, then `supabase db push`) or by pasting each file into the
-dashboard's SQL editor.
+**2. Set up the database.** After step 3 below (your credentials), run
+`npm run semi -- migrate`. It creates the tables in your Supabase project and
+remembers what it applied, so updating later is the same command.
 
 **3. Add your credentials.** Copy `cli/.env.example` to `cli/.env` and
 `web/.env.example` to `web/.env.local`, then fill in the values. Each example
@@ -131,7 +130,7 @@ Claude can walk you through steps 1 to 7 above and explain anything that fails.
   generic pages, navbar, subscribe box.
 - `studio/` — the Studio: a local Next.js app for editing and publishing
   posts, started with `semi studio`.
-- `supabase/migrations/` — the schema, applied to the hosted project.
+- `supabase/migrations/` — the schema, applied with `semi migrate`.
 - `docs/specs/` — design specs: what each feature does and why, written before it's built.
 
 ## Status

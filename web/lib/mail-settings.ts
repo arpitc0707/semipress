@@ -44,7 +44,7 @@ export async function getMailSettingsWith(supabase: Pick<SupabaseClient, "from">
     .eq("id", 1)
     .maybeSingle();
   if (error) {
-    console.error(`Email settings unavailable (is the database up to date?): ${error.message}`);
+    console.error(`Email settings unavailable (run npm run semi -- migrate?): ${error.message}`);
     return null;
   }
   if (!data) return null;

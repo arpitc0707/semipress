@@ -88,7 +88,7 @@ async function runExtension(args: string[]): Promise<void> {
     if (r.siteEntry === "added") lines.push(`Added extensions.${r.id} to site.yml; edit its settings there.`);
     if (r.siteEntry === "no-content-dir") lines.push(`Turn it on in your content folder's site.yml:\n  extensions:\n    ${r.id}: {}`);
     if (r.secrets.length) lines.push(`Set these on your web host (and in web/.env.local to run it locally):\n${r.secrets.map((s) => `  ${s.name}${s.required ? "" : " (optional)"}: ${s.description}`).join("\n")}`);
-    if (r.migrations.length) lines.push(`Apply these database migrations, in order, after Semipress's own:\n${r.migrations.map((m) => `  ${m}`).join("\n")}`);
+    if (r.migrations.length) lines.push(`Create its database tables: run \`npm run semi -- migrate\` (it has ${r.migrations.length} migration${r.migrations.length === 1 ? "" : "s"}).`);
     lines.push("Then commit this Semipress folder and redeploy your site.");
     out(r, lines.join("\n\n"));
     return;

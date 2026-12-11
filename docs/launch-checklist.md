@@ -53,7 +53,7 @@ migration, a hosting account, environment variables and a terminal.
 
 ## Setup friction
 
-- [ ] `semi migrate`: applies the core's and installed extensions'
+- [x] `semi migrate`: applies the core's and installed extensions'
       migrations and records what has run (replaces applying SQL by hand)
 - [ ] A starter content folder (a template repo or `npx create-semipress`)
 - [ ] `semi doctor`: checks environment variables, the database connection

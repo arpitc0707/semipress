@@ -35,7 +35,7 @@ test("a query error logs one line and returns null", async () => {
     assert.equal(r, null);
   } finally { console.error = orig; }
   assert.equal(lines.length, 1);
-  assert.equal(lines[0][0], "Email settings unavailable (is the database up to date?): column site_setting.email_from does not exist");
+  assert.equal(lines[0][0], "Email settings unavailable (run npm run semi -- migrate?): column site_setting.email_from does not exist");
 });
 
 test("no row returns null; a row maps", async () => {
