@@ -4,6 +4,8 @@ A local-first publishing site and CMS for a single-author publication. The autho
 
 The first audience is writers moving their web home off Substack while keeping its newsletter. Use Substack as the example platform in docs, examples and error messages; the code itself stays provider-neutral (for example, `subscribe_url` works with any provider that accepts a GET with `email`).
 
+Semipress is set up, deployed and run with a coding agent (Claude Code first; others may follow). Write docs, setup steps and error messages so that both a semi-technical person and their agent can follow them, and offer a prompt to give the agent where that helps. Present AI as a capable tool used with care: say plainly what it does, keep the author in control, and never imply that it writes for them. AI features help around the writing (metadata, diagrams, formatting) and never change the author's words without being asked. Every design choice should favour the author owning their writing home (files on their machine, their own domain and database) over depending on a platform.
+
 This file holds the rules that apply to any publication built on Semipress. Anything specific to one publication (its name, plan, migration notes, house style) belongs in the content folder's own `CLAUDE.md`, not here. Read that one too when you work in a content folder.
 
 ## Non-negotiables
