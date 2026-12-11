@@ -64,6 +64,9 @@ test("a reserved slug error names the content-folder file, relative to the folde
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-publish-reserved-"));
   await fs.mkdir(path.join(dir, "posts", "hello"), { recursive: true });
   await fs.writeFile(path.join(dir, "posts", "hello", "post.md"), "---\ntitle: Bad\nslug: api\nstatus: draft\n---\n\nBody.\n");
+  // Content validation must come first, with or without a database configured.
+  const configured = process.env.SUPABASE_DB_URL;
+  delete process.env.SUPABASE_DB_URL;
   try {
     await assert.rejects(
       () => publishContent(dir, { dryRun: true }),
@@ -77,7 +80,7 @@ test("a reserved slug error names the content-folder file, relative to the folde
       },
     );
   } finally {
-    // publishContent opens a connection when a database is configured.
+    if (configured !== undefined) process.env.SUPABASE_DB_URL = configured;
     await closeSql();
   }
 });

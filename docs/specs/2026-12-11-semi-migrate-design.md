@@ -49,9 +49,13 @@ version check (the tracking table makes it possible later).
 ```
 semi migrate [--dry-run] [--json]
 semi migrate --baseline [--through NNNN] [--dry-run] [--json]
+semi migrate --baseline --extension <id> [--extension <id>] [--dry-run] [--json]
 semi migrate --contract [--dry-run] [--json]
 ```
 
+- Semipress's own folder is found from the checkout; when the code is bundled
+  (the Studio) it walks up from the working directory, so the publish check works
+  there too.
 - It reads `SUPABASE_DB_URL` like the other commands (from `cli/.env` through
   `npm run semi`). It needs no content folder. It never prints the connection
   string.
@@ -62,6 +66,7 @@ semi migrate --contract [--dry-run] [--json]
 - `--contract`: also apply held-back contract migrations (and everything after
   them).
 - `--baseline`: section 6; with `--dry-run` it lists what it would mark and writes nothing.
+- `--baseline --extension <id>`: section 6.
 - Added to `semi --help` and given its own `--help`.
 
 ## 2. Which migrations
@@ -73,7 +78,9 @@ semi migrate --contract [--dry-run] [--json]
   are harmless when unused, and enabling later then just works.
 - A file name must be `NNNN_description.sql` (four digits, then lowercase letters,
   digits and underscores). Anything else in a migrations folder is an error naming
-  the file. Two files with the same number in one source are an error. Gaps in
+  the file. So is a file with its own `begin`, `commit` or `rollback`, or a
+  `create index concurrently`: each migration already runs in its own
+  transaction. Two files with the same number in one source are an error. Gaps in
   the numbering are fine.
 - Each migration is identified by its **source** (`core`, or the extension's id)
   and its **name** (the file name without `.sql`).
@@ -93,8 +100,8 @@ create table if not exists semipress_migration (
 alter table semipress_migration enable row level security;  -- no policies: the public key can't read it
 ```
 
-`semi migrate` creates it itself (in its own transaction, not from a migration
-file) the first time it applies something or baselines. `checksum` is the SHA-256
+`semi migrate` creates it itself (not from a migration file, and always as
+`public.semipress_migration`) the first time it applies something or baselines. `checksum` is the SHA-256
 of the file with line endings normalised to `\n`.
 
 ## 4. Applying
@@ -119,8 +126,8 @@ Warnings (printed, never blocking):
 - **Changed after it was applied**: a recorded checksum differs from the file.
   The database already ran the old version, so there is nothing to re-run, but
   someone edited an applied migration.
-- **Recorded but missing**: a tracking row has no file (an extension was removed,
-  say).
+- **Recorded but missing**: a tracking row has no file. Rows of a source that is
+  no longer installed (a removed extension) are left alone, without a warning.
 - **Applied out of order**: a pending file is numbered lower than one already
   applied in its source.
 
@@ -154,8 +161,15 @@ semi migrate --baseline [--through 0001]
   their current checksums, **without running any SQL**. `--through NNNN` marks
   only the files numbered up to NNNN, for a database that is partly up to date;
   the next `semi migrate` applies the rest.
-- Core only. Extension migrations are never baselined: extensions are installed
-  with `semi extension add`, which now runs them through `semi migrate`.
+- By default core only: extensions are installed with `semi extension add`,
+  which tells the writer to run `semi migrate`, so they normally have no
+  hand-applied migrations. For an extension whose migrations *were* applied by
+  hand, `semi migrate --baseline --extension <id>` (repeatable) marks just that
+  extension's migrations. It needs a database that is already tracked (baseline
+  core first) and skips ones already recorded.
+- The tracking table and the rows are written in one transaction, so a failure
+  can't leave an empty table behind. A tracking table with no rows counts as
+  untracked everywhere (the legacy-database guard and the publish check).
 - Refuses when the database has no Semipress tables (it looks new: run plain
   `semi migrate`), and when the tracking table already has rows.
 
@@ -182,8 +196,8 @@ missing variable as before:
   `npm run semi -- migrate` to set it up, then publish again." Without this the
   writer would see a raw "relation does not exist" error.
 - **Not tracked**: continue, with a warning: "This database isn't tracked by
-  `semi migrate` yet. Run `semi migrate --baseline` once (or `semi migrate` on a
-  new database) so updates can be applied safely."
+  `semi migrate` yet. Run `semi migrate --baseline` once so updates can be
+  applied safely."
 - **Tracked and up to date**, or only held-back migrations waiting: continue.
 
 ## 8. Output and exit codes
@@ -196,8 +210,9 @@ hello/0001_note             applied
 Applied 2 migrations.
 ```
 
-`--dry-run` says `would apply`; held-back ones say
-`waiting: core/0004_x (contract: apply after the site is deployed, with semi migrate --contract)`.
+`--dry-run` says `would apply`; held-back ones are listed as `waiting`, followed
+by one line explaining that `semi migrate --contract` applies them once the new
+site is deployed.
 Warnings print as `Warning: ...`.
 
 `--json`: `{ "ok": true, "command": "migrate", "mode": "apply" | "baseline",

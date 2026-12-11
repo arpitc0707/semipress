@@ -53,7 +53,9 @@ test("a database set up by hand still publishes, with a hint to baseline it", { 
 test("a tracked database that is behind stops with the pending migrations named", { skip: !RUN }, async () => {
   await withDatabase(async (sql, _open, url) => {
     await migrate(sql, CORE, {});
-    await sql`delete from semipress_migration`; // as if a newer version added a migration
+    // As if a newer version added a migration: the database is tracked (some row exists) but lacks core's.
+    await sql`delete from semipress_migration`;
+    await sql`insert into semipress_migration (source, name, checksum) values ('other', '0001_x', 'x')`;
     await assert.rejects(publishAgainst(url), (e: Error) => {
       assert.ok(e instanceof ConfigError);
       assert.match(e.message, /behind this version of Semipress: 1 migration pending \(core\/0001_initial_schema\)/);

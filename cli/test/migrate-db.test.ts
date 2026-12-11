@@ -208,3 +208,48 @@ test("applyMigration records one file the way migrate does", { skip: !RUN }, asy
     assert.equal((await discoverMigrations([{ source: "hello", dir }])).length, 1);
   });
 });
+
+test("a tracking table with no rows, on a database set up by hand, is still untracked", { skip: !RUN }, async () => {
+  await withDatabase(async (sql) => {
+    const core = await src("core", { "0001_a.sql": "create table site_setting (id int);" });
+    await sql.unsafe("create table site_setting (id int)");
+    // What a baseline that failed halfway used to leave behind.
+    await sql.unsafe("create table public.semipress_migration (source text not null, name text not null, checksum text not null, applied_at timestamptz not null default now(), primary key (source, name))");
+    await assert.rejects(migrate(sql, [core], {}), (e: Error) => e instanceof ConfigError && /isn't tracked yet/.test(e.message));
+    assert.deepEqual(await checkMigrations(sql, [core]), { tracked: false, empty: false, pending: [], warnings: [] });
+    const r = await baseline(sql, [core], {});
+    assert.deepEqual(names(r.applied), ["core/0001_a"]);
+  });
+});
+
+test("baseline --extension marks an extension's migrations that were applied by hand", { skip: !RUN }, async () => {
+  await withDatabase(async (sql) => {
+    const core = await src("core", { "0001_a.sql": "create table site_setting (id int);" });
+    const hello = await src("hello", { "0001_note.sql": "create table ext_hello_note (id int);" });
+    await assert.rejects(baseline(sql, [core, hello], { extensions: ["hello"] }), /Baseline Semipress's own migrations first/);
+    await migrate(sql, [core], {});
+    await sql.unsafe("create table ext_hello_note (id int)"); // applied by hand
+    assert.deepEqual(names((await checkMigrations(sql, [core, hello])).pending), ["hello/0001_note"]);
+    await assert.rejects(baseline(sql, [core, hello], { extensions: ["nope"] }), /isn't installed/);
+    await assert.rejects(baseline(sql, [core, hello], { extensions: ["core"] }), /for extensions/);
+    const preview = await baseline(sql, [core, hello], { extensions: ["hello"], dryRun: true });
+    assert.deepEqual(names(preview.applied), ["hello/0001_note"]);
+    assert.deepEqual(names((await checkMigrations(sql, [core, hello])).pending), ["hello/0001_note"]); // dry run wrote nothing
+    const r = await baseline(sql, [core, hello], { extensions: ["hello"] });
+    assert.deepEqual(names(r.applied), ["hello/0001_note"]);
+    assert.deepEqual((await checkMigrations(sql, [core, hello])).pending, []);
+    assert.deepEqual((await migrate(sql, [core, hello], {})).applied, []);
+    // Marking again finds nothing new.
+    assert.deepEqual((await baseline(sql, [core, hello], { extensions: ["hello"] })).applied, []);
+  });
+});
+
+test("the leftover rows of a removed extension don't warn", { skip: !RUN }, async () => {
+  await withDatabase(async (sql) => {
+    const core = await src("core", { "0001_a.sql": "create table a (id int);" });
+    const hello = await src("hello", { "0001_note.sql": "create table n (id int);" });
+    await migrate(sql, [core, hello], {});
+    const after = await migrate(sql, [core], {}); // the extension was removed
+    assert.deepEqual(after.warnings, []);
+  });
+});

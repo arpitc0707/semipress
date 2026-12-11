@@ -13,6 +13,7 @@ export const MIGRATE_HELP = `semi migrate — bring the database to the schema t
 Usage:
   semi migrate [--dry-run] [--json]
   semi migrate --baseline [--through NNNN] [--dry-run] [--json]
+  semi migrate --baseline --extension <id> [--extension <id>] [--dry-run] [--json]
   semi migrate --contract [--dry-run] [--json]
 
 Applies every migration the database hasn't run yet: Semipress's own, then each
@@ -25,6 +26,9 @@ Options:
                      command existed: record Semipress's own migrations as applied
                      without running them. Run it once.
   --through NNNN     With --baseline, mark only migrations numbered up to NNNN.
+  --extension <id>   With --baseline, mark an installed extension's migrations instead,
+                     for ones you applied by hand (on a database that is already tracked).
+                     Can be repeated.
   --contract         Also apply held-back "contract" migrations: ones that remove
                      something the deployed site still reads. Run it after deploying
                      the site that no longer needs it.
@@ -44,10 +48,11 @@ export type MigrateFlags = {
   baseline: boolean;
   contract: boolean;
   through?: number;
+  extensions: string[];
 };
 
 export function parseMigrateArgs(args: string[]): MigrateFlags {
-  const flags: MigrateFlags = { help: false, json: false, dryRun: false, baseline: false, contract: false };
+  const flags: MigrateFlags = { help: false, json: false, dryRun: false, baseline: false, contract: false, extensions: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--help" || a === "-h") flags.help = true;
@@ -59,10 +64,16 @@ export function parseMigrateArgs(args: string[]): MigrateFlags {
       const value = args[++i];
       if (!value || !/^\d{1,4}$/.test(value)) throw new UsageError("--through needs a migration number, such as --through 0003");
       flags.through = Number(value);
+    } else if (a === "--extension") {
+      const value = args[++i];
+      if (!value || value.startsWith("--")) throw new UsageError("--extension needs an extension id, such as --extension hello");
+      flags.extensions.push(value);
     } else throw new UsageError(`Unknown option for semi migrate: ${a}. Run \`semi migrate --help\`.`);
   }
   if (flags.through !== undefined && !flags.baseline) throw new UsageError("--through only works with --baseline.");
   if (flags.baseline && flags.contract) throw new UsageError("--baseline and --contract can't be used together.");
+  if (flags.extensions.length && !flags.baseline) throw new UsageError("--extension only works with --baseline.");
+  if (flags.extensions.length && flags.through !== undefined) throw new UsageError("--through only applies to Semipress's own migrations, not with --extension.");
   return flags;
 }
 
@@ -123,7 +134,7 @@ export async function runMigrate(args: string[]): Promise<void> {
   const sources = await migrationSources(root, extensions, { strict: true });
   const sql = getSql();
   const result = flags.baseline
-    ? await baseline(sql, sources, { through: flags.through, dryRun: flags.dryRun })
+    ? await baseline(sql, sources, { through: flags.through, dryRun: flags.dryRun, extensions: flags.extensions })
     : await migrate(sql, sources, { dryRun: flags.dryRun, contract: flags.contract });
   if (flags.json) console.log(JSON.stringify(migrateJson(result)));
   else for (const line of formatMigrate(result)) console.log(line);

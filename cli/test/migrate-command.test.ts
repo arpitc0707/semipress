@@ -10,10 +10,11 @@ const result = (over: Partial<MigrateResult> = {}): MigrateResult => ({
 const ref = (source: string, name: string) => ({ source, name });
 
 test("flags are parsed, and bad combinations are usage errors", () => {
-  assert.deepEqual(parseMigrateArgs([]), { help: false, json: false, dryRun: false, baseline: false, contract: false });
-  assert.deepEqual(parseMigrateArgs(["--baseline", "--through", "0003", "--json"]), { help: false, json: true, dryRun: false, baseline: true, contract: false, through: 3 });
+  assert.deepEqual(parseMigrateArgs([]), { help: false, json: false, dryRun: false, baseline: false, contract: false, extensions: [] });
+  assert.deepEqual(parseMigrateArgs(["--baseline", "--through", "0003", "--json"]), { help: false, json: true, dryRun: false, baseline: true, contract: false, through: 3, extensions: [] });
+  assert.deepEqual(parseMigrateArgs(["--baseline", "--extension", "hello", "--extension", "other"]).extensions, ["hello", "other"]);
   assert.equal(parseMigrateArgs(["-h"]).help, true);
-  for (const bad of [["--through", "0003"], ["--baseline", "--contract"], ["--baseline", "--through"], ["--baseline", "--through", "x"], ["--nope"]]) {
+  for (const bad of [["--through", "0003"], ["--baseline", "--contract"], ["--extension", "hello"], ["--baseline", "--extension"], ["--baseline", "--extension", "x", "--through", "1"], ["--baseline", "--through"], ["--baseline", "--through", "x"], ["--nope"]]) {
     assert.throws(() => parseMigrateArgs(bad), UsageError, bad.join(" "));
   }
 });

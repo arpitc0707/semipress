@@ -9,6 +9,13 @@ import { packageDir } from "../extensions/registry.js";
 
 export const MIGRATION_FILE = /^(\d{4})_([a-z0-9_]+)\.sql$/;
 
+/** Each migration already runs in its own transaction, so these would break it. */
+export function transactionProblem(sql: string): string | null {
+  if (/^\s*(begin|commit|rollback|start\s+transaction)\s*;/im.test(sql)) return "it has its own begin, commit or rollback";
+  if (/\bcreate\s+(unique\s+)?index\s+concurrently\b/i.test(sql)) return "`create index concurrently` can't run inside a transaction";
+  return null;
+}
+
 export type Ref = { source: string; name: string };
 
 export type MigrationFile = Ref & {
@@ -58,6 +65,8 @@ export async function readMigrationDir(dir: string, source: string): Promise<Mig
     byNumber.set(number, entry);
     const full = path.join(dir, entry);
     const sql = await fs.readFile(full, "utf8");
+    const problem = transactionProblem(sql);
+    if (problem) throw new ConfigError(`${full} can't be applied: ${problem}. Each migration already runs in its own transaction.`);
     files.push({ source, name: entry.slice(0, -".sql".length), number, path: full, sql, checksum: checksumOf(sql), contract: isContract(sql) });
   }
   return files.sort((a, b) => a.number - b.number);

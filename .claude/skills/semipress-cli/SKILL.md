@@ -66,7 +66,7 @@ Note: `author` and `topics` are accepted in post frontmatter but not
 persisted yet (single-author v1, no topics table) — the schema output says
 so explicitly via each field's `notes`.
 
-### `semi migrate [--dry-run] [--baseline [--through NNNN]] [--contract] [--json]`
+### `semi migrate [--dry-run] [--baseline [--through NNNN | --extension <id>]] [--contract] [--json]`
 
 Brings the database to the schema this version expects: applies pending
 migrations (core, then installed extensions), recording them in the
@@ -74,12 +74,14 @@ migrations (core, then installed extensions), recording them in the
 
 - Run `migrate --dry-run --json` first and read `pending` and `heldBack`.
 - Exit code 4 with "isn't tracked yet" means a database set up by hand: run
-  `migrate --baseline` once (check `--baseline --dry-run` first).
+  `migrate --baseline` once (check `--baseline --dry-run` first). If an
+  extension's migrations were applied by hand too, then
+  `migrate --baseline --extension <id>`.
 - `heldBack` lists contract migrations (they remove something the deployed
   site may still read). Don't pass `--contract` until the user says the new
   site is deployed.
-- `publish` stops with exit code 4 when a tracked database is behind: run
-  `migrate`, then publish again.
+- `publish` stops with exit code 4 when a tracked database is behind, or when
+  the database has no Semipress tables yet: run `migrate`, then publish again.
 - Never edit an applied migration; add a new one.
 
 ### `semi studio --content-dir <path> [--port <number>] [--no-open]`

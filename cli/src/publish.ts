@@ -136,8 +136,7 @@ export async function publishContent(
   }
   const watermark = siteYml ? await getWatermark(siteYml) : null;
   // A Semipress with no extensions never touches extension_setting, so sites
-  // keep publishing against a database that lacks that table (and validation
-  // errors surface before any database connection is needed).
+  // keep publishing against a database that lacks that table.
   if (enabled.length || installed.length) {
     const sql = getSql();
     for (const i of await syncExtensionSettings(sql, enabled, dryRun)) report("extension", result.extensions, i);

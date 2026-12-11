@@ -34,7 +34,7 @@ const asRef = (r: Ref): Ref => ({ source: r.source, name: r.name });
 export async function readTracking(sql: Sql): Promise<{ exists: boolean; rows: Tracked[] }> {
   const [found] = await sql`select to_regclass('public.semipress_migration') is not null as exists`;
   if (!found.exists) return { exists: false, rows: [] };
-  const rows = await sql`select source, name, checksum from semipress_migration order by source, name`;
+  const rows = await sql`select source, name, checksum from public.semipress_migration order by source, name`;
   return { exists: true, rows: rows.map((r) => ({ source: String(r.source), name: String(r.name), checksum: String(r.checksum) })) };
 }
 
@@ -45,17 +45,21 @@ async function hasSemipressTables(sql: Sql): Promise<boolean> {
 
 // Created by this command, not by a migration file. No policies: with row
 // level security on, the public key can't read it.
+async function createTrackingTable(tx: { unsafe(query: string): PromiseLike<unknown> }): Promise<void> {
+  await tx.unsafe(`create table if not exists public.semipress_migration (
+    source     text not null,
+    name       text not null,
+    checksum   text not null,
+    applied_at timestamptz not null default now(),
+    primary key (source, name)
+  )`);
+  await tx.unsafe("alter table public.semipress_migration enable row level security");
+}
+
 async function prepareTracking(sql: Sql): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${LOCK}))`;
-    await tx.unsafe(`create table if not exists semipress_migration (
-      source     text not null,
-      name       text not null,
-      checksum   text not null,
-      applied_at timestamptz not null default now(),
-      primary key (source, name)
-    )`);
-    await tx.unsafe("alter table semipress_migration enable row level security");
+    await createTrackingTable(tx);
   });
 }
 
@@ -65,10 +69,10 @@ export async function applyMigration(sql: Sql, file: MigrationFile): Promise<"ap
   try {
     return await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtext(${LOCK}))`;
-      const seen = await tx`select 1 as one from semipress_migration where source = ${file.source} and name = ${file.name}`;
+      const seen = await tx`select 1 as one from public.semipress_migration where source = ${file.source} and name = ${file.name}`;
       if (seen.length) return "skipped" as const;
       await tx.unsafe(file.sql);
-      await tx`insert into semipress_migration (source, name, checksum) values (${file.source}, ${file.name}, ${file.checksum})`;
+      await tx`insert into public.semipress_migration (source, name, checksum) values (${file.source}, ${file.name}, ${file.checksum})`;
       return "applied" as const;
     });
   } catch (err) {
@@ -86,14 +90,15 @@ export async function migrate(
 ): Promise<MigrateResult> {
   const files = await discoverMigrations(sources);
   const tracking = await readTracking(sql);
-  if (!tracking.exists && (await hasSemipressTables(sql))) throw new ConfigError(UNTRACKED_DATABASE);
-  const status = statusOf(files, tracking.rows);
+  // A tracking table with no rows (a baseline that failed halfway) is still untracked.
+  if (tracking.rows.length === 0 && (await hasSemipressTables(sql))) throw new ConfigError(UNTRACKED_DATABASE);
+  const status = statusOf(files, tracking.rows, new Set(sources.map((x) => x.source)));
   // In use: something was applied or baselined before this run.
   const plan = planRun(status.pending, { inUse: tracking.rows.length > 0, contract: Boolean(opts.contract) });
   const result: MigrateResult = {
     mode: "apply",
     dryRun: Boolean(opts.dryRun),
-    tracked: tracking.exists,
+    tracked: tracking.rows.length > 0,
     applied: [],
     pending: [],
     heldBack: plan.heldBack.map(asRef),
@@ -112,35 +117,52 @@ export async function migrate(
 
 /**
  * For a database whose migrations were applied by hand before this command
- * existed: record the core migrations as applied without running them.
+ * existed: record them as applied without running them. By default the core
+ * migrations (on a database that isn't tracked yet); with `extensions`, only
+ * those installed extensions' migrations (on a database that is).
  */
 export async function baseline(
   sql: Sql,
   sources: MigrationSource[],
-  opts: { through?: number; dryRun?: boolean },
+  opts: { through?: number; dryRun?: boolean; extensions?: string[] },
 ): Promise<MigrateResult> {
-  const core = (await discoverMigrations(sources)).filter((f) => f.source === "core");
+  const all = await discoverMigrations(sources);
   const tracking = await readTracking(sql);
-  if (tracking.rows.length > 0) {
-    throw new ConfigError("This database is already tracked by `semi migrate`, so there is nothing to baseline. Run `npm run semi -- migrate` to apply what's missing.");
+  let marked: MigrationFile[];
+  if (opts.extensions?.length) {
+    if (tracking.rows.length === 0) {
+      throw new ConfigError("Baseline Semipress's own migrations first (`npm run semi -- migrate --baseline`), then mark an extension's.");
+    }
+    for (const id of opts.extensions) {
+      if (id === "core" || !sources.some((x) => x.source === id)) {
+        throw new ConfigError(id === "core" ? "`--extension` is for extensions; leave it out to baseline Semipress's own migrations." : `The extension "${id}" isn't installed.`);
+      }
+    }
+    const recorded = new Set(tracking.rows.map(refName));
+    marked = all.filter((f) => opts.extensions!.includes(f.source) && !recorded.has(refName(f)));
+  } else {
+    if (tracking.rows.length > 0) {
+      throw new ConfigError("This database is already tracked by `semi migrate`, so there is nothing to baseline. Run `npm run semi -- migrate` to apply what's missing.");
+    }
+    if (!(await hasSemipressTables(sql))) {
+      throw new ConfigError("This database has no Semipress tables, so it looks new. Run `npm run semi -- migrate` to set it up instead of baselining it.");
+    }
+    marked = all.filter((f) => f.source === "core" && (opts.through === undefined || f.number <= opts.through));
+    if (marked.length === 0) {
+      throw new ConfigError(opts.through === undefined ? "There are no core migrations to baseline." : `No core migrations are numbered ${String(opts.through).padStart(4, "0")} or lower; there is nothing to baseline.`);
+    }
   }
-  if (!(await hasSemipressTables(sql))) {
-    throw new ConfigError("This database has no Semipress tables, so it looks new. Run `npm run semi -- migrate` to set it up instead of baselining it.");
-  }
-  const marked = core.filter((f) => opts.through === undefined || f.number <= opts.through);
-  if (marked.length === 0) {
-    throw new ConfigError(`No core migrations are numbered ${opts.through === undefined ? "" : `${String(opts.through).padStart(4, "0")} or lower`}; there is nothing to baseline.`);
-  }
-  if (!opts.dryRun) {
-    await prepareTracking(sql);
+  if (!opts.dryRun && marked.length) {
+    // One transaction, so a failure can't leave an empty tracking table behind.
     await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtext(${LOCK}))`;
+      await createTrackingTable(tx);
       for (const f of marked) {
-        await tx`insert into semipress_migration (source, name, checksum) values (${f.source}, ${f.name}, ${f.checksum}) on conflict do nothing`;
+        await tx`insert into public.semipress_migration (source, name, checksum) values (${f.source}, ${f.name}, ${f.checksum}) on conflict do nothing`;
       }
     });
   }
-  return { mode: "baseline", dryRun: Boolean(opts.dryRun), tracked: !opts.dryRun, applied: marked.map(asRef), pending: [], heldBack: [], warnings: [] };
+  return { mode: "baseline", dryRun: Boolean(opts.dryRun), tracked: !opts.dryRun || tracking.rows.length > 0, applied: marked.map(asRef), pending: [], heldBack: [], warnings: [] };
 }
 
 export type Gate = {
@@ -154,8 +176,9 @@ export type Gate = {
 /** What `semi publish` checks: is this tracked database behind? Held-back contract migrations don't count. */
 export async function checkMigrations(sql: Sql, sources: MigrationSource[]): Promise<Gate> {
   const tracking = await readTracking(sql);
-  if (!tracking.exists) return { tracked: false, empty: !(await hasSemipressTables(sql)), pending: [], warnings: [] };
-  const status = statusOf(await discoverMigrations(sources), tracking.rows);
-  const plan = planRun(status.pending, { inUse: tracking.rows.length > 0, contract: false });
+  // A tracking table with no rows is still untracked (see migrate).
+  if (tracking.rows.length === 0) return { tracked: false, empty: !(await hasSemipressTables(sql)), pending: [], warnings: [] };
+  const status = statusOf(await discoverMigrations(sources), tracking.rows, new Set(sources.map((x) => x.source)));
+  const plan = planRun(status.pending, { inUse: true, contract: false });
   return { tracked: true, empty: false, pending: plan.toApply.map(asRef), warnings: status.warnings };
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { discoverMigrations, migrationSources, readMigrationDir } from "../src/migrate/files.ts";
+import { discoverMigrations, migrationSources, readMigrationDir, transactionProblem } from "../src/migrate/files.ts";
 import { ConfigError } from "../src/errors.ts";
 
 async function dir(files: Record<string, string>): Promise<string> {
@@ -59,4 +59,14 @@ test("migrationSources puts core first; a missing extension package is an error 
   await fs.mkdir(path.join(root, "node_modules", "semipress-ext-hello"), { recursive: true });
   const strict = await migrationSources(root, [{ id: "hello", package: "semipress-ext-hello" }], { strict: true });
   assert.equal(strict[1].dir, path.join(root, "node_modules", "semipress-ext-hello", "migrations"));
+});
+
+test("a migration that manages its own transaction is refused", async () => {
+  assert.equal(transactionProblem("create table a (id int);\nbegin;\ncommit;"), "it has its own begin, commit or rollback");
+  assert.match(transactionProblem("  COMMIT ;") ?? "", /begin, commit or rollback/);
+  assert.match(transactionProblem("create unique index concurrently i on t (c);") ?? "", /concurrently/);
+  // A plpgsql block and comments are fine.
+  assert.equal(transactionProblem("-- begin; commit;\ncreate function f() returns int language plpgsql as $$\nbegin\n  return 1;\nend;\n$$;"), null);
+  const d = await dir({ "0001_bad.sql": "create table a (id int);\ncommit;\n" });
+  await assert.rejects(readMigrationDir(d, "core"), (e: Error) => e instanceof ConfigError && e.message.includes("0001_bad.sql") && /own transaction/.test(e.message));
 });

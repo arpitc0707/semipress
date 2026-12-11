@@ -11,7 +11,11 @@ export type Status = {
   warnings: string[];
 };
 
-export function statusOf(files: MigrationFile[], tracked: Tracked[]): Status {
+/**
+ * `knownSources`: the sources that are installed. A recorded migration of one
+ * that isn't (a removed extension) is left alone instead of warning forever.
+ */
+export function statusOf(files: MigrationFile[], tracked: Tracked[], knownSources?: Set<string>): Status {
   const byName = new Map(tracked.map((t) => [refName(t), t]));
   const known = new Set(files.map(refName));
   const applied: MigrationFile[] = [];
@@ -29,7 +33,7 @@ export function statusOf(files: MigrationFile[], tracked: Tracked[]): Status {
     }
   }
   for (const record of tracked) {
-    if (!known.has(refName(record))) warnings.push(`${refName(record)} is recorded as applied, but its file wasn't found.`);
+    if (!known.has(refName(record)) && (!knownSources || knownSources.has(record.source))) warnings.push(`${refName(record)} is recorded as applied, but its file wasn't found.`);
   }
   // Compared against what the database recorded, so it still counts when the
   // later file has since gone missing.

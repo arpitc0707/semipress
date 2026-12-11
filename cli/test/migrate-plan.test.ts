@@ -79,3 +79,12 @@ test("nothing pending, or no contract migration, means nothing is held back", ()
   assert.deepEqual(planRun([], { inUse: true, contract: false }), { toApply: [], heldBack: [] });
   assert.equal(planRun([file("core", 1)], { inUse: true, contract: false }).toApply.length, 1);
 });
+
+test("a recorded migration of a source that is no longer installed doesn't warn", () => {
+  const core = file("core", 1);
+  const gone = file("hello", 1, "select 3;", "0001_note");
+  const known = new Set(["core"]);
+  assert.deepEqual(statusOf([core], [record(core), record(gone)], known).warnings, []);
+  assert.equal(statusOf([core], [record(core), record(gone)]).warnings.length, 1);
+  assert.equal(statusOf([core], [record(core), record(file("core", 2))], known).warnings.length, 1);
+});

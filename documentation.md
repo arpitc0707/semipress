@@ -169,7 +169,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 144 tests, some of them DB-gated (they run only with
+`cli`: 203 tests, some of them DB-gated (they run only with
 `SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -232,44 +232,6 @@ What each part does:
 In help text, `<angle brackets>` mark a value you fill in and `[square
 brackets]` mark something optional.
 
-### `semi migrate`
-
-`semi migrate` brings the database to the schema this version of Semipress
-expects. It applies, in order, every migration the database hasn't run yet:
-Semipress's own (`supabase/migrations/`), then each installed extension's. It
-uses `SUPABASE_DB_URL` like `semi publish` and needs no content folder.
-
-- `semi migrate` applies what is pending. Each migration runs in its own
-  transaction, so a failing one is rolled back and the run stops there, naming
-  the file and the database's message; the ones before it stay applied. There
-  are no down migrations: a fix is a new migration.
-- `semi migrate --dry-run` lists what would be applied and writes nothing.
-- It remembers what it applied in a `semipress_migration` table (row-level
-  security on, no policies, so the public key can't read it), with a checksum
-  per file. It warns, without stopping, when an applied file was changed, when
-  an applied file is missing, or when a new file is numbered lower than one
-  already applied. Two runs at once are safe.
-- **A database set up by hand** (from the old migration files, before this
-  command existed) isn't tracked yet. `semi migrate` stops and says so;
-  run `semi migrate --baseline` once. It records Semipress's own migrations as
-  applied without running them (`--through 0003` marks only those up to 0003;
-  `--dry-run` shows the list first). It refuses a database with no Semipress
-  tables and one that is already tracked.
-- **Contract migrations.** A migration whose first line is
-  `-- semipress: contract` removes something the deployed site may still read.
-  On a database already in use, `semi migrate` stops before it and lists it as
-  waiting; once the site that no longer needs it is deployed, run
-  `semi migrate --contract`. A brand-new database holds nothing back.
-- **`semi publish` checks too.** Against a tracked database that is behind it
-  stops (exit code 4) with the migrations named and "Run `npm run semi --
-  migrate`, then publish again" (the Studio's Update site shows the same). A
-  database with no Semipress tables says so. A database that isn't tracked
-  yet publishes as before, with a warning to baseline it.
-- `--json` prints `{ ok, command: "migrate", mode, dryRun, tracked, applied,
-  pending, heldBack, warnings }`. Exit codes: 0 success, 2 usage, 4 config
-  (missing `SUPABASE_DB_URL`, a badly named file, an untracked database), 5 a
-  database error, including a migration whose SQL failed.
-
 To publish for real, run the same command without `--dry-run`. Only changed
 items are written (every sync is hash-gated), so re-running is safe.
 
@@ -277,6 +239,7 @@ items are written (every sync is hash-gated), so re-running is safe.
 | --- | --- |
 | `semi publish --content-dir <path> [--dry-run] [--json]` | Syncs the content folder to Supabase |
 | `semi schema [--json]` | Prints the frontmatter fields and directives the CLI understands. No database needed |
+| `semi migrate [--dry-run] [--baseline] [--contract] [--json]` | Brings the database to the schema this version expects (core and installed extensions) |
 
 Every command accepts `--help`.
 
@@ -492,6 +455,51 @@ the previous site, which has no `.md` versions).
 a person asked (ChatGPT, Claude or Perplexity answering a question) aren't
 training crawlers, so they can read both. No major AI company has said its
 crawler reads `llms.txt`; today it mostly helps agents pointed at the site.
+
+### `semi migrate`
+
+`semi migrate` brings the database to the schema this version of Semipress
+expects. It applies, in order, every migration the database hasn't run yet:
+Semipress's own (`supabase/migrations/`), then each installed extension's. It
+uses `SUPABASE_DB_URL` like `semi publish` and needs no content folder.
+
+- `semi migrate` applies what is pending. Each migration runs in its own
+  transaction, so a failing one is rolled back and the run stops there, naming
+  the file and the database's message; the ones before it stay applied. There
+  are no down migrations: a fix is a new migration.
+- `semi migrate --dry-run` lists what would be applied and writes nothing.
+- It remembers what it applied in a `semipress_migration` table (row-level
+  security on, no policies, so the public key can't read it), with a checksum
+  per file. It warns, without stopping, when an applied file was changed, when
+  an applied file is missing, or when a new file is numbered lower than one
+  already applied. Two runs at once are safe.
+- **A database set up by hand** (from the old migration files, before this
+  command existed) isn't tracked yet. `semi migrate` stops and says so;
+  run `semi migrate --baseline` once. It records Semipress's own migrations as
+  applied without running them (`--through 0003` marks only those up to 0003;
+  `--dry-run` shows the list first). It refuses a database with no Semipress
+  tables and one that is already tracked. If you also applied an installed
+  extension's migrations by hand, mark them afterwards with
+  `semi migrate --baseline --extension <id>` (once Semipress's own are
+  tracked), and say `--extension` again for each extension. Writing
+  `create ... if not exists` in an extension's migrations avoids the problem.
+- **Contract migrations.** A migration whose first line is
+  `-- semipress: contract` removes something the deployed site may still read.
+  On a database already in use, `semi migrate` stops before it and lists it as
+  waiting; once the site that no longer needs it is deployed, run
+  `semi migrate --contract`. A brand-new database holds nothing back.
+- **`semi publish` checks too.** Against a tracked database that is behind it
+  stops (exit code 4) with the migrations named and "Run `npm run semi --
+  migrate`, then publish again" (the Studio's Update site shows the same). A
+  database with no Semipress tables says so. A database that isn't tracked
+  yet publishes as before, with a warning to baseline it.
+- A migration file that has its own `begin`/`commit`/`rollback`, or that uses
+  `create index concurrently`, is refused: each file already runs in its own
+  transaction. A first run that fails partway counts as a database in use.
+- `--json` prints `{ ok, command: "migrate", mode, dryRun, tracked, applied,
+  pending, heldBack, warnings }`. Exit codes: 0 success, 2 usage, 4 config
+  (missing `SUPABASE_DB_URL`, a badly named file, an untracked database), 5 a
+  database error, including a migration whose SQL failed.
 
 ## The Studio
 
