@@ -98,6 +98,17 @@ files (exit 3) and never changes an existing one. `--welcome-post` adds a
 published placeholder post. The name and byline come from the writer; don't make
 them up.
 
+### `semi import <url> --content-dir <path> [--slug <slug>] [--draft] [--json]`
+
+Imports one public post (Substack or any public page) as
+`posts/<slug>/post.md` with its images in `posts/<slug>/images/`. Formatting is
+converted and the words never change; buttons, subscribe forms and embeds are
+dropped and listed in the result, so tell the writer about each. It is for the
+writer's own writing only. It refuses paid-only posts, pages with no article and
+a folder that already exists (exit 3), and reports an unreachable page with exit
+5. Afterwards run `semi publish --dry-run`. Don't edit the imported text unless
+the writer asks.
+
 ### `semi doctor [--content-dir <path>] [--json]`
 
 Checks the setup (Node.js, Git, Chromium, Claude Code, credentials, database,

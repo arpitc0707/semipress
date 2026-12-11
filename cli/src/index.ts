@@ -19,6 +19,7 @@ Commands:
   schema    Describe the content model: frontmatter fields, directives, reserved slugs
   studio    Open the local Studio to edit and publish posts
   init      Create a new content folder for your publication
+  import    Bring one of your published posts (from any public link) into your content folder
   migrate   Bring the database to the schema this version expects (core and extensions)
   doctor    Check your setup and say how to fix what's wrong
   extension Install, remove and list extensions
@@ -218,6 +219,11 @@ async function main(): Promise<void> {
   if (command === "doctor") {
     const { runDoctorCommand } = await import("./doctor/command.js");
     await runDoctorCommand(rest);
+    return;
+  }
+  if (command === "import") {
+    const { runImportCommand } = await import("./import/command.js");
+    await runImportCommand(rest);
     return;
   }
   if (command === "init") {

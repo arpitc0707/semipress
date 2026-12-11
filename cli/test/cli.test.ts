@@ -128,3 +128,19 @@ test("init creates a folder, then refuses to run on it again (exit 3)", async ()
   const missing = await runCli(["init", "--content-dir", dir]);
   assert.equal(missing.exitCode, 2);
 });
+
+test("import --help shows an example, and import needs a link and a folder (exit 2)", async () => {
+  const help = await runCli(["import", "--help"]);
+  assert.equal(help.exitCode, 0);
+  assert.match(help.stdout, /semi import <url> --content-dir/);
+  assert.equal((await runCli(["import"])).exitCode, 2);
+  assert.equal((await runCli(["import", "https://example.com/p/x"])).exitCode, 2);
+});
+
+test("import reports an unreachable page as a network error (exit 5)", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "semi-cli-import-"));
+  const r = await runCli(["import", "http://127.0.0.1:9/p/x", "--content-dir", dir, "--json"]);
+  assert.equal(r.exitCode, 5);
+  assert.equal(JSON.parse(r.stdout).error.type, "network");
+  assert.deepEqual(await fs.readdir(dir), []);
+});

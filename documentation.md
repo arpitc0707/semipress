@@ -182,7 +182,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 242 tests, some of them DB-gated (they run only with
+`cli`: 275 tests, some of them DB-gated (they run only with
 `SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local
@@ -254,6 +254,7 @@ items are written (every sync is hash-gated), so re-running is safe.
 | `semi schema [--json]` | Prints the frontmatter fields and directives the CLI understands. No database needed |
 | `semi migrate [--dry-run] [--baseline] [--contract] [--json]` | Brings the database to the schema this version expects (core and installed extensions) |
 | `semi init --content-dir <path> --name <text> --byline <text> [--welcome-post] [--no-git] [--json]` | Creates a new content folder (`site.yml`, About page, `CLAUDE.md`, drafts and assets folders) and starts a local Git history. Only works on a new or empty folder |
+| `semi import <url> --content-dir <path> [--slug <slug>] [--draft] [--json]` | Brings one of your own published posts (from Substack or any public page) into the content folder as Markdown, with its images stored beside it. Never changes the words |
 | `semi doctor [--content-dir <path>] [--json]` | Checks your setup (tools, credentials, database, migrations, extensions) and says how to fix what's wrong. Read-only |
 
 Every command accepts `--help`.
@@ -515,6 +516,38 @@ uses `SUPABASE_DB_URL` like `semi publish` and needs no content folder.
   pending, heldBack, warnings }`. Exit codes: 0 success, 2 usage, 4 config
   (missing `SUPABASE_DB_URL`, a badly named file, an untracked database), 5 a
   database error, including a migration whose SQL failed.
+
+### `semi import`
+
+`semi import <url> --content-dir <path>` turns a public post into
+`posts/<slug>/post.md`. It is for a writer's own writing: it shows a writer who
+isn't comfortable with Markdown that they don't have to write in the Studio, and
+it is the first step of moving from another platform.
+
+- **Any public link works.** The page is fetched like a visitor would (a real
+  headless browser is used when the page only shows its text once JavaScript has
+  run). A reader-view style extraction finds the article; the title, date,
+  description and cover come from the page's own metadata (JSON-LD, Open Graph).
+- **Platform adapters** improve on that where a platform's pages are known.
+  Substack is first (`cli/src/import/adapters/substack.ts`): the subtitle, the
+  slug from `/p/<slug>`, the original image files rather than resized copies, and
+  captions kept as an italic line under the image. Adding another platform is one
+  file implementing the `Adapter` type.
+- **Formatting is converted, words never are.** Headings, bold, italics, links,
+  lists, quotes, code and tables become Markdown. A heading's own bold is
+  dropped and spaces inside bold or italics move outside it.
+- **What doesn't come across is listed:** buttons, subscribe forms and embedded
+  players. The command prints each one so the writer knows.
+- **Images** (PNG, JPG, GIF, WebP, AVIF, up to 10 MB) are downloaded into
+  `posts/<slug>/images/` and the Markdown points at them, so publishing uploads
+  them (see *Post images*). An image that can't be downloaded or is another type
+  keeps its original address and is reported.
+- **The date** goes in `publish_at`, so the site shows the original date. The
+  post is published unless `--draft`.
+- **It refuses** a paid-only post, a page with no article in it, a page that
+  blocks automated reading, and a post whose folder already exists (use
+  `--slug`). In each case nothing is written.
+- Run `semi publish --dry-run` afterwards and read the post once.
 
 ### `semi doctor`
 
