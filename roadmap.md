@@ -139,6 +139,12 @@ the migration state anyway.
   documented. Treat a database as in use only when its tracking rows predate the
   current run's start by a finished run, if it ever causes confusion.
 
+## Post images (follow-ups)
+- Clean up images in the `post-images` bucket that no post uses any more
+  (they're named after their contents, so they only add storage).
+- SVG images and reference-style `![alt][ref]` images; a warning for the latter.
+- Resize or compress large images on publish; add width/height to the `<img>`.
+
 ## Before a publication goes live (Phase 7)
 
 - **Configurable redirects in `site.yml`.** Substack's common addresses are

@@ -1,7 +1,18 @@
 // "Copy for the newsletter": the email version of a saved post, plus the
 // warnings the author should see before pasting it into Substack (or another
 // provider's editor).
-import { listDiagrams, loadDirectiveRuntime, renderEmailHtml, type EmailDiagram } from "@semipress/cli/lib";
+import path from "node:path";
+import {
+  collectLocalImages,
+  listDiagrams,
+  loadDirectiveRuntime,
+  loadPostImages,
+  parseBody,
+  postImageUrl,
+  renderEmailHtml,
+  rewriteImageMarkdown,
+  type EmailDiagram,
+} from "@semipress/cli/lib";
 import { splitPost } from "./frontmatter-edit";
 import { readPost } from "./posts";
 import { readSite } from "./site-file";
@@ -85,6 +96,29 @@ export async function buildNewsletter(
     if (offline.length) warnings.push(`These diagrams aren't online yet; choose Update site first: ${offline.join(", ")}`);
   }
 
+  // Images stored next to the post become their public addresses, the ones
+  // `semi publish` uploads them to, so the email's <img> tags work.
+  let emailBody = body;
+  if (input.mode === "full") {
+    const tree = parseBody(body);
+    const refs = collectLocalImages(tree);
+    if (refs.length) {
+      try {
+        const images = await loadPostImages(tree, contentDir, path.join(contentDir, "posts", folder, "post.md"));
+        if (!supabaseUrl) {
+          warnings.push("The Studio doesn't know your Supabase address (SUPABASE_URL in cli/.env), so the post's images can't be linked.");
+        } else {
+          const urls = new Map(images.map((i) => [i.url, postImageUrl(supabaseUrl, i.storagePath)]));
+          emailBody = rewriteImageMarkdown(body, refs, urls);
+          const offline = (await Promise.all(images.map(async (i) => ((await checkOnline(urls.get(i.url)!)) ? null : i.rel)))).filter(Boolean);
+          if (offline.length) warnings.push(`These images aren't online yet; choose Update site first: ${offline.join(", ")}`);
+        }
+      } catch (err) {
+        warnings.push((err as Error).message);
+      }
+    }
+  }
+
   if (input.mode === "full" && /^\s*\|?(\s*:?-+:?\s*\|)+\s*(:?-+:?)?\s*$/m.test(body)) {
     warnings.push("Substack's editor has no tables, so each table in this post is sent as a bulleted list, one item per row.");
   }
@@ -93,7 +127,7 @@ export async function buildNewsletter(
   const html = renderEmailHtml({
     directives: await loadDirectiveRuntime(contentDir),
     mode: input.mode,
-    body,
+    body: emailBody,
     summary,
     diagram,
     postUrl: `${base}/p/${slug}`,

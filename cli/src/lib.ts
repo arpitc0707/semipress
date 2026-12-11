@@ -35,3 +35,4 @@ export {
 export { resolveEnabled, listFolderFiles, CORE_FOLDERS, type EnabledExtension } from "./extensions/runtime.js";
 export { buildDirectiveRuntime, EMPTY_RUNTIME, type DirectiveRuntime } from "./extensions/directives.js";
 export { loadDirectiveRuntime } from "./extensions/load-runtime.js";
+export { collectLocalImages, loadPostImages, postImageUrl, rewriteImageMarkdown, rewriteImageUrls, type PostImage } from "./content/post-images.js";

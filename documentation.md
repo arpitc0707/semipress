@@ -27,6 +27,18 @@ re-running on unchanged files is a no-op.
   to HTML; referenced diagrams are rendered to PNG by Playwright, cropped to
   their content box, watermarked, and uploaded to the `diagrams` Storage
   bucket. A post's hash covers the post and every diagram it references.
+- **Post images** — a picture stored next to its post (`posts/<folder>/images/photo.png`)
+  and written as plain Markdown, `![alt](images/photo.png)`. `semi publish`
+  checks each one (it must be inside the post's own folder, a PNG, JPG, GIF, WebP
+  or AVIF file, and at most 10 MB; a dry run reports a problem), uploads it to the
+  public `post-images` bucket under a name made from the file's contents, and
+  publishes the post (its HTML and `body_md`) with the public address. An
+  unchanged image isn't uploaded again, and replacing only an image's bytes
+  republishes the post. Web images (`https://...`) are left alone. The Studio's
+  preview shows local images from your folder, and "Copy for the newsletter" uses
+  the public addresses (and warns until you've published). Images you stop using
+  stay in the bucket. Not yet supported: SVG images and reference-style
+  `![alt][ref]` images.
 - **Pages** (`pages/*.md`), **series** (`series/*.yml`) and **`site.yml`**
   (site title, hero headline and publication description, nav, creator bio).
 - **Validation** — slugs must be lowercase letters, digits and hyphens;
@@ -57,7 +69,7 @@ settings and the creator bio), `redirect` (one table for the old addresses of
 posts, pages and series: old path → exactly one of `post_id`, `page_id`,
 `series_id`, each a real foreign key with on delete cascade; see *Renaming and
 removing*), `extension_setting` (see *Extensions*), the read-only row-level
-security policies, and the `diagrams` and `site-assets` public Storage buckets.
+security policies, and the `diagrams`, `site-assets` and `post-images` public Storage buckets (the last from migration 0002).
 On 2026-12-11, before the first release, it replaced the first seventeen
 migrations. Both the old chain and the hosted project give exactly this schema
 (compared column by column, constraint by constraint and policy by policy; the

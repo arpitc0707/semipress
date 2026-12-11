@@ -69,12 +69,15 @@ export function Preview({
   body,
   themeCss,
   refresh = 0,
+  folder,
 }: {
   title: string;
   subtitle: string;
   body: string;
   themeCss: string | null;
   refresh?: number;
+  /** The post's folder, so images stored next to it show before publishing. */
+  folder?: string;
 }) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export function Preview({
     const timer = setTimeout(async () => {
       const mine = ++seq.current;
       try {
-        const r = await api<{ html: string }>("/api/preview", { method: "POST", body: JSON.stringify({ body }) });
+        const r = await api<{ html: string }>("/api/preview", { method: "POST", body: JSON.stringify({ body, folder }) });
         if (mine !== seq.current) return;
         setHtml(r.html);
         setError(null);
@@ -94,7 +97,7 @@ export function Preview({
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [body, refresh]);
+  }, [body, refresh, folder]);
 
   // The frame's document is built once the theme is known, with the site's
   // CSS and the theme from site.yml copied in.

@@ -42,6 +42,11 @@ Syncs every post, page, and series under `<path>`, plus the site-wide
 logo/icon/favicon images it points at), into Supabase. Only changed files are
 written (content-hash gated) — re-running on unchanged files is a no-op.
 
+A post's pictures live next to it (`posts/<folder>/images/photo.png`) and are
+written as `![alt](images/photo.png)`; publish uploads them and rewrites the
+addresses. They must be inside the post's own folder, PNG/JPG/GIF/WebP/AVIF, at
+most 10 MB; a dry run reports a missing or oversized one.
+
 `site.yml` syncs into a singleton `site_setting` row (there is only ever
 one). Its `creator_bio` field (old name `bio`, still accepted) is Markdown and gets rendered to HTML on sync, the
 same as post/page bodies.

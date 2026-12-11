@@ -19,9 +19,8 @@ migration, a hosting account, environment variables and a terminal.
 
 ## Moving from Substack
 
-- [ ] Images inside posts: stored next to the post and uploaded when you publish
-      (today only diagrams and site images are uploaded, so a migrated post would
-      keep pointing at Substack's servers)
+- [x] Images inside posts: stored next to the post and uploaded when you publish
+      (so a migrated post doesn't keep pointing at Substack's servers)
 - [ ] Migration skill: an agent skill that turns a Substack export into a content
       folder: public posts as Markdown with the same slugs, dates, titles and
       descriptions; images downloaded and stored with each post; links between

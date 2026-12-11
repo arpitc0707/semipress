@@ -415,7 +415,7 @@ export function PostEditor({
           </div>
         </>
         }
-        right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} refresh={previewRefresh} />}
+        right={<Preview title={String(data.title ?? "")} subtitle={isPost && typeof data.subtitle === "string" ? data.subtitle : ""} body={body} themeCss={themeCss} refresh={previewRefresh} folder={isPost ? folder : undefined} />}
       />
       {diagramTarget && (
         <DiagramDialog

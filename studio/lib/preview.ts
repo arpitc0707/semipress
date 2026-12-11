@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { loadDirectiveRuntime, parseBody, renderHtml } from "@semipress/cli/lib";
+import { collectLocalImages, loadDirectiveRuntime, parseBody, renderHtml, rewriteImageUrls } from "@semipress/cli/lib";
+import { postImagePreviewUrl, resolvePostImage } from "./post-images";
 
 type Node = { type: string; name?: string; attributes?: Record<string, string>; children?: Node[] };
 
@@ -18,8 +19,23 @@ export function diagramPreviewUrl(src: string, version?: number): string {
 
 // The same renderer the sync uses, with diagram images served by the Studio.
 // With a content folder, each image address carries its file's modified time.
-export async function renderPreview(body: string, contentDir?: string): Promise<string> {
+export async function renderPreview(body: string, contentDir?: string, folder?: string): Promise<string> {
   const tree = parseBody(body);
+  if (folder && contentDir) {
+    // Images stored next to the post, served by the Studio until they're published.
+    const urls = new Map<string, string>();
+    for (const { url } of collectLocalImages(tree)) {
+      if (urls.has(url)) continue;
+      let version: number | undefined;
+      try {
+        version = (await fs.stat(resolvePostImage(contentDir, folder, url).abs)).mtimeMs;
+      } catch {
+        /* missing or not allowed: the address still shows the Studio's own message */
+      }
+      urls.set(url, postImagePreviewUrl(folder, url, version));
+    }
+    rewriteImageUrls(tree, urls);
+  }
   const srcs = collectDiagramSrcs(tree as unknown as Node);
   const versions = await Promise.all(
     srcs.map((src) =>

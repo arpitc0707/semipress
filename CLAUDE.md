@@ -29,6 +29,7 @@ Next.js (public site + local Studio), Supabase (Postgres, Auth, Storage, RLS), T
   links.yml         # curated links
   pages/*.md        # served at /<slug>
   posts/<folder>/post.md   # served at /p/<slug>; name the folder after the slug
+  posts/<folder>/images/*  # pictures for that post, written ![alt](images/x.png); uploaded on publish (PNG, JPG, GIF, WebP, AVIF; 10 MB)
   diagrams/<topic>/*.html|*.svg   # master folder, shared across posts; path is permanent, never moved
   ideas.md          # one list of content ideas (## groups, a table row per idea, a Status column); not synced; the Studio will make it interactive (roadmap)
   drafts/           # ignored by sync

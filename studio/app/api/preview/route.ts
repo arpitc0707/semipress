@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const { body } = (await request.json()) as { body: string };
-    return NextResponse.json({ html: await renderPreview(String(body ?? ""), getContentDir()) });
+    const { body, folder } = (await request.json()) as { body: string; folder?: string };
+    return NextResponse.json({ html: await renderPreview(String(body ?? ""), getContentDir(), folder ? String(folder) : undefined) });
   } catch (err) {
     return toErrorResponse(err);
   }
