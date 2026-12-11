@@ -1,6 +1,6 @@
 # Guided setup for writers: design
 
-Status: design agreed in conversation 2026-12-11; spec awaiting review. Nothing built yet.
+Status: spec approved by Arpit 2026-12-11. No implementation plan; built directly in the order below.
 
 ## Goal
 
@@ -16,11 +16,9 @@ This serves the AI philosophy: the agent does the technical work, says plainly w
 4. **macOS first.** Windows and Linux later.
 5. **The first post is imported, not written.** The writer pastes the link to one of their own existing posts and the agent imports it. This shows that a writer need not write Markdown in the Studio, and gives a taste of migrating. The importer is **not Substack-only**: any public post link works, with a platform adapter (Substack first) where it improves quality.
 
-## Recommendations still to confirm (not decisions)
-
-- The agent asks three plain questions before creating the content folder: publication name, one-line description, byline name.
-- Always use Supabase's **Session pooler** connection string (avoids the IPv6 problem `semi doctor` already detects).
-- Build `semi init` and `semi import` as tested commands the skill calls, rather than having the agent improvise files.
+6. **Two questions only:** publication name and byline name (no description; `site.yml` falls back to neutral text).
+7. **Always the Session pooler** connection string for Supabase.
+8. **`semi init` and `semi import` are tested commands** the skill calls; the agent does not improvise files.
 
 ## The flow (skill: `.claude/skills/semipress-setup/SKILL.md`)
 
@@ -31,7 +29,7 @@ The skill is resumable: every session starts with `semi doctor` and continues at
 3. **Supabase.** Writer creates an account and a project from click-by-click instructions; copies the three values.
 4. **Secrets.** Agent creates `cli/.env` and `web/.env.local` from the examples and opens them; the writer pastes values and saves. Doctor goes green without printing a value.
 5. **Database.** `npm run semi -- migrate`.
-6. **The publication.** Three questions, then `semi init` creates the content folder from a starter (`site.yml`, an About page) and starts a local Git history with no remote.
+6. **The publication.** Two questions (publication name, byline name), then `semi init` creates the content folder from a starter (`site.yml`, an About page) and starts a local Git history with no remote.
 7. **First post: import.** The agent asks for the link to one of the writer's own posts (a free one), runs `semi import <url>`, and reports what converted and what was dropped. Fallback if the import fails or looks poor: a placeholder post from `semi init`, so setup never stalls here.
 8. **Publish and look.** `semi publish --dry-run`, then publish, start the site and the Studio, open them. The writer can edit the imported post in the Studio but need not.
 9. **Wrap-up.** `semi doctor --content-dir`, a plain summary, the next stages (deploy, import the rest from Substack, custom domain).
@@ -60,7 +58,7 @@ Writes only under the content folder's `posts/<slug>/`, never overwrites an exis
 
 ## `semi init`
 
-Creates the content folder from a starter: `site.yml` (name, description, byline from the three answers, neutral fallbacks elsewhere), an About page, a placeholder post (used only as the import fallback), and `git init`. Idempotent: refuses to touch a non-empty folder. Content folder `CLAUDE.md` is included so the writer's agent keeps the house rules.
+Creates the content folder from a starter: `site.yml` (name and byline from the two answers, neutral fallbacks elsewhere), an About page, a placeholder post (used only as the import fallback), and `git init`. Idempotent: refuses to touch a non-empty folder. Content folder `CLAUDE.md` is included so the writer's agent keeps the house rules.
 
 ## Files this adds or changes
 
