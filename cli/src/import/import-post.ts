@@ -115,8 +115,8 @@ export async function importPost(opts: ImportOptions, deps: ImportDeps): Promise
     const stem = exts.includes(ext) ? name.slice(0, -ext.length) : name;
     const finalExt = exts.includes(ext) ? ext : exts[0];
     let file = `${stem}${finalExt}`;
-    for (let n = 2; used.has(file); n++) file = `${stem}-${n}${finalExt}`;
-    used.add(file);
+    for (let n = 2; used.has(file.toLowerCase()); n++) file = `${stem}-${n}${finalExt}`;
+    used.add(file.toLowerCase());
     pending.push({ file, bytes: got.bytes });
     const rel = `images/${file}`;
     bySource.set(src, rel);

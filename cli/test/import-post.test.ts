@@ -142,3 +142,19 @@ test("a paid-only post writes nothing", async () => {
   );
   assert.deepEqual(await fsp.readdir(dir), []);
 });
+
+test("two images whose names differ only in capitals don't overwrite each other", async () => {
+  const dir = await tmp();
+  const html = '<html><head><title>T</title></head><body><article><h1>T</h1><p>' + 'word '.repeat(80) + '</p><img src="https://x.example/Photo.png" alt=""><p>' + 'more '.repeat(80) + '</p><img src="https://x.example/photo.png" alt=""></article></body></html>';
+  const report = await importPost(
+    { url: "https://x.example/2026/cap-test", contentDir: dir },
+    deps({ fetchPage: async (url) => ({ html, url }), downloadImage: async () => ({ bytes: PNG, contentType: "image/png" }) }),
+  );
+  assert.equal(new Set(report.images.saved.map((i) => i.file.toLowerCase())).size, 2);
+});
+
+test("a link with a broken percent sign doesn't crash the importer", async () => {
+  const dir = await tmp();
+  const report = await importPost({ url: "https://x.example/p/100%", contentDir: dir }, deps({ fetchPage: async (url) => ({ html: page("generic-post.html"), url }) }));
+  assert.ok(report.slug.length > 0);
+});

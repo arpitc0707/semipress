@@ -84,7 +84,7 @@ ${name} is written by ${byline}.
 `;
 
 const welcomePostMd = (name: string) => `---
-title: "Welcome to ${name.replace(/"/g, "'")}"
+title: ${q(`Welcome to ${name}`)}
 slug: welcome
 description: "The first post on this site."
 status: published

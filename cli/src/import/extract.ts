@@ -35,6 +35,14 @@ function isoDate(value: unknown): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function slugify(s: string): string {
   return s
     .toLowerCase()
@@ -163,7 +171,7 @@ export function extractArticle(html: string, pageUrl: string): Article {
     text(ld.headline) || meta(document, "og:title") || readabilityTitle || text(document.querySelector("h1")?.textContent) || text(document.title);
   if (!title) throw new ImportError("Couldn't find a title on that page.", "no-article");
   const lastSegment = url.pathname.split("/").filter(Boolean).pop();
-  const slug = adapter?.slug?.(url) || (lastSegment ? slugify(decodeURIComponent(lastSegment)) : "") || slugify(title);
+  const slug = adapter?.slug?.(url) || (lastSegment ? slugify(safeDecode(lastSegment)) : "") || slugify(title);
 
   const description = text(ld.description) || meta(document, "og:description") || meta(document, "description");
   const image = Array.isArray(ld.image) ? ld.image[0]?.url ?? ld.image[0] : ld.image?.url ?? ld.image;

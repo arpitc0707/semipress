@@ -6,6 +6,7 @@ import { ImportError } from "./types.js";
 
 const AGENT = "Mozilla/5.0 (compatible; SemipressImporter/0.1; +https://github.com/semipress/semipress)";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_PAGE_CHARS = 15_000_000;
 
 export async function fetchPage(url: string, fetchImpl: typeof fetch = fetch): Promise<{ html: string; url: string }> {
   let res: Response;
@@ -21,7 +22,9 @@ export async function fetchPage(url: string, fetchImpl: typeof fetch = fetch): P
   if (!res.ok) throw new NetworkError(`That site had a problem (it answered ${res.status}) when reading ${url}. Try again in a little while.`);
   const type = res.headers.get("content-type") ?? "";
   if (type && !/html|xml/i.test(type)) throw new ImportError(`${url} isn't a web page (it's ${type.split(";")[0]}).`, "not-html");
-  return { html: await res.text(), url: res.url || url };
+  const html = await res.text();
+  if (html.length > MAX_PAGE_CHARS) throw new ImportError(`${url} is far larger than a normal post, so it was not read. Check that it's the link to a single post.`, "not-html");
+  return { html, url: res.url || url };
 }
 
 export async function downloadImage(url: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: Buffer; contentType: string }> {

@@ -182,7 +182,7 @@ JavaScript is involved.
 
 ### Tests
 
-`cli`: 275 tests, some of them DB-gated (they run only with
+`cli`: 280 tests, some of them DB-gated (they run only with
 `SUPABASE_DB_URL`; parsing, rendering, email rendering, theme, diagrams, sync
 modules, renaming and removing posts, extensions). The suite runs with `--test-concurrency=1` because the DB tests share one database. Point `SUPABASE_DB_URL` at a throwaway
 database, never a live publication's: the DB-gated tests write rows. A local

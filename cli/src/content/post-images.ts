@@ -86,8 +86,15 @@ export async function loadPostImages(tree: Root, contentDir: string, postFile: s
     }
     let bytes: Buffer;
     try {
+      // A link inside the folder that points outside it isn't "inside the post's own folder".
+      const real = await fs.realpath(abs);
+      const realDir = await fs.realpath(postDir);
+      if (!real.startsWith(realDir + path.sep)) {
+        throw new ValidationError(`The image "${url}" in ${where} is a shortcut to a file outside the post's own folder. Copy the picture into ${path.relative(contentDir, postDir)}/images/ instead.`);
+      }
       bytes = await fs.readFile(abs);
-    } catch {
+    } catch (err) {
+      if (err instanceof ValidationError) throw err;
       throw new ValidationError(`The image "${url}" in ${where} isn't there: expected the file at ${path.relative(contentDir, abs)}.`);
     }
     if (bytes.length > MAX_POST_IMAGE_BYTES) {

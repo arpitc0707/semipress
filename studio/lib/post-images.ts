@@ -37,8 +37,12 @@ export function resolvePostImage(contentDir: string, folder: string, url: string
 export async function readPostImage(contentDir: string, folder: string, url: string) {
   const { abs, type } = resolvePostImage(contentDir, folder, url);
   try {
+    const real = await fs.realpath(abs);
+    const realDir = await fs.realpath(path.join(contentDir, "posts", folder));
+    if (!real.startsWith(realDir + path.sep)) throw new StudioError("That image isn't inside the post's folder.", 400);
     return { bytes: await fs.readFile(abs), type };
-  } catch {
+  } catch (err) {
+    if (err instanceof StudioError) throw err;
     throw new StudioError("That image file isn't there.", 404);
   }
 }

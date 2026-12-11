@@ -99,3 +99,11 @@ test("rewrites the tree and the Markdown text to the public addresses", async ()
   rewriteImageUrls(tree, urls);
   assert.deepEqual(collectLocalImages(tree), []);
 });
+
+test("refuses an image that is a shortcut to a file outside the post's folder", async () => {
+  const { dir, postFile } = await setup({ "images/real.png": PNG });
+  await fs.writeFile(path.join(dir, "private.png"), PNG);
+  await fs.symlink(path.join(dir, "private.png"), path.join(path.dirname(postFile), "images", "link.png"));
+  await assert.rejects(loadPostImages(parseBody("![x](images/link.png)"), dir, postFile), /shortcut to a file outside/);
+  assert.equal((await loadPostImages(parseBody("![x](images/real.png)"), dir, postFile)).length, 1);
+});

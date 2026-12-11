@@ -85,3 +85,10 @@ test("parses flags", () => {
   assert.throws(() => parseInitArgs(["--bogus"]), UsageError);
   assert.throws(() => parseInitArgs(["--name"]), UsageError);
 });
+
+test("a name with a backslash or quote still gives a valid welcome post", async () => {
+  const dir = path.join(await tmp(), "w");
+  await initContentFolder({ dir, name: 'C:\\x "q"', byline: "B", git: false, welcomePost: true });
+  const post = parseFrontmatter(await fs.readFile(path.join(dir, "posts", "welcome", "post.md"), "utf8"));
+  assert.equal(post.data.title, 'Welcome to C:\\x "q"');
+});

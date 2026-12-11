@@ -58,3 +58,11 @@ test("a missing image is a warning, not a crash", async () => {
   const email = await buildNewsletter(dir, "hello", { mode: "full" }, { supabaseUrl: "https://abc.supabase.co", checkOnline: async () => true });
   assert.ok(email.warnings.some((w) => /nope\.png/.test(w)));
 });
+
+test("refuses an image that is a shortcut to a file outside the post's folder", async () => {
+  const dir = await content("x");
+  await fs.writeFile(path.join(dir, "private.png"), PNG);
+  await fs.symlink(path.join(dir, "private.png"), path.join(dir, "posts", "hello", "images", "link.png"));
+  await assert.rejects(readPostImage(dir, "hello", "images/link.png"), StudioError);
+  assert.equal((await readPostImage(dir, "hello", "images/a.png")).type, "image/png");
+});

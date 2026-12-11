@@ -61,7 +61,7 @@ Check in this order; the first thing that's missing is where to start.
 4. Run `npm run semi -- doctor --json` in `semipress/`. Credentials, database or
    API checks failing → stage 4. Migrations failing → stage 5.
 5. No `content/site.yml` → stage 6.
-6. `content/posts/` is empty → stage 7.
+6. `content/posts/` is empty → stage 7, unless they already told you they'd rather skip it (if you can't tell, ask: "Do you want to bring a post over now, or leave that for later?").
 7. Otherwise → stage 8, then 9.
 
 ## Stage 1: tools
@@ -81,7 +81,8 @@ Check `git --version` and `node --version`.
 1. If the home folder isn't empty and has no `semipress/` in it, ask whether to use
    a new folder instead (they should make one, open Claude Code in it, and start
    again). Don't mix Semipress into a folder full of other files.
-2. `git clone https://github.com/semipress/semipress.git semipress`
+2. `git clone https://github.com/semipress/semipress.git semipress` (skip this if
+   `semipress/.git` already exists: the prompt they pasted may have done it)
 3. `cd semipress && npm ci` (takes a minute or two), then
    `npx playwright install chromium` (a larger download; it lets Semipress turn
    diagrams into pictures. Tell them it's safe to wait).
@@ -100,7 +101,8 @@ Walk through, one screen at a time, asking them to tell you when each is done:
 
 1. Go to https://supabase.com, choose **Start your project**, and sign up.
 2. Create a **New project**. Name it after the publication. Choose a **database
-   password**: have them make a strong one and **save it in their password
+   password**: have them make a long one using **letters and numbers only** (symbols
+   like @ or # break the connection string later) and **save it in their password
    manager (or a note)**, because they'll need it in a minute and Supabase won't
    show it again. Choose the region closest to them. Create it and wait about two
    minutes until it says it's ready.
@@ -171,13 +173,13 @@ untouched. It is for their **own** writing only.
 
 If it fails: say why in plain words (paid-only, blocked, not a post page) and offer
 another link. After two failures, say the site will just show an empty state for
-now and that they can try again any time with the same command.
+now and that they can try again any time with the same command, then carry on to
+stage 8. (If they come back later and you're resuming, ask before trying stage 7 again.)
 
 ## Stage 8: publish it and take a look
 
 1. `npm run semi -- publish --content-dir ../content --dry-run`. Tell them what it
-   would do. If it warns the database "isn't tracked", that's fine at this point:
-   `npm run semi -- migrate` records it; run that if it appears.
+   would do.
 2. `npm run semi -- publish --content-dir ../content`
 3. Start the site in the background: `cd web && npm run dev` (leave it running; it
    shows the site at http://localhost:3000). Open http://localhost:3000 for them
