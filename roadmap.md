@@ -116,6 +116,28 @@ code grows.
   `@semipress/extension-api` to npm (until then, extensions depend on it by
   Git URL or local path).
 
+## Database migrations (follow-ups to `semi migrate`)
+
+`semi migrate` shipped 2026-12-11 (see `docs/specs/2026-12-11-semi-migrate-design.md`).
+Three small things were left out on purpose. None is a bug and none is
+scheduled; they fit naturally with a `semi doctor` command, which would report
+the migration state anyway.
+
+- **Say so when contract migrations are waiting.** `semi publish` ignores
+  held-back contract migrations, so a writer who has deployed the new site but
+  forgotten `semi migrate --contract` gets no reminder. Add a non-blocking
+  publish warning ("N migrations are waiting for `semi migrate --contract`").
+  It could also show the changed-file warnings `semi migrate` prints.
+- **Clean up after `semi extension remove`.** It leaves the removed extension's
+  rows in `semipress_migration`. They no longer warn, but they stay. Offer to
+  delete them (and, if the writer wants, the extension's tables, which are never
+  touched today).
+- **A first run that fails partway counts as "in use".** If core migrates and
+  then an extension's migration fails on a brand-new database, the next run
+  holds back any contract migration, though no site was ever deployed. It is
+  documented. Treat a database as in use only when its tracking rows predate the
+  current run's start by a finished run, if it ever causes confusion.
+
 ## Before a publication goes live (Phase 7)
 
 - **Configurable redirects in `site.yml`.** Substack's common addresses are
