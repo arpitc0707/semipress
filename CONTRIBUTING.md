@@ -11,6 +11,12 @@ Open an issue first for anything bigger than a bug fix or a typo. It saves you
 from building something that doesn't fit the project's scope (no multi-tenancy,
 no SaaS features, nothing publication-specific hardcoded in `web/` or `cli/`).
 
+## Conduct and security
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report
+security problems privately, as described in [SECURITY.md](SECURITY.md), never in
+a public issue.
+
 ## Licensing of contributions
 
 Semipress is released under the [MIT license](LICENSE). By contributing, you
@@ -31,9 +37,10 @@ message. Pull requests with unsigned commits can't be merged. To fix one, run
 
 ## Making a change
 
-- Run the tests for the part you touched (`cli/` and `web/` each have their own).
-  Some CLI tests need a Supabase database; point them at a throwaway project,
-  never at a publication's live one.
+- Run the tests for the part you touched (`cli/`, `web/` and `studio/` each have
+  their own). Some CLI tests need a Supabase database; point them at a throwaway
+  project, never at a publication's live one. Every pull request also runs the
+  type checks and the full tests in CI (with a throwaway database).
 - Keep commits focused and use conventional prefixes (`fix(cli):`, `feat(web):`,
   `docs:`).
 - Don't commit content, secrets or `.env` files.

@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --import tsx --test --test-concurrency=1 test/**/*.test.ts",
-    "semi": "node --env-file-if-exists=.env --import tsx src/index.ts"
+    "semi": "node --env-file-if-exists=.env --import tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@semipress/extension-api": "*",

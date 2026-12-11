@@ -169,4 +169,5 @@ publication's own content folder (posts, diagrams, images) belongs to its
 author, and the "Semitechnicals" name and logo are not licensed for reuse.
 
 Contributions are accepted under the same license, with a DCO sign-off on each
-commit. See [CONTRIBUTING.md](CONTRIBUTING.md).
+commit. See [CONTRIBUTING.md](CONTRIBUTING.md), the
+[Code of Conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md).

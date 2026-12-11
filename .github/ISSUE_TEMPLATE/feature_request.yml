@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something Semipress should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Semipress stays small on purpose, and some features are better as
+        extensions. Please read [CONTRIBUTING.md](https://github.com/semipress/semipress/blob/main/CONTRIBUTING.md)
+        and check [roadmap.md](https://github.com/semipress/semipress/blob/main/roadmap.md) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Semipress to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes"
+        - Maybe, with guidance
+        - "No"

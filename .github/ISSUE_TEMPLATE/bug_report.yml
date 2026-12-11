@@ -1,0 +1,50 @@
+name: Bug report
+description: Something doesn't work the way the docs say it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. For setup help or questions, please use
+        [Discussions](https://github.com/semipress/semipress/discussions) instead.
+        Never paste keys, tokens or `.env` contents.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran or the buttons you clicked, in order.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - semi CLI (publish, schema, extension)
+        - Public site
+        - Studio
+        - An extension
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Your setup
+      description: Operating system, Node.js version (`node -v`) and the commit you're on (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error messages
+      description: Paste the full text. It's formatted as code automatically.
+      render: shell
