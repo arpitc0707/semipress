@@ -270,6 +270,9 @@ Against a throwaway Postgres (gated by `SUPABASE_DB_URL`, as the other DB tests)
 ## 11. Rollout
 
 1. Build and merge `semi migrate` with its tests, docs and the CI change.
-2. Baseline the hosted project: `semi migrate --dry-run`, then
-   `semi migrate --baseline`. It already matches `0001_initial_schema.sql`.
+2. Baseline the hosted project: `semi migrate --baseline --dry-run`, then
+   `semi migrate --baseline`, then `semi migrate` (which should say the database
+   is up to date). A plain `semi migrate --dry-run` on a database set up by hand
+   stops with the "isn't tracked yet" message, so it isn't the first check. The
+   project already matches `0001_initial_schema.sql`.
 3. From then on its updates are `semi migrate`.
