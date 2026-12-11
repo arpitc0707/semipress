@@ -1,6 +1,6 @@
 # Guided setup for writers: design
 
-Status: spec approved by Arpit 2026-12-11. No implementation plan; built directly in the order below.
+Status: spec approved by Arpit 2026-12-11. No implementation plan; built directly in the order below. Built so far: `semi init`, post images, `semi import`.
 
 ## Goal
 
