@@ -1,6 +1,6 @@
 # Semipress
 
-A local-first publishing site and CMS for a single-author publication. The author's writing lives as Markdown/YAML files in a separate content folder; the `semi` CLI syncs them one way into Supabase; a Next.js site reads from there. The newsletter itself can stay on an external provider such as Substack: the site has no email sending in v1.
+A local-first publishing site and CMS for one publication per install. It has one author today; contributors and roles are planned (per-post authors come first, see `roadmap.md`). The author's writing lives as Markdown/YAML files in a separate content folder; the `semi` CLI syncs them one way into Supabase; a Next.js site reads from there. The newsletter itself can stay on an external provider such as Substack: the site has no email sending in v1.
 
 The first audience is writers moving their web home off Substack while keeping its newsletter. Use Substack as the example platform in docs, examples and error messages; the code itself stays provider-neutral (for example, `subscribe_url` works with any provider that accepts a GET with `email`).
 
@@ -11,7 +11,7 @@ This file holds the rules that apply to any publication built on Semipress. Anyt
 ## Non-negotiables
 - All writing lives as Markdown files on the author's machine. The database is a published copy only. Sync is one-way, from files to the DB, and never writes back.
 - No editor on the public site. The Studio is a local app (`semi studio`) that edits the Markdown files directly.
-- Keep it lightweight: single author, no multi-tenancy, no SaaS features.
+- Keep it lightweight: one publication per install (no multi-tenancy), no SaaS features in the core. One author today, but contributors and roles are planned, so don't hardcode a single author into new code.
 - Nothing publication-specific lives in code. Names, copy, branding and links come from the content folder (`site.yml` and the files it points at), with neutral fallbacks when a field is omitted. If you find a hardcoded name, URL or brand asset in `web/` or `cli/`, move it into `site.yml`.
 
 ## Stack

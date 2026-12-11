@@ -14,19 +14,10 @@ Supabase. See [`CLAUDE.md`](CLAUDE.md) for the non-negotiables and stack,
 
 ## Getting started
 
-This guide assumes you're comfortable with a terminal, Git, Node.js and npm,
-and environment variables. New to these? Paste this into Claude (or any AI
-assistant) and work through it before you start:
-
-```text
-I want to set up Semipress, an open-source publishing tool, on my Mac. I'm
-new to the terminal and developer tools. Teach me just enough to follow its
-setup guide: opening a terminal and moving between folders, what Git is and
-how to clone a repository, what Node.js and npm are and how to install them,
-and what environment variables and .env files are and why secrets stay out
-of Git. Keep each part short, give me a command to try for each, and check
-my understanding before moving on.
-```
+Semipress is built to be set up and run with a coding agent such as Claude
+Code (see [Using Claude Code](#using-claude-code)). You can follow the steps
+below yourself, or hand this guide to your agent and work through it together:
+it can run each step and explain anything that fails.
 
 You need Node.js 22.9 or newer, Git, and a free [Supabase](https://supabase.com)
 project.

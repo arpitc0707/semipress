@@ -4,6 +4,19 @@ What has to be true before Semipress is announced publicly: the product,
 the docs and the project around them. Tick items as they land, and link the
 commit or page.
 
+## Setup for writers with no technical background
+
+The biggest barrier to adoption. Today, setup means a database project, a
+migration, a hosting account, environment variables and a terminal.
+
+- [ ] Guided setup (an agent skill): the writer says "set up Semipress for
+      me" and their coding agent walks them through each account and step in
+      plain language, does everything it can itself, explains what each step is
+      for, and checks the result with `semi doctor` (needs `semi migrate` and
+      `semi doctor`, below)
+- [ ] Fewer accounts and steps: look at one provider instead of several, or a
+      one-click deploy, and cut every step an agent can't do for the writer
+
 ## Ownership and project files
 
 - [ ] `LICENSE` copyright names the owning company (after the IP assignment)
@@ -14,8 +27,8 @@ commit or page.
 
 ## Docs
 
-- [ ] README rewritten for newcomers: what Semipress is, who it's for, a
-      screenshot, and a quick start
+- [ ] README rewritten for writers with no technical background: what
+      Semipress is, who it's for, a screenshot, and a quick start
 - [ ] `documentation.md` split into user docs and internal notes (migrations
       applied to a hosted project, test counts and implementation history
       move to the internal notes)
