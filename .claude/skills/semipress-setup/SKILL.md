@@ -38,7 +38,9 @@ They need only a Mac, a Supabase account and Claude. Setup is for macOS; if
 
 ## The folders
 
-Everything lives in one **home folder** (the folder Claude Code is open in):
+Everything lives in one **home folder** (the folder Claude Code is open in). The
+writer makes it themselves, named after their publication (for example
+`The Quiet Desk`), so don't rename it. If they named it something else, that's fine too.
 
 ```
 <home folder>/

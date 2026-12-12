@@ -18,8 +18,8 @@ You don't need a technical background. You need a Mac, a free
 [Supabase](https://supabase.com) account (it holds your site's published copy,
 and it's yours) and [Claude Code](https://claude.com/claude-code).
 
-1. Make an empty folder where everything will live, for example `My Publication`
-   in your Documents.
+1. Make an empty folder named after your publication, for example `The Quiet Desk`
+   in your Documents. Everything for your publication will live in it.
 2. Open Claude Code in that folder.
 3. Paste this and press Enter:
 

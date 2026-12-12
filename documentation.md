@@ -225,7 +225,7 @@ empty folder; it downloads Semipress and follows the repo's
 
 1. Check the tools (Git, Node.js 22.9+), with plain instructions to install them.
 2. Download Semipress into `semipress/` in the writer's **home folder** (the folder
-   Claude Code is open in) and copy in `setup/home/`: a `.claude/settings.json`
+   Claude Code is open in, which they name after their publication) and copy in `setup/home/`: a `.claude/settings.json`
    that blocks reading `.env` files, and a `CLAUDE.md` of notes for the agent. The
    writer restarts Claude Code in that folder so the setting is active.
 3. The writer creates their own Supabase project and types its keys into

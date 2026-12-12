@@ -63,7 +63,7 @@ Creates the content folder from a starter: `site.yml` (name and byline from the 
 ## How the folders are laid out (decided while building, to confirm)
 
 Claude Code only loads a project's safety settings and notes from the folder it
-was opened in. So the first-session folder is a **home folder** holding
+was opened in. So the first-session folder is a **home folder**, named after the publication by the writer (Arpit's decision, 2026-12-12), holding
 `semipress/` (the software), `content/` (the writer's publication, outside the
 software's Git repo so an update can never touch it) and a `.claude/settings.json`
 and `CLAUDE.md` copied in from `setup/home/`. The writer restarts Claude Code once,
